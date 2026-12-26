@@ -53,17 +53,17 @@ function ToolButton({
       disabled={disabled}
       onClick={onClick}
       className={`
-        flex items-center gap-1.5 px-2.5 h-[30px] rounded text-[12px] transition-all duration-100
+        flex items-center gap-1.5 px-2.5 h-[30px] rounded-md text-[12px] font-medium transition-all duration-100
         ${disabled ? 'opacity-35 cursor-not-allowed' : 'cursor-pointer'}
         ${isActive
           ? dm
-            ? 'bg-[#1565c0]/20 border border-[#1565c0] text-[#6cb4ee] shadow-sm'
-            : 'bg-[#e3f0fc] border border-[#1565c0] text-[#1565c0] shadow-sm'
+            ? 'bg-[#c84b14] border border-[#c84b14] text-white shadow-sm'
+            : 'bg-[#191e25] border border-[#191e25] text-white shadow-sm'
           : disabled
-            ? dm ? 'text-[#666]' : 'text-[#888]'
+            ? dm ? 'text-[#64748b]' : 'text-[#94a3b8]'
             : dm
-              ? 'text-[#ccc] hover:bg-[#3c3c3c] border border-transparent'
-              : 'text-[#2a2a2a] hover:bg-[#e8ecf0] border border-transparent'
+              ? 'text-[#cbd5e1] hover:bg-white/10 border border-transparent'
+              : 'text-[#475569] hover:bg-[#eef0ef] hover:text-[#191e25] border border-transparent'
         }
       `}
     >
@@ -73,7 +73,7 @@ function ToolButton({
 }
 
 function Separator({ darkMode = false }: { darkMode?: boolean }) {
-  return <div className={`w-[1px] h-[18px] mx-1.5 shrink-0 ${darkMode ? 'bg-[#555]' : 'bg-[#d0d0d0]'}`} />;
+  return <div className={`w-[1px] h-[18px] mx-1.5 shrink-0 ${darkMode ? 'bg-white/10' : 'bg-[#e1e3e2]'}`} />;
 }
 
 export function MainToolbar({ activeTool, onToolChange, zoom, onZoomChange, onUndo, onRedo, onRotate, onResetView, darkMode, boardName, activeView, onSimulate, isSimulating, onVerify, onUpload, onDebug, onNewProject, onOpenProject, onSaveProject }: MainToolbarProps) {
@@ -83,11 +83,11 @@ export function MainToolbar({ activeTool, onToolChange, zoom, onZoomChange, onUn
 
   return (
     <div
-      className={`flex items-center h-[42px] border-b px-2.5 gap-0.5 shrink-0 overflow-x-auto shadow-sm ${dm
-        ? 'bg-gradient-to-b from-[#2d2d30] to-[#252526] border-[#3c3c3c]'
-        : 'bg-gradient-to-b from-[#f4f4f6] to-[#eaeaec] border-[#c8c8c8]'
+      className={`flex items-center h-[44px] border-b px-3 gap-1 shrink-0 overflow-x-auto ${dm
+        ? 'bg-[#1f232a] border-white/10'
+        : 'bg-white border-[#e1e3e2]'
         }`}
-      style={{ fontFamily: 'Inter, system-ui, -apple-system, sans-serif' }}
+      style={{ fontFamily: "'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       {/* File Group — always visible */}
       <ToolButton title="New Project (Ctrl+N)" onClick={() => onNewProject?.()} darkMode={dm}>
@@ -248,23 +248,23 @@ export function MainToolbar({ activeTool, onToolChange, zoom, onZoomChange, onUn
       )}
 
       {/* Course entry + Board display — pushed to right */}
-      <div className="ml-auto flex items-center gap-1.5 shrink-0">
+      <div className="ml-auto flex items-center gap-2 shrink-0">
         <a
           href="/learn.html"
           title="Open SimuIDE Learn (30 Interactive Hardware & Firmware Labs)"
-          className={`flex items-center gap-1.5 px-2.5 h-[26px] rounded-[2px] border text-[12px] font-medium transition-colors ${dm
-            ? 'border-[#1565c0] bg-[#1565c0]/20 text-[#6cb4ee] hover:bg-[#1565c0]/30'
-            : 'border-[#1565c0] bg-[#e3f0fc] text-[#1565c0] hover:bg-[#d3e6fa]'
+          className={`flex items-center gap-1.5 px-3 h-[28px] rounded-md border text-[12px] font-semibold transition-colors ${dm
+            ? 'border-[#c84b14]/50 bg-[#c84b14]/20 text-[#fb923c] hover:bg-[#c84b14]/30'
+            : 'border-[#f3c4ae] bg-[#fff1ea] text-[#c84b14] hover:bg-[#ffe5d6]'
             }`}
         >
           Interactive Labs (30)
         </a>
-        <span className={`text-[11px] hidden lg:inline ${dm ? 'text-[#888]' : 'text-[#666]'}`}>Board:</span>
-        <div className={`flex items-center h-[26px] border rounded-[2px] px-2 text-[12px] select-none ${dm
-          ? 'border-[#555] bg-[#3c3c3c] text-[#ccc]'
-          : 'border-[#b0b0b0] bg-white text-[#2a2a2a]'
+        <span className={`text-[11px] hidden lg:inline ${dm ? 'text-[#94a3b8]' : 'text-[#64748b]'}`}>Board:</span>
+        <div className={`flex items-center h-[28px] border rounded-md px-2.5 text-[12px] font-mono select-none ${dm
+          ? 'border-white/10 bg-[#252a32] text-[#e2e8f0]'
+          : 'border-[#e1e3e2] bg-[#fcfcfa] text-[#191e25]'
           }`}>
-          <span className={boardName ? '' : `${dm ? 'text-[#666]' : 'text-[#999]'} italic`}>
+          <span className={boardName ? '' : `${dm ? 'text-[#64748b]' : 'text-[#94a3b8]'} italic`}>
             {boardName || 'No Board'}
           </span>
         </div>

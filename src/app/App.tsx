@@ -176,17 +176,25 @@ export default function App() {
 
   return (
     <div
-      className={`flex flex-col h-screen overflow-hidden ${dm ? 'dark bg-[#1e1e1e]' : 'bg-[#e8e8e8]'}`}
-      style={{ fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif' }}
+      className={`flex flex-col h-screen overflow-hidden ${dm ? 'dark bg-[#181b20] text-[#e6e8eb]' : 'bg-[#fcfcfa] text-[#191e25]'}`}
+      style={{ fontFamily: "'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
-      <div className={`flex items-center h-[36px] ${dm ? 'bg-[#1a1a1c] border-b border-white/5' : 'bg-[#212123] shadow-md'} px-4 shrink-0 select-none`}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="3" strokeLinecap="butt">
-          <path d="M18 6h-7a3 3 0 0 0-3 3v1M6 18h7a3 3 0 0 0 3-3v-1M9 12h6" />
-        </svg>
-        <span className="text-[13px] font-bold text-white tracking-tight">SimuIDE</span>
-        <div className="ml-auto relative" ref={settingsRef}>
-          <button onClick={() => setSettingsOpen((s) => !s)} className="flex items-center justify-center w-7 h-7 rounded hover:bg-white/10 transition-colors" title="Settings">
-            <Settings size={14} className="text-[#9aa8c0]" />
+      <div className={`flex items-center h-[42px] ${dm ? 'bg-[#1f232a] border-b border-white/10' : 'bg-white border-b border-[#e1e3e2]'} px-4 shrink-0 select-none gap-2.5`}>
+        <a href="/learn.html" className="flex items-center gap-2 no-underline" title="Back to SimuIDE Learn">
+          <img src="/curriculum/preview/assets/mark.svg" alt="" width="20" height="20" />
+          <span className={`text-[14px] font-bold tracking-tight ${dm ? 'text-white' : 'text-[#191e25]'}`} style={{ fontFamily: "'Manrope', 'DM Sans', sans-serif" }}>
+            SimuIDE <span className="text-[#c84b14]">Sandbox</span>
+          </span>
+        </a>
+        <div className="ml-auto flex items-center gap-2 relative" ref={settingsRef}>
+          <a
+            href="/learn.html"
+            className={`text-[12px] font-medium px-2.5 py-1 rounded-md border transition-colors ${dm ? 'border-white/15 text-[#cbd5e1] hover:bg-white/10' : 'border-[#e1e3e2] bg-[#fcfcfa] text-[#475569] hover:border-[#cfd4d2] hover:text-[#191e25]'}`}
+          >
+            Back to Learn
+          </a>
+          <button onClick={() => setSettingsOpen((s) => !s)} className={`flex items-center justify-center w-7 h-7 rounded-md border transition-colors ${dm ? 'border-white/10 hover:bg-white/10 text-[#9aa8c0]' : 'border-[#e1e3e2] bg-[#fcfcfa] hover:bg-[#f1f3f2] text-[#475569]'}`} title="Settings">
+            <Settings size={14} />
           </button>
           {settingsOpen && (
             <div className={`absolute right-0 top-full mt-1 w-[200px] rounded-lg shadow-xl z-[100] py-1 ${dm ? 'bg-[#2d2d30] border border-[#3c3c3c]' : 'bg-white border border-[#c0c0c0]'}`}>

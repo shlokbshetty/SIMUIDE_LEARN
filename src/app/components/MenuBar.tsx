@@ -149,23 +149,23 @@ export function MenuBar({ projectName, darkMode = false, activeView = 'simulatio
   return (
     <div
       ref={barRef}
-      className={`flex items-center h-[28px] border-b px-1 shrink-0 z-50 ${
+      className={`flex items-center h-[34px] border-b px-2 shrink-0 z-50 ${
         dm
-          ? 'bg-gradient-to-b from-[#2d2d30] to-[#252526] border-[#3c3c3c]'
-          : 'bg-gradient-to-b from-[#f8f8f8] to-[#f0f0f0] border-[#c8c8c8]'
+          ? 'bg-[#1f232a] border-white/10'
+          : 'bg-[#fcfcfa] border-[#e1e3e2]'
       }`}
-      style={{ fontFamily: 'Inter, system-ui, -apple-system, sans-serif' }}
+      style={{ fontFamily: "'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       {/* Menu items (left) */}
       {menuData.map((menu, idx) => (
         <div key={menu.label} className="relative">
           <button
-            className={`px-3 h-[24px] text-[12px] rounded transition-all duration-100 ${
+            className={`px-2.5 h-[26px] text-[12px] font-medium rounded-md transition-colors duration-100 ${
               openMenu === idx
-                ? 'bg-[#1565c0] text-white shadow-sm'
+                ? 'bg-[#191e25] text-white'
                 : dm
-                  ? 'text-[#ccc] hover:bg-[#3c3c3c]'
-                  : 'text-[#2a2a2a] hover:bg-[#e0e0e0]'
+                  ? 'text-[#cbd5e1] hover:bg-white/10'
+                  : 'text-[#475569] hover:bg-[#eef0ef] hover:text-[#191e25]'
             }`}
             onClick={() => setOpenMenu(openMenu === idx ? null : idx)}
             onMouseEnter={() => openMenu !== null && setOpenMenu(idx)}
@@ -173,23 +173,23 @@ export function MenuBar({ projectName, darkMode = false, activeView = 'simulatio
             {menu.label}
           </button>
           {openMenu === idx && (
-            <div className={`absolute top-full left-0 z-50 min-w-[220px] py-1 rounded shadow-xl ${
+            <div className={`absolute top-full left-0 z-50 min-w-[220px] py-1 rounded-lg shadow-xl ${
               dm
-                ? 'bg-[#2d2d30] border border-[#3c3c3c]'
-                : 'bg-white border border-[#c0c0c0]'
+                ? 'bg-[#252a32] border border-white/10'
+                : 'bg-white border border-[#e1e3e2]'
             }`}
-              style={{ boxShadow: '0 4px 16px rgba(0,0,0,0.25), 0 1px 3px rgba(0,0,0,0.15)' }}
+              style={{ boxShadow: '0 8px 24px rgba(25,30,37,0.12)' }}
             >
               {menu.items.map((item, iidx) =>
                 'type' in item && item.type === 'separator' ? (
-                  <hr key={iidx} className={`my-1 mx-2 ${dm ? 'border-[#3c3c3c]' : 'border-[#e8e8e8]'}`} />
+                  <hr key={iidx} className={`my-1 mx-2 ${dm ? 'border-white/10' : 'border-[#e1e3e2]'}`} />
                 ) : (
                   <div
                     key={iidx}
-                    className={`flex items-center justify-between px-4 py-[4px] text-[12px] cursor-pointer group mx-1 rounded transition-colors duration-75 ${
+                    className={`flex items-center justify-between px-3 py-[5px] text-[12px] cursor-pointer group mx-1 rounded-md transition-colors duration-75 ${
                       dm
-                        ? 'text-[#ccc] hover:bg-[#1565c0] hover:text-white'
-                        : 'text-[#2a2a2a] hover:bg-[#1565c0] hover:text-white'
+                        ? 'text-[#e2e8f0] hover:bg-[#c84b14] hover:text-white'
+                        : 'text-[#191e25] hover:bg-[#fff1ea] hover:text-[#c84b14]'
                     }`}
                     onClick={() => handleItemClick('label' in item ? item.label : '')}
                   >
@@ -200,8 +200,8 @@ export function MenuBar({ projectName, darkMode = false, activeView = 'simulatio
                       {'label' in item ? item.label : ''}
                     </span>
                     {'shortcut' in item && item.shortcut && (
-                      <span className={`ml-8 text-[11px] font-mono group-hover:text-[#ccc] ${
-                        dm ? 'text-[#666]' : 'text-[#999]'
+                      <span className={`ml-8 text-[11px] font-mono ${
+                        dm ? 'text-[#94a3b8]' : 'text-[#64748b]'
                       }`}>
                         {item.shortcut}
                       </span>
@@ -214,20 +214,20 @@ export function MenuBar({ projectName, darkMode = false, activeView = 'simulatio
         </div>
       ))}
 
-      {/* Centered Simulation / Code Editor tabs */}
+      {/* Centered Simulation / Code Editor segmented toggle (Codex style) */}
       <div className="flex-1 flex items-center justify-center">
-        <div className={`flex items-center rounded-md overflow-hidden ${
-          dm ? 'bg-[#1e1e1e] border border-[#3c3c3c]' : 'bg-[#e0e0e0] border border-[#b0b0b0]'
+        <div className={`flex items-center p-[2px] rounded-lg border ${
+          dm ? 'bg-[#181b20] border-white/10' : 'bg-[#eceeed] border-[#e1e3e2]'
         }`}>
           <button
-            className={`flex items-center gap-1.5 px-3 h-[22px] text-[11px] font-medium transition-all duration-150 ${
+            className={`flex items-center gap-1.5 px-3 h-[24px] rounded-md text-[11.5px] font-semibold transition-all duration-150 ${
               activeView === 'simulation'
                 ? dm
-                  ? 'bg-[#1565c0] text-white'
-                  : 'bg-[#1565c0] text-white'
+                  ? 'bg-[#2a303a] text-white shadow-sm'
+                  : 'bg-white text-[#191e25] shadow-sm'
                 : dm
-                  ? 'text-[#888] hover:text-[#ccc] hover:bg-[#333]'
-                  : 'text-[#666] hover:text-[#333] hover:bg-[#d0d0d0]'
+                  ? 'text-[#94a3b8] hover:text-white'
+                  : 'text-[#64748b] hover:text-[#191e25]'
             }`}
             onClick={() => onViewChange?.('simulation')}
           >
@@ -235,14 +235,14 @@ export function MenuBar({ projectName, darkMode = false, activeView = 'simulatio
             Simulation
           </button>
           <button
-            className={`flex items-center gap-1.5 px-3 h-[22px] text-[11px] font-medium transition-all duration-150 ${
+            className={`flex items-center gap-1.5 px-3 h-[24px] rounded-md text-[11.5px] font-semibold transition-all duration-150 ${
               activeView === 'code-editor'
                 ? dm
-                  ? 'bg-[#1565c0] text-white'
-                  : 'bg-[#1565c0] text-white'
+                  ? 'bg-[#2a303a] text-white shadow-sm'
+                  : 'bg-white text-[#191e25] shadow-sm'
                 : dm
-                  ? 'text-[#888] hover:text-[#ccc] hover:bg-[#333]'
-                  : 'text-[#666] hover:text-[#333] hover:bg-[#d0d0d0]'
+                  ? 'text-[#94a3b8] hover:text-white'
+                  : 'text-[#64748b] hover:text-[#191e25]'
             }`}
             onClick={() => onViewChange?.('code-editor')}
           >
@@ -252,7 +252,7 @@ export function MenuBar({ projectName, darkMode = false, activeView = 'simulatio
         </div>
       </div>
 
-      <div className={`mr-2 text-[11px] font-medium truncate max-w-[160px] ${dm ? 'text-[#888]' : 'text-[#666]'}`} title={projectName}>
+      <div className={`mr-2 text-[11.5px] font-mono truncate max-w-[160px] ${dm ? 'text-[#94a3b8]' : 'text-[#64748b]'}`} title={projectName}>
         {projectName}
       </div>
     </div>

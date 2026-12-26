@@ -393,7 +393,7 @@ export function CircuitCanvas({
   const isHovered = (p: CanvasPin) => hoveredPin?.partId === p.partId && hoveredPin?.pin === p.pin;
 
   return (
-    <div className={`flex-1 flex flex-col overflow-hidden border-r relative ${darkMode ? 'bg-[#1e1e1e] border-[#3c3c3c]' : 'bg-[#e0e0e0] border-[#c0c0c0]'}`}>
+    <div className={`flex-1 flex flex-col overflow-hidden border-r relative ${darkMode ? 'bg-[#181b20] border-white/10' : 'bg-[#fcfcfa] border-[#e1e3e2]'}`}>
       {onClearCanvas && parts.length > 0 && (
         <button
           onClick={onClearCanvas}
@@ -443,14 +443,14 @@ export function CircuitCanvas({
         <svg width="100%" height="100%" style={{ display: 'block', userSelect: 'none' }}>
           <defs>
             <pattern id="smallGrid" width={GRID * scale} height={GRID * scale} patternUnits="userSpaceOnUse" x={pan.x % (GRID * scale)} y={pan.y % (GRID * scale)}>
-              <path d={`M ${GRID * scale} 0 L 0 0 0 ${GRID * scale}`} fill="none" stroke={darkMode ? '#333' : '#d0d0d0'} strokeWidth="0.5" />
+              <path d={`M ${GRID * scale} 0 L 0 0 0 ${GRID * scale}`} fill="none" stroke={darkMode ? '#2b303a' : '#eceeed'} strokeWidth="0.7" />
             </pattern>
             <pattern id="bigGrid" width={GRID * 5 * scale} height={GRID * 5 * scale} patternUnits="userSpaceOnUse" x={pan.x % (GRID * 5 * scale)} y={pan.y % (GRID * 5 * scale)}>
               <rect width={GRID * 5 * scale} height={GRID * 5 * scale} fill="url(#smallGrid)" />
-              <path d={`M ${GRID * 5 * scale} 0 L 0 0 0 ${GRID * 5 * scale}`} fill="none" stroke={darkMode ? '#444' : '#b8b8b8'} strokeWidth="1" />
+              <path d={`M ${GRID * 5 * scale} 0 L 0 0 0 ${GRID * 5 * scale}`} fill="none" stroke={darkMode ? '#373e4a' : '#dfe3e1'} strokeWidth="1" />
             </pattern>
           </defs>
-          <rect width="100%" height="100%" fill={darkMode ? '#1e1e1e' : 'white'} />
+          <rect width="100%" height="100%" fill={darkMode ? '#181b20' : '#fcfcfa'} />
           {showGrid && <rect width="100%" height="100%" fill="url(#bigGrid)" />}
 
           <g transform={`translate(${pan.x}, ${pan.y}) scale(${scale})`}>

@@ -14,29 +14,29 @@ body,
   height: 100%;
   width: 100%;
   overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
-  background: #1e1e1e;
-  color: #d4d4d4;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #fcfcfa;
+  color: #191e25;
 }
 
-/* VS Code scrollbar styling */
+/* Clean workbench scrollbar styling */
 ::-webkit-scrollbar {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #1e1e1e;
+  background: #f6f7f6;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #424242;
+  background: #cfd4d2;
   border-radius: 6px;
-  border: 3px solid #1e1e1e;
+  border: 2px solid #f6f7f6;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #4a4a4a;
+  background: #aeb5b2;
 }
 
 /* Global animations */

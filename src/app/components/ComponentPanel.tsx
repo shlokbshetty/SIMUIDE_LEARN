@@ -563,35 +563,35 @@ export function ComponentPanel({ selectedComponent, onSelectComponent, darkMode 
 
   return (
     <div
-      className={`w-[252px] shrink-0 flex flex-col overflow-hidden shadow-sm ${dm ? 'border-r border-[#333] bg-[#1e1e1e]' : 'border-r border-[#d0d0d0] bg-[#fafafa]'}`}
-      style={{ fontFamily: 'Inter, system-ui, -apple-system, sans-serif' }}
+      className={`w-[256px] shrink-0 flex flex-col overflow-hidden ${dm ? 'border-r border-white/10 bg-[#1f232a]' : 'border-r border-[#e1e3e2] bg-[#fcfcfa]'}`}
+      style={{ fontFamily: "'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       {/* Panel Header */}
-      <div className={`flex items-center h-[34px] px-3 border-b shrink-0 ${dm ? 'bg-gradient-to-r from-[#2a2a2a] to-[#252525] border-[#333]' : 'bg-gradient-to-r from-[#f0f0f0] to-[#e8e8e8] border-[#c8c8c8]'}`}>
-        <span className={`text-[11px] font-bold tracking-widest uppercase ${dm ? 'text-[#ccc]' : 'text-[#444]'}`}>Components</span>
-        <div className="ml-auto flex gap-1.5">
+      <div className={`flex items-center h-[36px] px-3 border-b shrink-0 ${dm ? 'bg-[#1f232a] border-white/10' : 'bg-white border-[#e1e3e2]'}`}>
+        <span className={`text-[11px] font-bold tracking-widest uppercase ${dm ? 'text-[#cbd5e1]' : 'text-[#475569]'}`}>Components</span>
+        <div className="ml-auto flex gap-1">
           <button
-            className={`text-[10px] px-2 py-0.5 rounded transition-all duration-150 font-medium ${
+            className={`text-[10.5px] px-2.5 py-0.5 rounded-md transition-all duration-150 font-semibold ${
               activeTab === 'all'
-                ? 'bg-[#1565c0] text-white shadow-sm'
-                : dm ? 'text-[#999] hover:bg-[#333]' : 'text-[#666] hover:bg-[#ddd]'
+                ? 'bg-[#191e25] text-white'
+                : dm ? 'text-[#94a3b8] hover:bg-white/10' : 'text-[#64748b] hover:bg-[#eef0ef]'
             }`}
             onClick={() => setActiveTab('all')}
           >All</button>
           <button
-            className={`text-[10px] px-2 py-0.5 rounded transition-all duration-150 font-medium ${
+            className={`text-[10.5px] px-2.5 py-0.5 rounded-md transition-all duration-150 font-semibold ${
               activeTab === 'favorites'
-                ? 'bg-[#1565c0] text-white shadow-sm'
-                : dm ? 'text-[#999] hover:bg-[#333]' : 'text-[#666] hover:bg-[#ddd]'
+                ? 'bg-[#191e25] text-white'
+                : dm ? 'text-[#94a3b8] hover:bg-white/10' : 'text-[#64748b] hover:bg-[#eef0ef]'
             }`}
             onClick={() => setActiveTab('favorites')}
-          >★ Fav</button>
+          >Saved</button>
         </div>
       </div>
 
       {/* Search */}
-      <div className={`px-2.5 py-2.5 border-b shrink-0 ${dm ? 'border-[#333] bg-[#252525]' : 'border-[#e0e0e0] bg-[#f5f5f5]'}`}>
-        <div className={`flex items-center gap-2 h-[28px] border rounded px-2.5 focus-within:border-[#1565c0] focus-within:shadow-[0_0_0_2px_rgba(21,101,192,0.12)] transition-all duration-150 ${dm ? 'bg-[#2a2a2a] border-[#444]' : 'bg-white border-[#c8c8c8]'}`}>
+      <div className={`px-2.5 py-2.5 border-b shrink-0 ${dm ? 'border-white/10 bg-[#1f232a]' : 'border-[#e1e3e2] bg-[#fcfcfa]'}`}>
+        <div className={`flex items-center gap-2 h-[30px] border rounded-md px-2.5 focus-within:border-[#c84b14] transition-all duration-150 ${dm ? 'bg-[#252a32] border-white/10' : 'bg-white border-[#e1e3e2]'}`}>
           <Search size={12} className={`shrink-0 ${dm ? 'text-[#777]' : 'text-[#999]'}`} />
           <input
             type="text"
@@ -630,10 +630,10 @@ export function ComponentPanel({ selectedComponent, onSelectComponent, darkMode 
                 {cat.items.map(item => (
                   <div
                     key={item.id}
-                    className={`group flex items-center gap-2.5 mx-1.5 my-[2px] px-2.5 py-1.5 rounded cursor-pointer transition-all duration-100
+                    className={`group flex items-center gap-2.5 mx-1.5 my-[2px] px-2.5 py-1.5 rounded-md cursor-pointer transition-all duration-100
                       ${selectedComponent === item.id
-                        ? dm ? 'bg-[#1e3a5f] border border-[#1565c0] shadow-sm' : 'bg-[#e3f0fc] border border-[#1565c0] shadow-sm'
-                        : dm ? 'hover:bg-[#2a2a2a] border border-transparent hover:border-[#444]' : 'hover:bg-[#f0f4f8] border border-transparent hover:border-[#d8e4f0]'
+                        ? dm ? 'bg-[#c84b14]/20 border border-[#c84b14]' : 'bg-[#fff1ea] border border-[#c84b14]'
+                        : dm ? 'hover:bg-white/5 border border-transparent hover:border-white/10' : 'hover:bg-[#f6f7f6] border border-transparent hover:border-[#e1e3e2]'
                       }`}
                     onClick={() => onSelectComponent(item.id)}
                     onDoubleClick={() => onSelectComponent(item.id)}
