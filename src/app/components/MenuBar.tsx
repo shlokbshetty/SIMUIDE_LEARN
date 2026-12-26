@@ -1,13 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
-import { Monitor, Code2 } from 'lucide-react';
-
-type ActiveView = 'simulation' | 'code-editor';
+import { Check, ChevronDown, ChevronRight, Menu } from 'lucide-react';
 
 interface MenuBarProps {
   projectName: string;
-  darkMode?: boolean;
-  activeView?: ActiveView;
-  onViewChange?: (view: ActiveView) => void;
   onMenuAction?: (action: string) => void;
   /** On/off menu items by label, and whether each is on. */
   checkedItems?: Record<string, boolean>;
@@ -56,6 +51,8 @@ const menuData: MenuGroup[] = [
       { label: 'Select All', shortcut: 'Ctrl+A' },
       { type: 'separator' },
       { label: 'Find Component...', shortcut: 'Ctrl+F' },
+      { type: 'separator' },
+      { label: 'Clear Canvas' },
     ],
   },
   {
@@ -107,135 +104,47 @@ const menuData: MenuGroup[] = [
   },
 ];
 
-export function MenuBar({ projectName, darkMode = false, activeView = 'simulation', onViewChange, onMenuAction, checkedItems = {} }: MenuBarProps) {
-  const [openMenu, setOpenMenu] = useState<number | null>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  const dm = darkMode;
-
+export function MenuBar({ projectName, onMenuAction, checkedItems = {} }: MenuBarProps) {
+  const [group, setGroup] = useState<MenuGroup | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (barRef.current && !barRef.current.contains(e.target as Node)) {
-        setOpenMenu(null);
-      }
+    if (!group) return;
+    const outside = (e: PointerEvent) => {
+      if (!bar.current?.contains(e.target as Node)) setGroup(null);
     };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, []);
-
-  const handleItemClick = (label: string) => {
-    setOpenMenu(null);
-    onMenuAction?.(label);
-  };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [group]);
 
   return (
-    <div
-      ref={barRef}
-      className={`flex items-center h-[34px] border-b px-2 shrink-0 z-50 ${
-        dm
-          ? 'bg-[#1f232a] border-white/10'
-          : 'bg-[#fcfcfa] border-[#e1e3e2]'
-      }`}
-      style={{ fontFamily: "'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
-    >
-      {/* Menu items (left) */}
-      {menuData.map((menu, idx) => (
-        <div key={menu.label} className="relative">
-          <button
-            className={`px-2.5 h-[26px] text-[12px] font-medium rounded-md transition-colors duration-100 ${
-              openMenu === idx
-                ? 'bg-[#191e25] text-white'
-                : dm
-                  ? 'text-[#cbd5e1] hover:bg-white/10'
-                  : 'text-[#475569] hover:bg-[#eef0ef] hover:text-[#191e25]'
-            }`}
-            onClick={() => setOpenMenu(openMenu === idx ? null : idx)}
-            onMouseEnter={() => openMenu !== null && setOpenMenu(idx)}
-          >
-            {menu.label}
-          </button>
-          {openMenu === idx && (
-            <div className={`absolute top-full left-0 z-50 min-w-[220px] py-1 rounded-lg shadow-xl ${
-              dm
-                ? 'bg-[#252a32] border border-white/10'
-                : 'bg-white border border-[#e1e3e2]'
-            }`}
-              style={{ boxShadow: '0 8px 24px rgba(25,30,37,0.12)' }}
-            >
-              {menu.items.map((item, iidx) =>
-                'type' in item && item.type === 'separator' ? (
-                  <hr key={iidx} className={`my-1 mx-2 ${dm ? 'border-white/10' : 'border-[#e1e3e2]'}`} />
-                ) : (
-                  <div
-                    key={iidx}
-                    className={`flex items-center justify-between px-3 py-[5px] text-[12px] cursor-pointer group mx-1 rounded-md transition-colors duration-75 ${
-                      dm
-                        ? 'text-[#e2e8f0] hover:bg-[#c84b14] hover:text-white'
-                        : 'text-[#191e25] hover:bg-[#fff1ea] hover:text-[#c84b14]'
-                    }`}
-                    onClick={() => handleItemClick('label' in item ? item.label : '')}
-                  >
-                    <span className="flex items-center gap-2">
-                      {'label' in item && item.label in checkedItems && (
-                        <span className={`text-[10px] ${checkedItems[item.label] ? '' : 'invisible'}`}>&#10003;</span>
-                      )}
-                      {'label' in item ? item.label : ''}
-                    </span>
-                    {'shortcut' in item && item.shortcut && (
-                      <span className={`ml-8 text-[11px] font-mono ${
-                        dm ? 'text-[#94a3b8]' : 'text-[#64748b]'
-                      }`}>
-                        {item.shortcut}
-                      </span>
-                    )}
-                  </div>
-                )
-              )}
-            </div>
-          )}
+    <div className="project-menu" ref={bar}
+      onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setGroup(null); }}
+      onKeyDown={e => { if (e.key === 'Escape') { setGroup(null); trigger.current?.focus(); } }}>
+      <button ref={trigger} className="studio-tool" title="Project menu" aria-expanded={!!group}
+        onClick={() => setGroup(group ? null : menuData[0])}>
+        <Menu /><span>{projectName}</span><ChevronDown />
+      </button>
+      {group && (
+        <div className="project-dropdown">
+          <div>
+            {menuData.map(menu => (
+              <button key={menu.label} aria-pressed={group === menu} onClick={() => setGroup(menu)}>
+                {menu.label}<ChevronRight size={13} />
+              </button>
+            ))}
+          </div>
+          <div>
+            {group.items.map((item, i) => 'type' in item ? <hr key={i} /> : (
+              <button key={item.label} onClick={() => { setGroup(null); onMenuAction?.(item.label); }}>
+                {item.label}
+                {checkedItems[item.label] && <Check size={15} />}
+                {item.shortcut && <kbd>{item.shortcut}</kbd>}
+              </button>
+            ))}
+          </div>
         </div>
-      ))}
-
-      {/* Centered Simulation / Code Editor segmented toggle (Codex style) */}
-      <div className="flex-1 flex items-center justify-center">
-        <div className={`flex items-center p-[2px] rounded-lg border ${
-          dm ? 'bg-[#181b20] border-white/10' : 'bg-[#eceeed] border-[#e1e3e2]'
-        }`}>
-          <button
-            className={`flex items-center gap-1.5 px-3 h-[24px] rounded-md text-[11.5px] font-semibold transition-all duration-150 ${
-              activeView === 'simulation'
-                ? dm
-                  ? 'bg-[#2a303a] text-white shadow-sm'
-                  : 'bg-white text-[#191e25] shadow-sm'
-                : dm
-                  ? 'text-[#94a3b8] hover:text-white'
-                  : 'text-[#64748b] hover:text-[#191e25]'
-            }`}
-            onClick={() => onViewChange?.('simulation')}
-          >
-            <Monitor size={12} />
-            Simulation
-          </button>
-          <button
-            className={`flex items-center gap-1.5 px-3 h-[24px] rounded-md text-[11.5px] font-semibold transition-all duration-150 ${
-              activeView === 'code-editor'
-                ? dm
-                  ? 'bg-[#2a303a] text-white shadow-sm'
-                  : 'bg-white text-[#191e25] shadow-sm'
-                : dm
-                  ? 'text-[#94a3b8] hover:text-white'
-                  : 'text-[#64748b] hover:text-[#191e25]'
-            }`}
-            onClick={() => onViewChange?.('code-editor')}
-          >
-            <Code2 size={12} />
-            Code Editor
-          </button>
-        </div>
-      </div>
-
-      <div className={`mr-2 text-[11.5px] font-mono truncate max-w-[160px] ${dm ? 'text-[#94a3b8]' : 'text-[#64748b]'}`} title={projectName}>
-        {projectName}
-      </div>
+      )}
     </div>
   );
 }

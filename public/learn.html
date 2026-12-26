@@ -9,7 +9,7 @@
   <link rel="preload" as="image" href="curriculum/preview/assets/pico.png">
   <link rel="stylesheet" href="curriculum/preview/shared.css">
   <link rel="stylesheet" href="curriculum/preview/home.css">
-  <script>document.documentElement.dataset.theme=localStorage.getItem("simuide.learn.theme")||"light";</script>
+  <script>document.documentElement.dataset.theme=localStorage.getItem("simuide-theme")||localStorage.getItem("simuide.learn.theme")||"light";</script>
 </head>
 <body>
   <svg aria-hidden="true" class="library" xmlns="http://www.w3.org/2000/svg">
@@ -39,7 +39,7 @@
       <div class="wrap">
         <div class="copy">
           <h1>Learn electronics,<br><em>one wire<svg viewBox="0 0 228 16" preserveAspectRatio="none" aria-hidden="true"><path d="M2 13Q81 -5 225 6Q140 4 23 15Z" fill="currentColor"/></svg></em> at a time.</h1>
-          <p>Build Arduino and ESP32 circuits in your browser. Pico, your lab tutor, highlights each pin. No hardware needed.</p>
+          <p>Build your first circuit in the browser. Pico shows you which pins to connect, then helps you write the code.</p>
           <div class="actions">
             <a class="btn primary" id="startLearning" href="curriculum/preview/index.html"><span>Start learning</span><svg class="icon"><use href="#arrow"/></svg></a>
             <a class="btn secondary" href="curriculum/preview/index.html?lesson=m1-l1-blink-external-led&guide=1" data-guide><svg class="icon play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke-width="1.3"/></svg>Wire an LED</a>
@@ -51,7 +51,6 @@
               <path d="M124 410C-5 286 46 144 189 166S570 102 554 255S404 487 202 421"/>
             </g>
             <path d="M107 188l-5-21m-15 34-16-15m22 39-24 1M451 298l16-13m-8 31 24-3m-30 21 19 11" stroke="#ff7c37" stroke-linecap="round" stroke-width="5" fill="none"/>
-            <path d="M398 82q2 15 14 16-12 2-14 16-3-14-14-16 11-1 14-16Z M254 425q2 12 11 13-9 2-11 13-2-11-11-13 9-1 11-13Z" fill="#ff873d"/>
           </svg>
           <span class="part uno" aria-hidden="true"></span>
           <span class="part led" aria-hidden="true"></span>
@@ -113,7 +112,7 @@
     </div>
     <p id="sampleAnswer" aria-live="polite" hidden></p>
     <a class="btn primary" href="curriculum/preview/index.html?lesson=m1-l1-blink-external-led&guide=1" data-guide>Wire an LED <svg class="icon"><use href="#arrow"/></svg></a>
-    <small>Pico uses local lesson guidance by default, or live Gemini when configured on server.</small>
+    <small>Pico can guide you locally. Connect Gemini for open-ended questions.</small>
   </dialog>
   <script src="curriculum/preview/lessons-bundle.js"></script>
   <script src="curriculum/preview/pico.js"></script>
@@ -129,12 +128,13 @@
         const dark = root.dataset.theme === "dark";
         btn.innerHTML = dark ? (sunSvg + "<span>Light</span>") : (moonSvg + "<span>Dark</span>");
         btn.setAttribute("aria-pressed", String(dark));
+        btn.title = dark ? "Switch to light mode" : "Switch to dark mode";
       }
       paint();
       btn.addEventListener("click", () => {
         const next = root.dataset.theme === "dark" ? "light" : "dark";
         root.dataset.theme = next;
-        localStorage.setItem("simuide.learn.theme", next);
+        localStorage.setItem("simuide-theme", next);
         paint();
       });
     })();

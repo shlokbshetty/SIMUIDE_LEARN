@@ -1310,6 +1310,7 @@
       *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
+  <link rel="stylesheet" href="workbench.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -1320,24 +1321,34 @@
       </a>
 
       <div class="lesson-nav">
-        <button class="btn" id="courseMapBtn" type="button">Course map</button>
-        <button class="btn" id="prevLessonBtn" type="button" aria-label="Previous lesson">Prev</button>
+        <button class="btn" id="courseMapBtn" type="button" title="Course map"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#Map"/></svg><span>Course map</span></button>
+        <button class="btn" id="prevLessonBtn" type="button" aria-label="Previous lesson" title="Previous lesson"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#ChevronLeft"/></svg></button>
         <select class="lesson-select" id="lessonSelect" aria-label="Select lesson"></select>
-        <button class="btn" id="nextLessonBtn" type="button" aria-label="Next lesson">Next</button>
+        <button class="btn" id="nextLessonBtn" type="button" aria-label="Next lesson" title="Next lesson"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#ChevronRight"/></svg></button>
       </div>
 
       <div class="topbar-actions">
-        <a class="btn" href="../../index.html" title="Open Free Sandbox">Sandbox</a>
+        <a class="btn" href="../../index.html" title="Open Free Sandbox">Sandbox <svg class="icon" aria-hidden="true"><use href="assets/tools.svg#ArrowUpRight"/></svg></a>
         <button class="btn" id="themeToggle" type="button" aria-label="Toggle light or dark theme" style="width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;"></button>
-        <span class="state-pill" id="execStatePill">Ready</span>
-        <span class="meta-mono" id="simSpeedMeta">Idle</span>
+        <div class="lab-status">
+          <span class="state-pill" id="execStatePill">Ready</span>
+          <span class="meta-mono" id="simSpeedMeta">Idle</span>
+        </div>
         <button class="btn btn-primary" id="runCheckTopBtn" type="button">Grade lab</button>
       </div>
     </header>
 
     <main class="workspace">
       <section class="left-pane" aria-label="Lesson and Terminal Guide">
-        <div class="left-scroll">
+        <nav class="lesson-tabs" aria-label="Lesson resources">
+          <button data-section="lesson" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#BookOpen"/></svg>Lesson</button>
+          <button data-section="pins" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#Cpu"/></svg>Pin guide</button>
+          <button data-section="hints" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#Lightbulb"/></svg>Hints</button>
+          <button id="closeLesson" aria-label="Close lesson panel" title="Close lesson panel">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </nav>
+        <div class="left-scroll" data-section="lesson">
           <header class="lesson-header">
             <div class="lesson-meta-row">
               <span class="meta-pill" id="moduleBadge">Module 1</span>
@@ -1347,15 +1358,11 @@
             <h1 class="lesson-title" id="lessonTitle">Loading curriculum...</h1>
           </header>
 
-          <div class="panel-card">
-            <div class="section-label">Mission</div>
-            <p class="question-text" id="questionPrompt"></p>
-          </div>
-
+          <p class="question-text" id="questionPrompt"></p>
           <div class="stepper" id="stepper" aria-label="7-Step Lesson Loop"></div>
           <div class="panel-card step-detail" id="stepDetail"></div>
 
-          <div class="terminal-section" id="terminalList"></div>
+          <div class="terminal-section" id="terminalList" aria-label="Component terminals and polarity"></div>
 
           <div class="hints-box">
             <div class="hints-header">
@@ -1368,14 +1375,15 @@
 
         <div class="tutor-dock">
           <div class="tutor-header">
-            <div class="tutor-id">
+            <button class="tutor-id" id="toggleChat" aria-controls="tutorMessages" aria-expanded="false" title="Show conversation">
               <span class="pico dock-tv"></span>
-              <span>Pico</span>
-              <span class="meta-mono" id="tutorProgressBadge">AI tutor not connected</span>
-            </div>
+              <span>Pico</span><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#ChevronUp"/></svg>
+              <span class="meta-mono" id="tutorProgressBadge">Local mode</span>
+            </button>
             <button class="btn btn-ghost btn-sm" id="explainMeBtn" type="button">Explain progress</button>
           </div>
-          <div class="tutor-messages" id="tutorMessages"></div>
+          <button id="replyPreview" type="button" hidden aria-live="polite"></button>
+          <div class="tutor-messages" id="tutorMessages" role="log"></div>
           <div class="tutor-prompts">
             <button class="prompt-chip" type="button" data-q="How am I doing on this circuit?">Check progress</button>
             <button class="prompt-chip" type="button" data-q="Which terminal is positive vs negative?">Pin polarity</button>
@@ -1383,35 +1391,40 @@
             <button class="prompt-chip" type="button" data-q="Write the code">Write code</button>
           </div>
           <form class="tutor-input-row" id="tutorForm">
-            <input class="tutor-input" id="tutorInput" type="text" placeholder="Ask Pico or click Mic to speak" />
-            <button class="btn btn-sm voice-btn" id="voiceMicBtn" type="button" title="Ask or command Pico by voice" aria-pressed="false">Mic</button>
-            <button class="btn btn-primary btn-sm" type="submit">Send</button>
+            <input class="tutor-input" id="tutorInput" type="text" aria-label="Ask Pico" placeholder="Ask Pico about your circuit…" />
+            <button class="btn btn-sm voice-btn" id="voiceMicBtn" type="button" title="Ask or command Pico by voice" aria-pressed="false" aria-label="Ask Pico by voice"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#Mic"/></svg></button>
+            <button class="btn btn-primary btn-sm" type="submit" title="Send" aria-label="Send"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#ArrowUp"/></svg></button>
           </form>
         </div>
       </section>
 
       <section class="right-pane" aria-label="Circuit Workbench and Code Window">
         <div class="right-toolbar">
+          <button id="toggleLesson" class="btn" aria-label="Lesson panel" title="Toggle lesson panel" aria-expanded="true"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#PanelLeft"/></svg><span>Lesson</span></button>
           <div class="seg-toggle" role="tablist" aria-label="Right Pane Mode">
-            <button class="seg-btn is-active" id="modeCanvasBtn" type="button" role="tab" aria-selected="true">Circuit canvas</button>
-            <button class="seg-btn" id="modeCodeBtn" type="button" role="tab" aria-selected="false">Code window</button>
+            <button class="seg-btn is-active" id="modeCanvasBtn" type="button" role="tab" aria-selected="true" aria-label="Circuit canvas"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#CircuitBoard"/></svg><span>Circuit</span></button>
+            <button class="seg-btn" id="modeCodeBtn" type="button" role="tab" aria-selected="false" aria-label="Code window"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#Code2"/></svg><span>Code</span></button>
           </div>
 
           <div class="right-controls">
             <div class="seg-toggle" role="group" aria-label="Canvas Tool">
-              <button class="seg-btn is-active" id="toolMoveBtn" type="button">Move</button>
-              <button class="seg-btn" id="toolWireBtn" type="button">Wire</button>
-              <button class="seg-btn" id="toolProbeBtn" type="button">Probe</button>
+              <button class="seg-btn is-active" id="toolMoveBtn" type="button" aria-label="Move"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#MousePointer2"/></svg><span>Move</span></button>
+              <button class="seg-btn" id="toolWireBtn" type="button" aria-label="Wire"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#Cable"/></svg><span>Wire</span></button>
+              <button class="seg-btn" id="toolProbeBtn" type="button" aria-label="Probe"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#ScanLine"/></svg><span>Probe</span></button>
             </div>
-            <button class="btn btn-sm" id="undoBtn" type="button" title="Undo (Ctrl+Z)">Undo</button>
-            <button class="btn btn-sm" id="redoBtn" type="button" title="Redo (Ctrl+Y)">Redo</button>
-            <button class="btn btn-sm" id="rotatePartBtn" type="button" title="Rotate selected part 90° (R)">Rotate</button>
-            <button class="btn btn-sm" id="zoomOutBtn" type="button" title="Zoom out">-</button>
-            <button class="btn btn-sm" id="zoomInBtn" type="button" title="Zoom in">+</button>
-            <button class="btn btn-sm" id="exportSvgBtn" type="button" title="Export wired schematic as SVG">Export SVG</button>
+            <button class="btn btn-sm" id="undoBtn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#Undo2"/></svg></button>
+            <button class="btn btn-sm" id="redoBtn" type="button" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#Redo2"/></svg></button>
+            <button class="btn btn-sm" id="rotatePartBtn" type="button" title="Rotate selected part 90° (R)" aria-label="Rotate"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#RotateCw"/></svg></button>
+            <details class="more-tools">
+              <summary title="More tools" aria-label="More tools"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#Ellipsis"/></svg></summary>
+              <div>
+                <button class="btn" id="exportSvgBtn" type="button" title="Export wired schematic as SVG"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#FileDown"/></svg>Export SVG</button>
+                <button class="btn" id="faultToggleBtn" type="button">Load fault</button>
+                <button class="btn" id="resetLayoutBtn" type="button">Reset layout</button>
+                <div class="wokwi-badge">@wokwi/elements@1.9.2 (MIT) + avr8js</div>
+              </div>
+            </details>
             <button class="btn btn-sm btn-tutorial" id="startTutorialBtn" type="button">Tutorial</button>
-            <button class="btn btn-sm" id="resetLayoutBtn" type="button">Reset</button>
-            <button class="btn btn-sm btn-warn" id="faultToggleBtn" type="button">Fault</button>
             <button class="btn btn-sm btn-ok" id="simRunBtn" type="button">Run</button>
           </div>
         </div>
@@ -1428,12 +1441,30 @@
               <svg class="pins-overlay" id="pinsOverlay" viewBox="0 0 680 450"></svg>
             </div>
             <div class="canvas-floating-hint" id="canvasHint">Drag parts on 8px grid · Click wire + Delete to remove · Guided tutorial highlights pins</div>
-            <div class="wokwi-badge">@wokwi/elements@1.9.2 (MIT) + avr8js</div>
+            <div class="canvas-zoom">
+              <button class="btn" id="zoomOutBtn" type="button" title="Zoom out"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#Minus"/></svg></button>
+              <button class="btn" id="fitBoard" type="button" title="Fit circuit">100%</button>
+              <button class="btn" id="zoomInBtn" type="button" title="Zoom in"><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#Plus"/></svg></button>
+            </div>
             <div id="companion" class="companion">
               <button id="pet" type="button" title="Drag Pico or click to ask" aria-label="Pico companion"><span class="pico"></span></button>
               <div class="companion-bubble" aria-live="polite">
                 <span id="petText">Find D8 on the Uno header.</span>
-                <button type="button" id="petGuide">Guide me</button>
+                <div class="pico-controls">
+                  <button type="button" id="petGuide">Guide me</button>
+                  <button type="button" id="picoSound" aria-label="Mute Pico" aria-pressed="true">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M11 4 5 9H2v6h3l6 5Z"/>
+                      <path class="sound-on" d="M15 8q4 4 0 8m3-11q7 7 0 14"/>
+                      <path class="sound-off" d="m16 9 6 6m0-6-6 6"/>
+                    </svg>
+                    <span id="picoVoiceState">Voice on</span>
+                  </button>
+                  <button type="button" id="picoWhy" aria-label="Explain this wire">Why?</button>
+                  <button type="button" id="picoRepeat" aria-label="Replay instruction" title="Replay instruction">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3.5 11a9 9 0 1 1 2 7"/></svg>
+                  </button>
+                </div>
               </div>
             </div>
             <div class="spotlight-root" id="spotlightRoot" aria-hidden="true">
@@ -1513,7 +1544,7 @@
   <div class="modal-backdrop" id="courseMapModal" aria-hidden="true">
     <div class="course-modal" role="dialog" aria-labelledby="courseMapTitle">
       <div class="modal-head">
-        <h2 class="modal-title" id="courseMapTitle">Course Map (M0 – M9)</h2>
+        <h2 class="modal-title" id="courseMapTitle">Course map</h2>
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
           <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
             <input type="checkbox" id="teacherModeToggle" />
@@ -1533,6 +1564,7 @@
   <script src="./lessons-bundle.js"></script>
   <script src="./wiring-check.js"></script>
   <script src="./pico.js"></script>
+  <script src="./pico-coach.js"></script>
   <script src="./tutor.js"></script>
   <script type="module">
     import { SimuEngine } from "./lab-engine.mjs";
@@ -1777,6 +1809,81 @@
         coachExitBtn: document.getElementById("coachExitBtn"),
         coachPrevBtn: document.getElementById("coachPrevBtn")
       };
+
+      // Keep controls mounted when switching resources so unfinished answers survive.
+      const rail = document.querySelector(".left-scroll");
+      const resourceTabs = document.querySelectorAll(".lesson-tabs [data-section]");
+      const chatDock = document.querySelector(".tutor-dock");
+      const chatButton = document.getElementById("toggleChat");
+      const preview = document.getElementById("replyPreview");
+      const panelButton = document.getElementById("toggleLesson");
+      const compact = matchMedia("(max-width: 879px)");
+      const moreTools = document.querySelector(".more-tools");
+      const coach = PicoCoach.mount();
+
+      function showSection(key) {
+        rail.dataset.section = key;
+        rail.scrollTop = 0;
+        resourceTabs.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.section === key)));
+      }
+      function showChat(open) {
+        chatDock.classList.toggle("expanded", open);
+        chatButton.setAttribute("aria-expanded", String(open));
+        chatButton.title = open ? "Collapse conversation" : "Show conversation";
+        preview.hidden = true;
+        if (open) el.tutorMessages.scrollTop = el.tutorMessages.scrollHeight;
+      }
+      function showPanel(open) {
+        document.querySelector(".workspace").classList.toggle("panel-closed", !open);
+        panelButton.setAttribute("aria-expanded", String(open));
+        document.querySelector(".right-pane").inert = compact.matches && open;
+      }
+      resourceTabs.forEach(button => button.addEventListener("click", () => {
+        showSection(button.dataset.section);
+        showChat(false);
+      }));
+      document.getElementById("closeLesson").addEventListener("click", () => {
+        showPanel(false);
+        panelButton.focus();
+      });
+      panelButton.addEventListener("click", () => showPanel(panelButton.getAttribute("aria-expanded") !== "true"));
+      compact.addEventListener("change", () => showPanel(!compact.matches));
+      chatButton.addEventListener("click", () => showChat(!chatDock.classList.contains("expanded")));
+      preview.addEventListener("click", () => showChat(true));
+      el.tutorInput.addEventListener("focus", () => showChat(true));
+      el.explainMeBtn.addEventListener("click", () => showChat(true));
+      el.voiceMicBtn.addEventListener("click", () => showChat(true));
+      chatDock.addEventListener("keydown", event => {
+        if (event.key === "Escape" && chatDock.classList.contains("expanded")) {
+          event.stopPropagation();
+          showChat(false);
+          chatButton.focus();
+        }
+      });
+      document.addEventListener("click", event => {
+        if (!event.target.closest(".more-tools summary")) moreTools.open = false;
+      });
+      moreTools.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          moreTools.open = false;
+          moreTools.querySelector("summary").focus();
+        }
+      });
+      document.getElementById("fitBoard").addEventListener("click", () => {
+        state.panX = state.panY = 0;
+        state.manualZoom = 1;
+        updateStageTransform();
+      });
+      new ResizeObserver(() => {
+        if (!el.canvasBoard.clientWidth) return;
+        if (el.companion) {
+          el.companion.style.removeProperty("left");
+          el.companion.style.removeProperty("top");
+        }
+        if (state.tutorial.active) renderSpotlight();
+        else updateStageTransform();
+      }).observe(el.canvasBoard);
 
       function currentLesson() { return data.lessons[state.lessonIndex]; }
 
@@ -2085,6 +2192,13 @@
       }
 
       function addTutorMessage(role, text, tone = "") {
+        if (role === "user") showChat(true);
+        else if (!chatDock.classList.contains("expanded")) {
+          preview.textContent = text;
+          preview.title = text;
+          preview.dataset.tone = tone;
+          preview.hidden = false;
+        }
         state.messages.push({ role, text, tone });
         renderMessages();
       }
@@ -2241,7 +2355,11 @@
         if (el.petText && globalThis.SimuTutor?.intro) {
           el.petText.textContent = globalThis.SimuTutor.intro({ lesson, stepIndex: 0, wiringSteps: getWiringSteps(lesson), wires: state.userWires[lesson.id] || [], wireIndex: 0 });
         }
-        state.messages = [{ role: "tutor", text: `Loaded "${lesson.title}". Start with Theory check question, or open Guided tutorial to wire step-by-step.`, tone: "" }];
+        coach.intro(el.petText.textContent);
+        showSection("lesson");
+        showChat(false);
+        showPanel(!compact.matches);
+        state.messages = [{ role: "tutor", text: "Ask about a pin, check your wiring, or ask me to write the code. You can type or use the microphone.", tone: "" }];
         renderAll();
       }
 
@@ -2254,7 +2372,12 @@
         el.modeCodeBtn.setAttribute("aria-selected", String(!isCanvas));
         el.canvasStage.classList.toggle("is-hidden", !isCanvas);
         el.codeStage.classList.toggle("is-visible", !isCanvas);
-        if (isCanvas) requestAnimationFrame(drawWires);
+        if (isCanvas) {
+          requestAnimationFrame(() => {
+            drawWires();
+            if (state.tutorial.active) renderSpotlight();
+          });
+        } else coach.voice.stop();
       }
 
       function setCanvasTool(tool) {
@@ -2268,39 +2391,54 @@
         el.pinsOverlay.classList.toggle("is-active", interactivePins);
         document.querySelectorAll(".part-node").forEach((n) => n.classList.toggle("wire-mode", interactivePins));
         el.canvasHint.textContent = tool === "wire"
-          ? "Wire mode: Click two pins to wire · Click a wire + Delete to remove"
+          ? "Select two pins to connect them. Select a wire and press Delete to remove it."
           : tool === "probe"
-            ? "Probe mode: Click two pins (e.g. uno:8 then uno:GND.1) to measure differential voltage"
-            : "Move mode: Drag parts (8px grid), drag empty mat to pan, click wire + Delete to remove";
+            ? "Select two pins to measure the voltage between them."
+            : "Drag parts on the 8 px grid or drag the canvas to pan. Select a wire and press Delete to remove it.";
         drawPinsOverlay();
+      }
+
+      function canvasScale() {
+        const width = el.canvasBoard.clientWidth;
+        const height = el.canvasBoard.clientHeight;
+        const fit = width && height ? Math.min(1, (width - 16) / 680, (height - 30) / 450) : 1;
+        return state.manualZoom * Math.max(.3, fit);
       }
 
       function updateStageTransform() {
         if (state.tutorial.active) return;
         el.wokwiStage.classList.remove("is-zooming");
-        el.wokwiStage.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${state.manualZoom})`;
+        document.getElementById("fitBoard").textContent = `${Math.round(canvasScale() * 100)}%`;
+        el.wokwiStage.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${canvasScale()})`;
       }
 
       function renderLeftHeaderAndStepper(lesson) {
         el.moduleBadge.textContent = `Module ${lesson.module}`;
         el.timeMeta.textContent = `${lesson.estimatedMinutes || 20} min`;
-        el.boardMeta.textContent = lesson.board;
+        el.boardMeta.textContent = ({
+          "wokwi-arduino-uno": "Arduino Uno", "wokwi-esp32-devkit-v1": "ESP32"
+        })[lesson.board] || lesson.board.replace(/^wokwi-/, "").replaceAll("-", " ");
         el.lessonTitle.textContent = lesson.title;
         el.questionPrompt.textContent = lesson.leftPane.questionPrompt;
 
         el.stepper.innerHTML = "";
-        STEP_DEFS.forEach((s) => {
+        STEP_DEFS.forEach((s, i) => {
           const isDone = state.completedSteps.has(s.key);
           const b = document.createElement("button");
           b.type = "button";
           b.className = "step-pill" +
             (state.activeStep === s.key ? " is-active" : "") +
             (isDone ? " is-done" : "");
-          b.textContent = isDone ? `${s.label} ✓` : s.label;
+          b.title = s.label + (isDone ? " (complete)" : "");
+          b.setAttribute("aria-label", b.title);
+          if (state.activeStep === s.key) b.setAttribute("aria-current", "step");
+          b.textContent = isDone ? "✓" : String(i + 1);
+          if (state.activeStep === s.key) b.append(" " + s.label.split(". ")[1]);
           b.addEventListener("click", () => {
             state.activeStep = s.key;
             if (s.key === "fixFault" && !state.faultPlanted) loadFaultIntoCanvas();
             renderStepperAndBody();
+            el.stepper.querySelector(".is-active")?.focus({ preventScroll: true });
           });
           el.stepper.appendChild(b);
         });
@@ -2316,10 +2454,10 @@
             return `<button class="choice-btn${cls}" data-choice="${ci}" type="button">${escapeHtml(ch)}</button>`;
           }).join("")}</div>
           ${state.checkChoice === cq.correctIndex ? `<div class="formula-bar" style="color:var(--ok);">${escapeHtml(cq.explanation)}</div>` : ""}` : "";
-          html = `<h2 class="step-heading">Step 1 · Core concept</h2>
+          html = `<h2 class="step-heading">Core concept</h2>
             <p class="question-text">${escapeHtml(lesson.theory?.summary || s.summary)}</p>
             <div class="formula-bar">${escapeHtml(lesson.theory?.formula || s.formula)}</div>
-            ${cq ? `<p class="question-text" style="margin-top:12px;"><strong>Check question:</strong> ${escapeHtml(cq.prompt)}</p>${choicesHtml}` : ""}`;
+            ${cq ? `<p class="question-text" style="margin-top:12px;">${escapeHtml(cq.prompt)}</p>${choicesHtml}` : ""}`;
         } else if (state.activeStep === "calculate") {
           const expected = lesson.calculate?.answer ?? s.expectedValue;
           const unit = lesson.calculate?.unit ?? s.unit;
@@ -2329,7 +2467,7 @@
             state.calcResult ? `<span class="status-tag tag-ok">Within 5% (~${expected} ${unit})</span>`
                              : `<span class="status-tag tag-warn">Recheck (${expected} ±${tol} ${unit})</span>`;
           const isStrCalc = typeof expected === "string";
-          html = `<h2 class="step-heading">Step 2 · Predict before powering</h2>
+          html = `<h2 class="step-heading">Predict before powering</h2>
             <p class="question-text">${escapeHtml(lesson.calculate?.question || s.prompt)}</p>
             <div class="calc-row">
               <input class="calc-input" id="calcGuessInput" type="${isStrCalc ? "text" : "number"}" step="any" placeholder="${isStrCalc ? "e.g. 192.168.4.1" : "Value"}" value="${escapeHtml(state.calcValue)}" />
@@ -2353,7 +2491,7 @@
           } else if (lesson.runtime === "none") {
             progressTxt = "Static DC Circuit · Click Run to verify circuit continuity & current";
           }
-          html = `<h2 class="step-heading">Step 3 · Wire & run code</h2>
+          html = `<h2 class="step-heading">Wire & run code</h2>
             <ol class="step-list">${items}</ol>
             <div class="formula-bar">${escapeHtml(progressTxt)}</div>
             <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
@@ -2364,7 +2502,7 @@
           const probeTxt = state.probeStartPin && state.probeEndPin
             ? `Measured ${state.probeStartPin.componentId}:${state.probeStartPin.pinName} → ${state.probeEndPin.componentId}:${state.probeEndPin.pinName}: ${state.probeReadingV} V`
             : "Select Probe tool and click two pins (e.g. uno:8 then uno:GND.1), or read live meter.";
-          html = `<h2 class="step-heading">Step 4 · Measure</h2>
+          html = `<h2 class="step-heading">Measure</h2>
             <p class="question-text">${escapeHtml(lesson.measure?.prompt || "Probe two points and record the value.")}</p>
             <div class="formula-bar" id="probeSummaryBar">${escapeHtml(probeTxt)}</div>
             <div style="margin-top:12px;display:flex;gap:8px;">
@@ -2372,14 +2510,14 @@
               <button class="btn btn-primary btn-sm" id="recordMeasureBtn" type="button">Record reading</button>
             </div>`;
         } else if (state.activeStep === "explain") {
-          html = `<h2 class="step-heading">Step 5 · Explain</h2>
+          html = `<h2 class="step-heading">Explain</h2>
             <p class="question-text">${escapeHtml(lesson.explain?.prompt || s.prompt)}</p>
             <textarea class="explain-input" id="explainTextarea" placeholder="Why does measured current/voltage match your prediction?">${escapeHtml(state.explainText)}</textarea>
             <div style="margin-top:8px;">
               <button class="btn btn-primary btn-sm" id="saveExplainBtn" type="button">Save explanation</button>
             </div>`;
         } else if (state.activeStep === "fixFault") {
-          html = `<h2 class="step-heading">Step 6 · Fix fault</h2>
+          html = `<h2 class="step-heading">Fix fault</h2>
             <p class="question-text"><strong>Symptom:</strong> ${escapeHtml(s.faultDescription)}</p>
             <p class="question-text" style="margin-top:8px;">Swap the faulty connections on the canvas (click wire + Delete, or Reset to rewire), then click Run.</p>
             <div style="margin-top:12px;display:flex;gap:8px;">
@@ -2399,7 +2537,7 @@
             const cStat = state.chaserChalMonitor.status();
             cTxt = `Challenge Bounce Sweep 2->6->2 (${cStat.count}/${cStat.requiredCycles} steps)`;
           }
-          html = `<h2 class="step-heading">Step 7 · Unassisted challenge</h2>
+          html = `<h2 class="step-heading">Unassisted challenge</h2>
             <p class="question-text">${escapeHtml(lesson.challenge?.prompt || s.prompt)}</p>
             <ul class="step-list">${rules}</ul>
             <div class="formula-bar">${escapeHtml(cTxt)}</div>`;
@@ -2415,7 +2553,9 @@
               markStepDone("theory");
               addTutorMessage("tutor", `Correct: ${lesson.checkQuestion.explanation}`, "pass");
             } else {
-              addTutorMessage("tutor", "Not quite — re-read setup() vs loop() in Theory above.", "fail");
+              const hint = lesson.leftPane.hints?.[0] || "Review the core concept, then try again.";
+              addTutorMessage("tutor", hint, "fail");
+              if (state.tutorial.active) coach.tell(hint, "think");
               renderStepDetail(lesson);
             }
           });
@@ -2438,11 +2578,12 @@
             ok = Math.abs(num - expected) <= tol;
           }
           state.calcResult = ok;
+          const response = coach.predict(lesson, raw, expected, ok);
           if (ok) {
             markStepDone("calculate");
-            addTutorMessage("tutor", `Prediction accepted (${raw}). Next: wire circuit & edit code in Build.`, "pass");
+            addTutorMessage("tutor", response, "pass");
           } else {
-            addTutorMessage("tutor", `Prediction ${raw} does not match expected. Re-read the formula in Step 1.`, "fail");
+            addTutorMessage("tutor", response, "fail");
             renderStepDetail(lesson);
           }
         });
@@ -2477,8 +2618,9 @@
         const lesson = currentLesson();
         renderLeftHeaderAndStepper(lesson);
         renderStepDetail(lesson);
+        el.revealHintBtn.disabled = state.hintsShown >= 4 || state.activeStep === "challenge";
         el.startTutorialBtn.disabled = state.activeStep === "challenge";
-        el.startTutorialBtn.textContent = state.tutorial.hasStarted ? "Resume guide" : "Guided tutorial";
+        el.startTutorialBtn.textContent = state.tutorial.active ? "Pause guide" : state.tutorial.hasStarted ? "Resume guide" : "Guided tutorial";
       }
 
       function renderTerminalsAndHints(lesson) {
@@ -2490,7 +2632,7 @@
           div.innerHTML = `
             <div class="terminal-head">
               <span class="terminal-name">${escapeHtml(card.title || card.partType)}</span>
-              <span class="terminal-tag">${escapeHtml(card.partType)}</span>
+              <span class="terminal-tag" title="${escapeHtml(card.partType)}">${escapeHtml(card.partType.replace(/^wokwi-/, "").replaceAll("-", " "))}</span>
             </div>
             <p class="terminal-rule">${escapeHtml(card.physicalRule)}</p>
             <div class="pin-chips">${pinsHtml}</div>
@@ -2760,7 +2902,7 @@
 
       el.canvasBoard.addEventListener("pointerdown", (e) => {
         if (state.canvasTool !== "move" || state.tutorial.active || e.button !== 0) return;
-        if (e.target.closest(".part-node") || e.target.closest(".wire-hit")) return;
+        if (e.target.closest(".part-node, .wire-hit, .canvas-zoom, .companion")) return;
         panState = { startX: e.clientX, startY: e.clientY, origPanX: state.panX, origPanY: state.panY };
       });
 
@@ -3445,7 +3587,7 @@
       function applyCameraForStep(pFrom, pTo) {
         if (!state.tutorial.active || !state.tutorial.zoomEnabled || !pFrom || !pTo) {
           el.wokwiStage.classList.add("is-zooming");
-          el.wokwiStage.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${state.manualZoom})`;
+          el.wokwiStage.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${canvasScale()})`;
           return 1;
         }
         const boardRect = el.canvasBoard.getBoundingClientRect();
@@ -3453,7 +3595,7 @@
         const safeH = Math.max(220, boardRect.height - 104);
         const dxSpan = Math.abs(pFrom.x - pTo.x) + 128;
         const dySpan = Math.abs(pFrom.y - pTo.y) + 116;
-        const zoom = Math.min(2.15, Math.max(1.30, Math.min(safeW / dxSpan, safeH / dySpan)));
+        const zoom = Math.min(2.15, Math.max(0.4, Math.min(safeW / dxSpan, safeH / dySpan)));
         const cx = (pFrom.x + pTo.x) / 2;
         const cy = (pFrom.y + pTo.y) / 2;
         const tx = (340 - cx) * zoom;
@@ -3469,6 +3611,7 @@
           return;
         }
         const lesson = currentLesson();
+        if (compact.matches) showPanel(false);
         setRightMode("canvas");
         setCanvasTool("move");
         const steps = getWiringSteps(lesson);
@@ -3492,11 +3635,12 @@
 
       function stopTutorial(keepProgress = true) {
         cancelSpotlightSync();
+        coach.leave();
         state.tutorial.active = false;
         if (!keepProgress) { state.tutorial.hasStarted = false; state.tutorial.stepIndex = 0; state.tutorial.subStep = "from"; }
         updateStageTransform();
         el.startTutorialBtn.classList.remove("is-active");
-        el.startTutorialBtn.textContent = state.tutorial.hasStarted ? "Resume guide" : "Tutorial";
+        el.startTutorialBtn.textContent = state.tutorial.hasStarted ? "Resume guide" : "Guided tutorial";
         el.spotlightRoot.classList.remove("is-open");
         el.spotlightRoot.setAttribute("aria-hidden", "true");
         el.spotlightCoach.classList.remove("is-open");
@@ -3587,10 +3731,22 @@
         el.coachSwatch.style.background = rawColor;
         el.coachStepLabel.textContent = `Wire ${state.tutorial.stepIndex + 1} / ${steps.length} · ${isFromSub ? "Start pin" : "Target pin"}`;
         el.coachTitle.textContent = isFromSub ? step.fromPrompt : step.toPrompt;
-        if (el.petText) el.petText.textContent = `${step.fromPrompt} → ${step.toPrompt}`;
+        // Project the pin positions at the end of the camera tween. This lets
+        // Pico travel with the camera without chasing intermediate SVG frames.
+        const centerX = el.canvasBoard.clientWidth / 2, centerY = el.canvasBoard.clientHeight / 2;
+        const pointOnScreen = p => state.tutorial.zoomEnabled
+          ? { x: centerX + (p.x - (pFrom.x + pTo.x) / 2) * zoom,
+              y: centerY + (p.y - (pFrom.y + pTo.y) / 2) * zoom }
+          : { x: centerX + state.panX + (p.x - 340) * canvasScale(),
+              y: centerY + state.panY + (p.y - 225) * canvasScale() };
+        if (el.canvasBoard.clientWidth) coach.follow({
+          step, index: state.tutorial.stepIndex, from: isFromSub,
+          target: pointOnScreen(isFromSub ? pFrom : pTo),
+          partner: pointOnScreen(isFromSub ? pTo : pFrom)
+        });
         el.coachWhy.textContent = step.why;
         el.coachFeedback.textContent = state.tutorial.feedback;
-        el.coachZoomBtn.textContent = state.tutorial.zoomEnabled ? `Macro ${zoom.toFixed(1)}x` : "Full 1.0x";
+        el.coachZoomBtn.textContent = state.tutorial.zoomEnabled ? `Macro ${zoom.toFixed(1)}x` : "Full view";
         const frac = (state.tutorial.stepIndex + (isFromSub ? 0.5 : 1)) / steps.length;
         el.coachProgressFill.style.transform = `scaleX(${Math.min(1, Math.max(0.05, frac)).toFixed(3)})`;
         el.coachProgressFill.style.backgroundColor = ringColor;
@@ -3619,7 +3775,10 @@
         const clickedPin = findNearestPin(pos, getAllPins(), 20);
         const distToTarget = targetPt ? Math.hypot(pos.x - targetPt.x, pos.y - targetPt.y) : Infinity;
 
-        if (distToTarget <= 20) {
+        // Adjacent Uno headers are closer than the click tolerance. Never
+        // accept a different, visibly closer pin as the requested terminal.
+        const nearer = clickedPin && Math.hypot(clickedPin.x - pos.x, clickedPin.y - pos.y) + 0.5 < distToTarget;
+        if (distToTarget <= 20 && !nearer) {
           state.tutorial.feedback = "";
           if (state.tutorial.subStep === "from") {
             state.tutorial.subStep = "to";
@@ -3640,14 +3799,17 @@
           } else {
             stopTutorial(false);
             renderCanvas();
-            addTutorMessage("tutor", `All ${steps.length} guided connections wired. Toggle Code window or click Run.`, "pass");
+            const done = "All " + steps.length + " connections are in place. Open Code or select Run to check the circuit.";
+            coach.tell(done, "pass");
+            addTutorMessage("tutor", done, "pass");
           }
         } else if (clickedPin) {
           const clickedRef = `${clickedPin.componentId}:${clickedPin.pinName}`;
-          const role = SimuEngine.describePin(clickedPin.partType, clickedPin.pinName);
-          state.tutorial.feedback = `Clicked ${clickedRef} (${role}), expected ${targetRef}. Try the highlighted circle.`;
+          coach.wrong(step, state.tutorial.subStep === "from", clickedRef);
+          state.tutorial.feedback = `Selected ${clickedRef} · Look for ${targetRef}`;
           renderSpotlight();
         } else {
+          coach.wrong(step, state.tutorial.subStep === "from", "");
           state.tutorial.feedback = `Click directly inside the highlighted ${targetRef} pin circle.`;
           renderSpotlight();
         }
@@ -4226,6 +4388,7 @@
         SimuEngine.saveProgressStore(store);
         syncHighlightAndGutter(sol);
         el.undoAiCodeBtn.hidden = false;
+        if (compact.matches) showPanel(false);
         setRightMode("code");
         if (state.execState === "Running") { state.codeStale = true; setExecState("Running"); }
       }
@@ -4260,6 +4423,8 @@
         addTutorMessage("user", q);
         const { parts, wires } = getCurrentPartsAndWires(lesson);
         const net = SimuEngine.checkCircuitNetlist({ parts, wires, assumeSwitchesClosed: true });
+        const language = state.activeLang;
+        const original = el.codeEditor.value;
         const reply = await tutor.explainAsync({
           lesson,
           question: q,
@@ -4274,6 +4439,17 @@
           guiding: state.tutorial.active,
           faultPlanted: state.faultPlanted
         });
+        if (lesson !== currentLesson() || language !== state.activeLang) return;
+        if (reply.action === "write_code" || reply.action === "write_and_run") {
+          if (state.activeStep === "challenge") {
+            addTutorMessage("tutor", "Code assistance is off during the unassisted challenge.", "fail");
+            return;
+          }
+          if (original !== el.codeEditor.value) {
+            addTutorMessage("tutor", "Your code changed while I was working. Ask again to update the latest version.", "fail");
+            return;
+          }
+        }
         if (reply.action === "write_code") {
           applyAiWriteCode(reply.code || null);
         } else if (reply.action === "write_and_run") {
@@ -4284,14 +4460,19 @@
         } else if (reply.action === "check" || reply.action === "run_code") {
           runFullVerifyAndExecute();
         } else if (reply.action === "code") {
+          if (compact.matches) showPanel(false);
           setRightMode("code");
         } else if (reply.action === "stop" && state.tutorial.active) {
           stopTutorial(true);
         } else if (reply.action === "hint" && state.hintsShown < 4) {
           state.hintsShown += 1;
           renderTerminalsAndHints(lesson);
+          showSection("hints");
         }
         addTutorMessage("tutor", reply.text, (reply.action === "write_code" || reply.action === "write_and_run") ? "pass" : "");
+        if (state.tutorial.active && reply.action !== "guide" && state.rightMode === "canvas") {
+          coach.voice.speak(reply.text.slice(0,350));
+        }
         const face = el.pet?.querySelector(".pico");
         const dockTv = document.querySelector(".dock-tv");
         if (face && globalThis.Pico) Pico.react(face, "talk");
@@ -4310,6 +4491,7 @@
           recognition.stop();
           return;
         }
+        coach.voice.stop();
         recognition = new SR();
         recognition.lang = "en-US";
         recognition.interimResults = false;
@@ -4328,9 +4510,13 @@
           recognition = null;
           el.voiceMicBtn.classList.remove("is-listening");
           el.voiceMicBtn.setAttribute("aria-pressed", "false");
-          el.voiceMicBtn.textContent = "Mic";
+          el.voiceMicBtn.innerHTML = '<svg class="icon" aria-hidden="true"><use href="assets/tools.svg#Mic"/></svg>';
         };
-        recognition.start();
+        try { recognition.start(); }
+        catch {
+          recognition.onerror({ error: "unavailable" });
+          recognition.onend();
+        }
       });
 
       // Pico Companion Eye Tracking & Dragging
@@ -4339,7 +4525,29 @@
         if (face && globalThis.Pico && !state.tutorial.active) Pico.look(face, e.clientX, e.clientY);
       });
       el.petGuide?.addEventListener("click", () => startTutorial());
-      el.pet?.addEventListener("click", () => {
+      // An intentional drag moves Pico without also panning or opening chat.
+      let petDrag = null;
+      el.pet?.addEventListener("pointerdown", e => {
+        if (state.tutorial.active) return;
+        const box = el.companion.getBoundingClientRect();
+        petDrag = { x: e.clientX - box.left, y: e.clientY - box.top, moved: false };
+        el.pet.setPointerCapture(e.pointerId);
+      });
+      el.pet?.addEventListener("pointermove", e => {
+        if (!petDrag || !el.pet.hasPointerCapture(e.pointerId)) return;
+        const board = el.canvasBoard.getBoundingClientRect();
+        const box = el.companion.getBoundingClientRect();
+        if (!petDrag.moved && Math.hypot(e.clientX - box.left - petDrag.x, e.clientY - box.top - petDrag.y) < 5) return;
+        petDrag.moved = true;
+        el.companion.style.left = Math.max(4, Math.min(board.width - box.width - 4, e.clientX - board.left - petDrag.x)) + "px";
+        el.companion.style.top = Math.max(4, Math.min(board.height - box.height - 4, e.clientY - board.top - petDrag.y)) + "px";
+      });
+      el.pet?.addEventListener("click", e => {
+        if (state.tutorial.active) { coach.voice.repeat(); return; }
+        if (e.detail && petDrag?.moved) return;
+        showPanel(true);
+        showChat(true);
+        el.tutorInput.focus();
         const lesson = currentLesson();
         if (el.petText && globalThis.SimuTutor) {
           el.petText.textContent = SimuTutor.instruction({
@@ -4381,6 +4589,11 @@
           return;
         }
         if (e.key === "Escape") {
+          if (compact.matches && panelButton.getAttribute("aria-expanded") === "true" && !el.courseMapModal.classList.contains("is-open")) {
+            showPanel(false);
+            panelButton.focus();
+            return;
+          }
           state.inspectedPartId = null;
           renderPartInspector();
           if (el.courseMapModal.classList.contains("is-open")) {
@@ -4397,7 +4610,11 @@
       // Sync compiler & Gemini API health truthfully on load
       Promise.all([compiler.health(), tutor.syncHealth()]).then(([compHealth]) => {
         window.SIMUIDE_COMPILER_ONLINE = Boolean(compHealth?.arduinoCli && compHealth?.avrCore);
-        if (el.tutorProgressBadge) el.tutorProgressBadge.textContent = tutor.statusLabel;
+        coach.voice.setCloud(Boolean(compHealth?.gemini?.speech));
+        if (el.tutorProgressBadge) {
+          el.tutorProgressBadge.textContent = tutor.statusLabel.includes("not connected") ? "Local mode" : tutor.statusLabel;
+          el.tutorProgressBadge.title = tutor.statusLabel;
+        }
       });
 
       // Theme sync (shared with learn.html and sandbox)

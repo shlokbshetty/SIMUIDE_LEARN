@@ -59,7 +59,7 @@ export const useArduinoStore = create<ArduinoStore>((set, get) => ({
     uploadStatus: "idle",
     portsLoading: false,
     outputLog: [],
-    consoleOpen: true,
+    consoleOpen: false,
 
     lastCompiledHex: null,
 

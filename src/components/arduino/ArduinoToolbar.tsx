@@ -50,11 +50,7 @@ export default function ArduinoToolbar({ darkMode = false }: { darkMode?: boolea
     : "px-2 py-1 text-xs rounded-md bg-white border border-[#d0d5d3] text-[#191e25] focus:outline-none focus:border-[#c84b14] disabled:opacity-50 cursor-pointer";
 
   return (
-    <div
-      className={`flex items-center gap-1.5 px-2.5 py-1.5 border-b shrink-0 overflow-x-auto ${
-        dm ? "bg-[#1f232a] border-white/10" : "bg-[#fcfcfa] border-[#e1e3e2]"
-      }`}
-    >
+    <div className="studio-arduino">
       <span className={`flex items-center gap-1 text-xs font-bold shrink-0 select-none ${dm ? "text-[#ff8e5c]" : "text-[#c84b14]"}`}>
         <Cpu size={13} /> <span className="hidden xl:inline">Arduino</span>
       </span>
@@ -64,6 +60,7 @@ export default function ArduinoToolbar({ darkMode = false }: { darkMode?: boolea
       <div className="flex items-center gap-1 shrink-0">
         <label className={`text-[10px] font-semibold uppercase tracking-wide select-none ${dm ? "text-[#94a3b8]" : "text-[#64748b]"}`}>Board</label>
         <select
+          aria-label="Board"
           value={selectedBoard.fqbn}
           onChange={(e) => {
             const board = KNOWN_BOARDS.find((b) => b.fqbn === e.target.value);
@@ -81,6 +78,7 @@ export default function ArduinoToolbar({ darkMode = false }: { darkMode?: boolea
       <div className="flex items-center gap-1 shrink-0">
         <label className={`text-[10px] font-semibold uppercase tracking-wide select-none ${dm ? "text-[#94a3b8]" : "text-[#64748b]"}`}>Port</label>
         <select
+          aria-label="Port"
           value={selectedPort}
           onChange={(e) => setSelectedPort(e.target.value)}
           disabled={busy || ports.length === 0}

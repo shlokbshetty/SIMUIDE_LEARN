@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import {
-  X,
+  ChevronDown, ChevronUp,
   Send,
   Trash2,
   AlertCircle,
@@ -341,7 +341,7 @@ export function BottomPanel({
   darkMode = false,
   circuitProblems = [],
 }: BottomPanelProps) {
-  if (!isVisible) return null;
+
   const dm = darkMode;
   const problemCount = circuitProblems.length + compileLogs.filter(isProblem).length;
 
@@ -366,12 +366,13 @@ export function BottomPanel({
             <button
               key={t.id}
               onClick={() => onTabChange(t.id)}
-              className="px-4 h-full text-sm transition-colors relative font-medium"
+              aria-expanded={isVisible && activeTab === t.id}
+              className="px-2 sm:px-4 h-full text-sm transition-colors relative font-medium"
               style={{
                 fontSize: "12px",
-                color: activeTab === t.id ? (dm ? "#f1f4f9" : "#191e25") : (dm ? "#94a3b8" : "#64748b"),
-                borderBottom: activeTab === t.id ? "2px solid #c84b14" : "2px solid transparent",
-                background: activeTab === t.id ? (dm ? "#181b20" : "#ffffff") : "transparent",
+                color: isVisible && activeTab === t.id ? (dm ? "#f1f4f9" : "#191e25") : (dm ? "#94a3b8" : "#64748b"),
+                borderBottom: isVisible && activeTab === t.id ? "2px solid #c84b14" : "2px solid transparent",
+                background: isVisible && activeTab === t.id ? (dm ? "#181b20" : "#ffffff") : "transparent",
               }}
             >
               {t.label}
@@ -381,22 +382,22 @@ export function BottomPanel({
         <div className="flex-1" />
         <div className="flex items-center px-2 gap-1">
           <button
-            onClick={onClose}
+            onClick={isVisible ? onClose : () => onTabChange(activeTab)}
             className={`flex items-center justify-center rounded ${dm ? 'hover:bg-white/10' : 'hover:bg-[#eef0ef]'}`}
             style={{ width: "22px", height: "22px", color: dm ? "#94a3b8" : "#64748b" }}
-            title="Close Panel"
+            title={isVisible ? "Collapse panel" : "Expand panel"}
           >
-            <X size={14} />
+            {isVisible ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
           </button>
         </div>
       </div>
 
       {/* Panel Content */}
-      <div className="flex flex-col overflow-hidden" style={{ height: "200px" }}>
+      {isVisible && <div className="flex flex-col overflow-hidden" style={{ height: "min(200px, 32dvh)" }}>
         {activeTab === "problems" && <ProblemsTab logs={compileLogs} circuit={circuitProblems} dm={dm} />}
         {activeTab === "output" && <OutputTab logs={compileLogs} isCompiling={isCompiling} dm={dm} />}
         {activeTab === "serial" && <SerialMonitorTab dm={dm} />}
-      </div>
+      </div>}
     </div>
   );
 }

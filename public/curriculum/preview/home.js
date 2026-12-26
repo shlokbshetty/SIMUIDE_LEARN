@@ -119,6 +119,9 @@
   }
   menu.onclick = () => toggle(!$('nav').classList.contains('open'));
   $('nav').onclick = () => toggle(false);
+  document.addEventListener('pointerdown', event => {
+    if (!event.target.closest('#nav, #hamburger')) toggle(false);
+  });
   document.addEventListener('keydown', e => { if(e.key === 'Escape') toggle(false); });
   const meet = $('meet');
   document.querySelectorAll('[data-meet]').forEach(b => b.onclick = () => {

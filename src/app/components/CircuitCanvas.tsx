@@ -24,13 +24,12 @@ interface CircuitCanvasProps {
   onStatusChange: (msg: string) => void;
   onCoordinatesChange: (coords: { x: number; y: number }) => void;
   onPlaced: (part: Part) => void;
-  onClearCanvas?: () => void;
 }
 
 const GRID = 20;
 /** Step for moving and placing parts with Snap to Grid off. */
 const FREE_STEP = 1;
-const SCROLLBAR_SIZE = 14;
+const SCROLLBAR_SIZE = 9;
 const VIRTUAL_W = 2400;
 const VIRTUAL_H = 1800;
 const VIRTUAL_MIN_X = -200;
@@ -53,7 +52,7 @@ function partRect(p: Part, dx = 0, dy = 0): Rect {
 
 export function CircuitCanvas({
   activeTool, zoom, placeType, showGrid, snapToGrid, darkMode,
-  onZoomChange, onStatusChange, onCoordinatesChange, onPlaced, onClearCanvas,
+  onZoomChange, onStatusChange, onCoordinatesChange, onPlaced,
 }: CircuitCanvasProps) {
   const parts = useProjectStore((s) => s.parts);
   const wires = useProjectStore((s) => s.wires);
@@ -347,20 +346,36 @@ export function CircuitCanvas({
     onPlaced(part);
   }, [toCanvas, actions, onStatusChange, onPlaced]);
 
+  // Keep auto-fit through panel changes until the student moves the camera.
+  const autoFit = useRef(true);
+  const lastFit = useRef({ pan, zoom });
+  useEffect(() => {
+    if (pan !== lastFit.current.pan || zoom !== lastFit.current.zoom) autoFit.current = false;
+  }, [pan, zoom]);
   // Fit all parts in view (toolbar and menu send this event).
   useEffect(() => {
     const fit = () => {
+      const position = (x: number, y: number, z: number) => {
+        lastFit.current = { pan: { x, y }, zoom: z };
+        autoFit.current = true;
+        setPan(lastFit.current.pan);
+        onZoomChange(z);
+      };
       const ps = useProjectStore.getState().parts;
-      if (ps.length === 0) { setPan({ x: 40, y: 40 }); onZoomChange(100); return; }
+      if (ps.length === 0) { position(40, 40, 100); return; }
       const rects = ps.map((p) => partRect(p));
       const minX = Math.min(...rects.map((r) => r.x)), minY = Math.min(...rects.map((r) => r.y));
       const maxX = Math.max(...rects.map((r) => r.x + r.w)), maxY = Math.max(...rects.map((r) => r.y + r.h));
       const vw = containerSize.width - SCROLLBAR_SIZE, vh = containerSize.height - SCROLLBAR_SIZE;
       const s = Math.min(vw / (maxX - minX + 80), vh / (maxY - minY + 80), 1.5);
       const z = Math.max(25, Math.min(300, Math.round(s * 100)));
-      setPan({ x: vw / 2 - ((minX + maxX) / 2) * (z / 100), y: vh / 2 - ((minY + maxY) / 2) * (z / 100) });
-      onZoomChange(z);
+      position(vw / 2 - (minX + maxX) * z / 200, vh / 2 - (minY + maxY) * z / 200, z);
     };
+    const canvas = containerRef.current;
+    if (autoFit.current && canvas?.clientWidth && canvas.clientWidth === Math.round(containerSize.width)
+      && canvas.clientHeight === Math.round(containerSize.height)) {
+      fit();
+    }
     window.addEventListener('simuide-reset-view', fit);
     return () => window.removeEventListener('simuide-reset-view', fit);
   }, [containerSize, onZoomChange]);
@@ -410,27 +425,6 @@ export function CircuitCanvas({
 
   return (
     <div className={`flex-1 flex flex-col overflow-hidden border-r relative ${darkMode ? 'bg-[#181b20] border-white/10' : 'bg-[#fcfcfa] border-[#e1e3e2]'}`}>
-      {onClearCanvas && parts.length > 0 && (
-        <button
-          onClick={onClearCanvas}
-          title="Clear Canvas"
-          className="absolute top-0 z-20 flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium transition-all"
-          style={{
-            right: SCROLLBAR_SIZE,
-            background: darkMode ? '#3c3c3c' : '#fff',
-            borderBottom: darkMode ? '1px solid #555' : '1px solid #c0c0c0',
-            borderLeft: darkMode ? '1px solid #555' : '1px solid #c0c0c0',
-            borderRadius: '0 0 0 6px',
-            color: darkMode ? '#e06c75' : '#c62828',
-          }}
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="3 6 5 6 21 6" />
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-          </svg>
-          Clear All
-        </button>
-      )}
       {isSimulating && (
         <button
           onClick={() => setSoundOn((v) => !v)}
@@ -458,16 +452,12 @@ export function CircuitCanvas({
       >
         <svg width="100%" height="100%" style={{ display: 'block', userSelect: 'none' }}>
           <defs>
-            <pattern id="smallGrid" width={GRID * scale} height={GRID * scale} patternUnits="userSpaceOnUse" x={pan.x % (GRID * scale)} y={pan.y % (GRID * scale)}>
-              <path d={`M ${GRID * scale} 0 L 0 0 0 ${GRID * scale}`} fill="none" stroke={darkMode ? '#2b303a' : '#eceeed'} strokeWidth="0.7" />
-            </pattern>
-            <pattern id="bigGrid" width={GRID * 5 * scale} height={GRID * 5 * scale} patternUnits="userSpaceOnUse" x={pan.x % (GRID * 5 * scale)} y={pan.y % (GRID * 5 * scale)}>
-              <rect width={GRID * 5 * scale} height={GRID * 5 * scale} fill="url(#smallGrid)" />
-              <path d={`M ${GRID * 5 * scale} 0 L 0 0 0 ${GRID * 5 * scale}`} fill="none" stroke={darkMode ? '#373e4a' : '#dfe3e1'} strokeWidth="1" />
+            <pattern id="smallGrid" width={GRID * scale} height={GRID * scale} patternUnits="userSpaceOnUse" x={pan.x - GRID * scale / 2} y={pan.y - GRID * scale / 2}>
+              <circle cx={GRID * scale / 2} cy={GRID * scale / 2} r={scale < 0.6 ? 0.65 : 1} fill={darkMode ? '#3c424a' : '#d5d9d8'} />
             </pattern>
           </defs>
           <rect width="100%" height="100%" fill={darkMode ? '#181b20' : '#fcfcfa'} />
-          {showGrid && <rect width="100%" height="100%" fill="url(#bigGrid)" />}
+          {showGrid && <rect width="100%" height="100%" fill="url(#smallGrid)" />}
 
           <g transform={`translate(${pan.x}, ${pan.y}) scale(${scale})`}>
             {parts.map((p) => {
@@ -581,7 +571,7 @@ export function CircuitCanvas({
         )}
 
         <div
-          className={`absolute bottom-0 left-0 border-t ${darkMode ? 'bg-[#252526] border-[#3c3c3c]' : 'bg-[#f0f0f0] border-[#d4d4d4]'}`}
+          className={`absolute bottom-0 left-0 border-t ${darkMode ? 'bg-[#252526] border-[#3c3c3c]' : 'bg-transparent border-transparent'}`}
           style={{ height: SCROLLBAR_SIZE, width: trackW, zIndex: 10 }}
           onMouseDown={(e) => {
             e.preventDefault(); e.stopPropagation();
@@ -590,13 +580,13 @@ export function CircuitCanvas({
           }}
         >
           <div
-            className="absolute top-[2px] rounded-full bg-[#b0b0b0] hover:bg-[#888] active:bg-[#666] transition-colors"
+            className="absolute top-[2px] rounded-full bg-[#939d9c]/45 hover:bg-[#888] active:bg-[#666] transition-colors"
             style={{ height: SCROLLBAR_SIZE - 4, width: hThumb, left: hPos, cursor: 'pointer' }}
             onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); scrollDrag.current = { axis: 'h', startMouse: e.clientX, startPan: pan.x }; }}
           />
         </div>
         <div
-          className={`absolute top-0 right-0 border-l ${darkMode ? 'bg-[#252526] border-[#3c3c3c]' : 'bg-[#f0f0f0] border-[#d4d4d4]'}`}
+          className={`absolute top-0 right-0 border-l ${darkMode ? 'bg-[#252526] border-[#3c3c3c]' : 'bg-transparent border-transparent'}`}
           style={{ width: SCROLLBAR_SIZE, height: trackH, zIndex: 10 }}
           onMouseDown={(e) => {
             e.preventDefault(); e.stopPropagation();
@@ -605,13 +595,13 @@ export function CircuitCanvas({
           }}
         >
           <div
-            className="absolute left-[2px] rounded-full bg-[#b0b0b0] hover:bg-[#888] active:bg-[#666] transition-colors"
+            className="absolute left-[2px] rounded-full bg-[#939d9c]/45 hover:bg-[#888] active:bg-[#666] transition-colors"
             style={{ width: SCROLLBAR_SIZE - 4, height: vThumb, top: vPos, cursor: 'pointer' }}
             onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); scrollDrag.current = { axis: 'v', startMouse: e.clientY, startPan: pan.y }; }}
           />
         </div>
         <div
-          className={`absolute bottom-0 right-0 border-t border-l ${darkMode ? 'bg-[#252526] border-[#3c3c3c]' : 'bg-[#f0f0f0] border-[#d4d4d4]'}`}
+          className={`absolute bottom-0 right-0 border-t border-l ${darkMode ? 'bg-[#252526] border-[#3c3c3c]' : 'bg-transparent border-transparent'}`}
           style={{ width: SCROLLBAR_SIZE, height: SCROLLBAR_SIZE, zIndex: 10 }}
         />
       </div>

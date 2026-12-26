@@ -23,7 +23,7 @@ interface ComponentCategory {
 const categories: ComponentCategory[] = [
   {
     id: 'basic',
-    label: 'BASIC',
+    label: 'Basic parts',
     icon: <Zap size={12} />,
     accent: '#c0392b',
     items: [
@@ -505,8 +505,8 @@ interface ComponentPanelProps {
   darkMode?: boolean;
 }
 
-export function ComponentPanel({ selectedComponent, onSelectComponent, searchRef, darkMode }: ComponentPanelProps) {
-  const dm = darkMode;
+export function ComponentPanel({ selectedComponent, onSelectComponent, searchRef }: ComponentPanelProps) {
+
   const [search, setSearch] = useState('');
   const [openCategories, setOpenCategories] = useState<Set<string>>(new Set(['basic', 'ics']));
   const [activeTab, setActiveTab] = useState<'all' | 'favorites'>('all');
@@ -566,142 +566,46 @@ export function ComponentPanel({ selectedComponent, onSelectComponent, searchRef
   })).filter(cat => cat.items.length > 0);
 
   return (
-    <div
-      className={`w-[256px] shrink-0 flex flex-col overflow-hidden ${dm ? 'border-r border-white/10 bg-[#1f232a]' : 'border-r border-[#e1e3e2] bg-[#fcfcfa]'}`}
-      style={{ fontFamily: "'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
-    >
-      {/* Panel Header */}
-      <div className={`flex items-center h-[36px] px-3 border-b shrink-0 ${dm ? 'bg-[#1f232a] border-white/10' : 'bg-white border-[#e1e3e2]'}`}>
-        <span className={`text-[11px] font-bold tracking-widest uppercase ${dm ? 'text-[#cbd5e1]' : 'text-[#475569]'}`}>Components</span>
-        <div className="ml-auto flex gap-1">
-          <button
-            className={`text-[10.5px] px-2.5 py-0.5 rounded-md transition-all duration-150 font-semibold ${
-              activeTab === 'all'
-                ? 'bg-[#191e25] text-white'
-                : dm ? 'text-[#94a3b8] hover:bg-white/10' : 'text-[#64748b] hover:bg-[#eef0ef]'
-            }`}
-            onClick={() => setActiveTab('all')}
-          >All</button>
-          <button
-            className={`text-[10.5px] px-2.5 py-0.5 rounded-md transition-all duration-150 font-semibold ${
-              activeTab === 'favorites'
-                ? 'bg-[#191e25] text-white'
-                : dm ? 'text-[#94a3b8] hover:bg-white/10' : 'text-[#64748b] hover:bg-[#eef0ef]'
-            }`}
-            onClick={() => setActiveTab('favorites')}
-          >Saved</button>
-        </div>
+    <aside className="parts-shelf" aria-label="Components">
+      <div className="parts-search">
+        <Search size={16} />
+        <input ref={searchRef} type="search" placeholder="Search components" aria-label="Search components"
+          value={search} onChange={e => setSearch(e.target.value)} />
+        {!search && <kbd>Ctrl F</kbd>}
       </div>
-
-      {/* Search */}
-      <div className={`px-2.5 py-2.5 border-b shrink-0 ${dm ? 'border-white/10 bg-[#1f232a]' : 'border-[#e1e3e2] bg-[#fcfcfa]'}`}>
-        <div className={`flex items-center gap-2 h-[30px] border rounded-md px-2.5 focus-within:border-[#c84b14] transition-all duration-150 ${dm ? 'bg-[#252a32] border-white/10' : 'bg-white border-[#e1e3e2]'}`}>
-          <Search size={12} className={`shrink-0 ${dm ? 'text-[#777]' : 'text-[#999]'}`} />
-          <input
-            ref={searchRef}
-            type="text"
-            placeholder="Search components..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className={`flex-1 bg-transparent outline-none text-[12px] ${dm ? 'text-[#ccc] placeholder-[#666]' : 'text-[#1a1a1a] placeholder-[#b0b0b0]'}`}
-          />
-          {search && (
-            <button className={`transition-colors ${dm ? 'text-[#777] hover:text-[#ccc]' : 'text-[#999] hover:text-[#333]'}`} onClick={() => setSearch('')}>
-              ×
-            </button>
-          )}
-        </div>
+      <div className="parts-tabs">
+        <button aria-pressed={activeTab === 'all'} onClick={() => setActiveTab('all')}>All parts</button>
+        <button aria-pressed={activeTab === 'favorites'} onClick={() => setActiveTab('favorites')}>
+          <Star size={14} /> Saved
+        </button>
       </div>
-
-      {/* Component Categories */}
-      <div className="flex-1 overflow-y-auto" style={{ scrollbarWidth: 'thin', scrollbarColor: '#c0c0c0 transparent' }}>
+      <div className="parts-list">
         {filteredCategories.map(cat => (
-          <div key={cat.id}>
-            {/* Category Header */}
-            <button
-              className={`w-full flex items-center gap-1.5 h-[28px] px-2.5 text-[11px] font-semibold border-b transition-colors duration-100 text-left ${dm ? 'bg-[#252525] border-[#333] hover:bg-[#2e2e2e]' : 'bg-[#f0f0f0] border-[#ddd] hover:bg-[#e6e6e6]'}`}
-              style={{ color: cat.accent, borderLeft: `3px solid ${cat.accent}` }}
-              onClick={() => toggleCategory(cat.id)}
-            >
-              {isOpen(cat.id) ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-              <span className={dm ? 'text-[#999]' : 'text-[#555]'}>{cat.icon}</span>
-              <span>{cat.label}</span>
-              <span className={`ml-auto text-[10px] font-normal px-1.5 rounded ${dm ? 'text-[#777] bg-[#333]' : 'text-[#aaa] bg-white'}`}>{cat.items.length}</span>
+          <section key={cat.id}>
+            <button className="parts-category" aria-expanded={isOpen(cat.id)} onClick={() => toggleCategory(cat.id)}>
+              {isOpen(cat.id) ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              {cat.label}<small>{cat.items.length}</small>
             </button>
-
-            {/* Component Items */}
-            {isOpen(cat.id) && (
-              <div className={`py-1 ${dm ? 'bg-[#1e1e1e]' : 'bg-white'}`}>
-                {cat.items.map(item => (
-                  <div
-                    key={item.id}
-                    className={`group flex items-center gap-2.5 mx-1.5 my-[2px] px-2.5 py-1.5 rounded-md cursor-pointer transition-all duration-100
-                      ${selectedComponent === item.id
-                        ? dm ? 'bg-[#c84b14]/20 border border-[#c84b14]' : 'bg-[#fff1ea] border border-[#c84b14]'
-                        : dm ? 'hover:bg-white/5 border border-transparent hover:border-white/10' : 'hover:bg-[#f6f7f6] border border-transparent hover:border-[#e1e3e2]'
-                      }`}
-                    onClick={() => onSelectComponent(item.id)}
-                    onDoubleClick={() => onSelectComponent(item.id)}
-                    draggable
-                    onDragStart={e => {
-                      e.dataTransfer.setData('component', item.id);
-                    }}
-                  >
-                    <div className="shrink-0 w-[38px] h-[18px] flex items-center justify-center opacity-90">
-                      <ComponentIcon type={item.id} />
-                    </div>
-                    <div className="flex flex-col min-w-0 flex-1">
-                      <span className={`text-[12px] leading-tight truncate font-medium ${dm ? 'text-[#ccc]' : 'text-[#1a1a1a]'}`}>{item.label}</span>
-                      <span className={`text-[10px] leading-tight ${dm ? 'text-[#777]' : 'text-[#999]'}`}>{item.sublabel}</span>
-                    </div>
-                    <button
-                      className={`shrink-0 p-0.5 rounded transition-all duration-150 ${
-                        favorites.has(item.id)
-                          ? 'text-[#f5a623] hover:text-[#e09000]'
-                          : 'text-[#ccc] hover:text-[#f5a623] opacity-0 group-hover:opacity-100'
-                      }`}
-                      onClick={(e) => toggleFavorite(item.id, e)}
-                      title={favorites.has(item.id) ? 'Remove from favorites' : 'Add to favorites'}
-                      style={{ opacity: favorites.has(item.id) ? 1 : undefined }}
-                    >
-                      <Star size={12} fill={favorites.has(item.id) ? '#f5a623' : 'none'} />
-                    </button>
-                  </div>
-                ))}
+            {isOpen(cat.id) && cat.items.map(item => (
+              <div key={item.id} className="part-choice" data-selected={selectedComponent === item.id}>
+                <button draggable onDragStart={e => e.dataTransfer.setData('component', item.id)}
+                  aria-pressed={selectedComponent === item.id} onClick={() => onSelectComponent(item.id)}>
+                  <span className="part-symbol"><ComponentIcon type={item.id} /></span>
+                  <span>{item.label}<small>{item.sublabel}</small></span>
+                </button>
+                <button onClick={e => toggleFavorite(item.id, e)} aria-pressed={favorites.has(item.id)}
+                  title={favorites.has(item.id) ? 'Remove from favorites' : 'Add to favorites'}>
+                  <Star size={15} fill={favorites.has(item.id) ? 'currentColor' : 'none'} />
+                </button>
               </div>
-            )}
-          </div>
+            ))}
+          </section>
         ))}
-
-        {filteredCategories.length === 0 && (
-          <div className={`flex flex-col items-center justify-center py-8 gap-1 ${dm ? 'text-[#666]' : 'text-[#aaa]'}`}>
-            {activeTab === 'favorites' ? (
-              <>
-                <Star size={20} />
-                <span className="text-[12px]">No favorites yet</span>
-                <span className={`text-[10px] ${dm ? 'text-[#555]' : 'text-[#bbb]'}`}>Click ★ on a component to add it</span>
-              </>
-            ) : (
-              <>
-                <Search size={20} />
-                <span className="text-[12px]">No components found</span>
-              </>
-            )}
-          </div>
+        {!filteredCategories.length && (
+          <p className="parts-empty">{search ? 'No matching components.' : 'Select the star beside a part to save it here.'}</p>
         )}
       </div>
-
-      {/* Hint Footer */}
-      {selectedComponent && (
-        <div className={`px-3 py-2.5 border-t text-[11px] shrink-0 font-medium ${dm ? 'bg-gradient-to-r from-[#0d2137] to-[#112840] border-[#1565c0]/40 text-[#7abaff]' : 'bg-gradient-to-r from-[#e8f4fd] to-[#f0f8ff] border-[#b8d8f0] text-[#1565c0]'}`}>
-          📌 Click on canvas to place · Esc to cancel
-        </div>
-      )}
-      {!selectedComponent && (
-        <div className={`px-3 py-2 border-t text-[10px] shrink-0 ${dm ? 'bg-[#252525] border-[#333] text-[#666]' : 'bg-[#f5f5f5] border-[#e0e0e0] text-[#aaa]'}`}>
-          Click or drag a component to the canvas
-        </div>
-      )}
-    </div>
+      <p className="parts-help">{selectedComponent ? 'Click to place · Esc to cancel' : 'Click or drag a part onto the canvas'}</p>
+    </aside>
   );
 }

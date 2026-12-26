@@ -1,4 +1,5 @@
 import http from "node:http";
+import { sendSpeech, speechEnabled } from "./pico-speech.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -382,7 +383,7 @@ export function getCompilerHealthPayload() {
     ok: true,
     arduinoCli: cliOk,
     avrCore: coreOk,
-    gemini: { configured: Boolean(process.env.GEMINI_API_KEY), model: geminiModel },
+    gemini: { configured: Boolean(process.env.GEMINI_API_KEY), model: geminiModel, speech: speechEnabled() },
     installCommand: !cliOk ? getInstallInstructions("arduino-cli") : (!coreOk ? getInstallInstructions("core") : null)
   };
 }
@@ -459,6 +460,16 @@ export function createCompilerAppServer({
     if (req.method === "GET" && (urlPath === "/api/health" || urlPath === "/api/learn/health")) {
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify(getCompilerHealthPayload()));
+      return;
+    }
+
+    if (req.method === "POST" && urlPath === "/api/tutor/speech") {
+      try {
+        await sendSpeech(res, await readJsonBody(req, 4096));
+      } catch {
+        if (!res.headersSent) res.writeHead(400);
+        res.end();
+      }
       return;
     }
 

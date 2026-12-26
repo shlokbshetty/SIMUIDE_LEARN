@@ -57,7 +57,7 @@ nav button:hover,nav a:hover,footer a:hover,.text-link:hover{color:var(--link)}
 .overline,.level{gap:10px;font:600 12px/1.5 Consolas,monospace;letter-spacing:.095em;text-transform:uppercase}
 .overline{color:var(--text)}
 .overline svg{color:var(--orange)}
-h1{margin:22px 0 26px;font-size:clamp(3rem,5vw,68px);line-height:1.11;letter-spacing:-.052em;word-spacing:.035em}
+h1{margin:22px 0 26px;font-size:clamp(3rem,5vw,68px);line-height:1.11;letter-spacing:-.052em;word-spacing:.046em}
 h1 em{position:relative;font-style:normal;color:var(--orange)}
 h1 em svg{position:absolute;top:92%;left:0;width:100%;height:18%}
 .copy p{font-size:clamp(17px,1.32vw,19px);line-height:1.57;color:var(--text);max-width:27em;letter-spacing:-.01em;text-wrap:pretty}
@@ -79,13 +79,13 @@ h1 em svg{position:absolute;top:92%;left:0;width:100%;height:18%}
 .hello{left:1.5%;top:11%;font:650 5cqw/1 Caveat,cursive;letter-spacing:-.035em;transform:rotate(-9deg)}
 .hello svg{width:54%;top:120%;left:35%;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:3}
 .hello:hover{color:var(--orange)}
-.tracks{padding:56px 0 78px;scroll-margin-top:8px}
+.tracks{padding:clamp(52px,5vw,84px) 0 clamp(68px,7vw,104px);scroll-margin-top:8px}
 h2{font-size:clamp(29px,2.65vw,38px)}
 .text-link{gap:9px;font-size:15px;font-weight:650;min-height:44px}
 .section-head{margin-bottom:28px;gap:12px}
 
 /* Start with a prominent first lab track, then two smaller next steps. */
-.track-grid{display:grid;grid-template-columns:1.04fr 1fr;gap:18px}
+.track-grid{display:grid;grid-auto-flow:dense;grid-template-columns:1.04fr 1fr;gap:18px}
 .track{
   --stroke:#d9e5e5;--tint:#edf6f5;--tone:#14645d;
   position:relative;border-radius:20px;border:1px solid var(--stroke);
@@ -198,7 +198,7 @@ dialog h2{margin:12px auto}
   .wrap{width:min(89%,620px)}
   .site-head .wrap{height:68px;gap:14px;width:89%}
   .wordmark{font-size:20px;gap:6px}.wordmark img{width:32px}
-  #hamburger{display:grid;place-items:center;width:40px;height:44px;margin-right:-9px}
+  #hamburger{display:grid;place-items:center;width:40px;height:44px;margin-right:0}
   .site-head .btn{margin-left:auto;font-size:14px;height:42px;gap:5px;padding:0 12px}
   nav{position:absolute;display:none;left:0;right:0;top:100%;background:var(--surface);padding:12px 6% 20px;box-shadow:0 8px 12px #19202314}
   nav.open{display:grid;justify-items:start;gap:2px}
@@ -267,4 +267,40 @@ dialog h2{margin:12px auto}
   .track .track-arrow{right:3%}
   h2{font-size:22px}
   .text-link{font-size:12px}
+}
+
+/* Make room for all navigation targets without shrinking the wordmark. */
+#themeToggle { width:40px; height:40px; padding:0!important; border:0; background:none; box-shadow:none; }
+#themeToggle span { display:none; }
+#themeToggle:hover { background:var(--subtle); }
+#themeToggle .icon { display:block; transform:none; width:18px; height:18px; }
+@media(min-width:851px) and (max-width:1140px) {
+  .site-head .wrap { width:94%; }
+  .site-head .wordmark { font-size:19px; gap:6px; }
+  .site-head .wordmark img { width:30px; }
+  .site-head nav { gap:clamp(16px,2.3vw,24px); font-size:14px; }
+  .head-actions { gap:4px; }
+  .site-head .btn { padding:0 12px; }
+  .copy h1 { font-size:min(5vw,56px); }
+}
+@media(max-width:520px) {
+  .site-head .wrap { width:92%; }
+  .head-actions { gap:3px; }
+  #hamburger { width:36px; margin-right:0; }
+  .site-head .wordmark { gap:4px; }
+  #openLab { padding:0 10px; height:37px; }
+  .site-head .btn:not(#themeToggle) .icon { display:none; }
+  .track-grid .track:first-child { grid-row:auto; }
+  .track-grid { gap:12px; }
+}
+@media(max-width:360px) {
+  .site-head .wordmark { font-size:16px; }
+  #themeToggle { width:30px; }
+  .site-head .wordmark img { width:24px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .scene .part { transition:translate .45s var(--ease); }
+  .scene:has(.hero-pico:hover) .uno { translate:-4% 3%; }
+  .scene:has(.hero-pico:hover) .led { translate:7% -7%; }
+  .scene:has(.hero-pico:hover) .resistor { translate:4% 6%; }
 }

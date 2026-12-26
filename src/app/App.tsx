@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Grid3X3, Moon, Settings, Sun } from 'lucide-react';
+import { Grid3X3, Moon, Settings, Sun, BookOpen, Code2, CircuitBoard } from 'lucide-react';
+import './studio.css';
 import { MenuBar } from './components/MenuBar';
 import { MainToolbar } from './components/MainToolbar';
 import { ComponentPanel } from './components/ComponentPanel';
@@ -43,7 +44,17 @@ export default function App() {
   const [aiPanelCollapsed, setAiPanelCollapsed] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
   const [snapToGrid, setSnapToGrid] = useState(true);
-  const [partsPanelOpen, setPartsPanelOpen] = useState(true);
+  const [partsPanelOpen, setPartsPanelOpen] = useState(() => window.innerWidth >= 820);
+  const [filesOpen, setFilesOpen] = useState(() => window.innerWidth >= 820);
+  useEffect(() => {
+    const phone = window.matchMedia('(max-width: 819px)');
+    const onResize = () => {
+      setPartsPanelOpen(!phone.matches);
+      setFilesOpen(!phone.matches);
+    };
+    phone.addEventListener('change', onResize);
+    return () => phone.removeEventListener('change', onResize);
+  }, []);
   const [helpDialog, setHelpDialog] = useState<'examples' | 'about' | null>(null);
   const partSearchRef = useRef<HTMLInputElement>(null);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('simuide-theme') === 'dark');
@@ -210,6 +221,7 @@ export default function App() {
   const selectLibPart = useCallback((type: string) => {
     setPlaceType(type);
     setActiveTool('place');
+    if (window.innerWidth < 820) setPartsPanelOpen(false);
     setStatusMessage('Click on the canvas to place the part · Esc to cancel');
   }, []);
 
@@ -237,7 +249,7 @@ export default function App() {
       compileLogs={outputLog}
       isCompiling={busy}
       activeTab={bottomTab}
-      onTabChange={setBottomTab}
+      onTabChange={(tab) => { setBottomTab(tab); setBottomVisible(true); }}
       darkMode={darkMode}
       circuitProblems={circuitProblems}
     />
@@ -245,33 +257,31 @@ export default function App() {
 
   return (
     <div
-      className={`flex flex-col h-screen overflow-hidden ${dm ? 'dark bg-[#181b20] text-[#e6e8eb]' : 'bg-[#fcfcfa] text-[#191e25]'}`}
+      className={`studio flex flex-col h-screen overflow-hidden ${dm ? 'dark bg-[#181b20] text-[#e6e8eb]' : 'bg-[#fcfcfa] text-[#191e25]'}`}
       style={{ fontFamily: "'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
-      <div className={`flex items-center h-[42px] ${dm ? 'bg-[#1f232a] border-b border-white/10' : 'bg-white border-b border-[#e1e3e2]'} px-4 shrink-0 select-none gap-2.5`}>
-        <a href="/learn.html" className="flex items-center gap-2 no-underline" title="Back to SimuIDE Learn">
-          <img src="/curriculum/preview/assets/mark.svg" alt="" width="20" height="20" />
-          <span className={`text-[14px] font-bold tracking-tight ${dm ? 'text-white' : 'text-[#191e25]'}`} style={{ fontFamily: "'Manrope', 'DM Sans', sans-serif" }}>
-            SimuIDE <span className="text-[#c84b14]">Sandbox</span>
-          </span>
-        </a>
-        <div className="ml-auto flex items-center gap-2 relative" ref={settingsRef}>
-          <a
-            href="/learn.html"
-            className={`text-[12px] font-medium px-2.5 py-1 rounded-md border transition-colors ${dm ? 'border-white/15 text-[#cbd5e1] hover:bg-white/10' : 'border-[#e1e3e2] bg-[#fcfcfa] text-[#475569] hover:border-[#cfd4d2] hover:text-[#191e25]'}`}
-          >
-            Back to Learn
+      <header className="studio-head">
+        <div className="studio-project">
+          <a href="/learn.html" className="wordmark" aria-label="SimuIDE Learn">
+            <img src="/curriculum/preview/assets/mark.svg" alt="" />
+            <span>SimuIDE <b>Sandbox</b></span>
           </a>
-          <button
-            onClick={toggleDarkMode}
-            className={`flex items-center justify-center w-7 h-7 rounded-md border transition-colors ${dm ? 'border-white/10 bg-[#252a32] hover:bg-white/10 text-[#f59e0b]' : 'border-[#e1e3e2] bg-[#fcfcfa] hover:bg-[#f1f3f2] text-[#475569]'}`}
-            title={dm ? 'Switch to light mode' : 'Switch to dark mode'}
-            aria-label="Toggle light or dark mode"
-          >
-            {dm ? <Sun size={14} /> : <Moon size={14} />}
+          <MenuBar projectName={projectName} checkedItems={{ 'Show Grid': showGrid, 'Snap to Grid': snapToGrid, 'Component Panel': partsPanelOpen }} onMenuAction={handleMenuAction} />
+        </div>
+        <nav className="studio-switch" aria-label="Workspace">
+          <button aria-pressed={activeView === 'simulation'} onClick={() => setActiveView('simulation')}><CircuitBoard /> Circuit</button>
+          <button aria-pressed={activeView === 'code-editor'} onClick={() => setActiveView('code-editor')}><Code2 /> Code</button>
+        </nav>
+        <div className="studio-actions relative" ref={settingsRef}>
+          <a className="studio-tool" href="/learn.html" title="SimuIDE Learn · 30 interactive labs"><BookOpen /><span>Learn</span></a>
+          <button className="studio-tool" onClick={toggleDarkMode} title={dm ? 'Switch to light mode' : 'Switch to dark mode'}>
+            {dm ? <Sun /> : <Moon />}
           </button>
-          <button onClick={() => setSettingsOpen((s) => !s)} className={`flex items-center justify-center w-7 h-7 rounded-md border transition-colors ${dm ? 'border-white/10 hover:bg-white/10 text-[#9aa8c0]' : 'border-[#e1e3e2] bg-[#fcfcfa] hover:bg-[#f1f3f2] text-[#475569]'}`} title="Settings">
-            <Settings size={14} />
+          <button className="studio-tool" onClick={() => setSettingsOpen((s) => !s)} aria-expanded={settingsOpen} title="Settings">
+            <Settings />
+          </button>
+          <button className="studio-tool studio-pico" aria-expanded={!aiPanelCollapsed} title="Toggle Pico assistant" onClick={() => setAiPanelCollapsed((c) => !c)}>
+            <span className="studio-tv" aria-hidden="true" /> Ask Pico
           </button>
           {settingsOpen && (
             <div className={`absolute right-0 top-full mt-1 w-[200px] rounded-xl shadow-xl z-[100] py-1.5 ${dm ? 'bg-[#1f232a] border border-white/15' : 'bg-white border border-[#e1e3e2]'}`}>
@@ -286,9 +296,7 @@ export default function App() {
             </div>
           )}
         </div>
-      </div>
-
-      <MenuBar projectName={projectName} darkMode={darkMode} activeView={activeView} onViewChange={setActiveView} checkedItems={{ 'Show Grid': showGrid, 'Snap to Grid': snapToGrid, 'Component Panel': partsPanelOpen }} onMenuAction={handleMenuAction} />
+      </header>
 
       <MainToolbar
         activeTool={activeTool}
@@ -301,20 +309,18 @@ export default function App() {
         onResetView={() => window.dispatchEvent(new CustomEvent('simuide-reset-view'))}
         onSimulate={build.simulate}
         isSimulating={isSimulating}
-        onVerify={build.verify}
-        onUpload={build.upload}
-        onNewProject={() => handleMenuAction('New Project')}
-        onOpenProject={projectFiles.open}
+        panelOpen={activeView === 'simulation' ? partsPanelOpen : filesOpen}
+        onTogglePanel={() => activeView === 'simulation' ? setPartsPanelOpen(o => !o) : setFilesOpen(o => !o)}
         onSaveProject={() => projectFiles.save()}
-        darkMode={darkMode}
+        codeTools={<ArduinoToolbar darkMode={darkMode} />}
         activeView={activeView}
         boardName={hasUno ? 'Arduino Uno' : ''}
       />
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="studio-body flex flex-1 overflow-hidden">
         {activeView === 'code-editor' ? (
-          <Sidebar
-            onOpenFile={(node) => node.type === 'file' && openFile(node.id)}
+          filesOpen && <Sidebar
+            onOpenFile={(node) => { if (node.type === 'file') { openFile(node.id); if (window.innerWidth < 820) setFilesOpen(false); } }}
             fileTree={fileTree}
             onCreateFile={createFile}
             onDeleteFile={deleteFile}
@@ -340,7 +346,6 @@ export default function App() {
                 onStatusChange={setStatusMessage}
                 onCoordinatesChange={setCoordinates}
                 onPlaced={handlePlaced}
-                onClearCanvas={() => handleMenuAction('Clear Canvas')}
               />
               {simError && (
                 <div
@@ -360,7 +365,6 @@ export default function App() {
             </div>
           ) : (
             <>
-              <ArduinoToolbar darkMode={darkMode} />
               <div className="flex-1 overflow-hidden">
                 <Editor
                   tabs={tabs}
@@ -377,7 +381,14 @@ export default function App() {
           {bottomPanel}
         </div>
 
-        <AIPanel onBuild={build.verify} collapsed={aiPanelCollapsed} onToggleCollapse={() => setAiPanelCollapsed((c) => !c)} darkMode={darkMode} />
+        <AIPanel
+          onBuild={build.verify}
+          onRun={() => { build.stopSimulation(); void build.simulate(); }}
+          onShowSketch={id => { openFile(id); setActiveView('code-editor'); }}
+          collapsed={aiPanelCollapsed}
+          onToggleCollapse={() => setAiPanelCollapsed(c => !c)}
+          darkMode={darkMode}
+        />
       </div>
 
       {helpDialog === 'examples' && <ExamplesDialog onPick={loadExample} onClose={() => setHelpDialog(null)} darkMode={darkMode} />}

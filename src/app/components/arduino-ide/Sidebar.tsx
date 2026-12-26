@@ -506,7 +506,7 @@ export function Sidebar({ onOpenFile, fileTree, onCreateFile, onDeleteFile, canD
   const dm = darkMode;
   return (
     <div
-      className="flex flex-col h-full overflow-hidden w-[220px] shrink-0"
+      className="studio-files flex flex-col h-full overflow-hidden w-[220px] shrink-0"
       style={{
         background: dm ? "#1f232a" : "#fcfcfa",
         borderRight: dm ? "1px solid rgba(255,255,255,0.1)" : "1px solid #e1e3e2",

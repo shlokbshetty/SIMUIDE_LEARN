@@ -32,6 +32,11 @@ function learnRoutes() {
         res.json(result);
     });
 
+    router.post("/tutor/speech", async (req, res) => {
+        const { sendSpeech } = await import("../pico-speech.mjs");
+        await sendSpeech(res, req.body);
+    });
+
     router.post("/tutor", async (req, res) => {
         const mod = await loadLearnCompiler();
         const result = await mod.requestGeminiTutor(req.body || {});
