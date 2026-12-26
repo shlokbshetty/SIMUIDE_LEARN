@@ -1047,6 +1047,7 @@
       height: 440px;
       flex-shrink: 0;
       transform-origin: center center;
+      transform: scale(0.32);
       pointer-events: none;
       user-select: none;
     }
@@ -1819,10 +1820,10 @@
           1: { tag: "wokwi-led", attrs: { color: "red", value: "1" }, scale: 0.9 },
           2: { tag: "wokwi-pushbutton", attrs: { color: "red" }, scale: 0.56 },
           3: { tag: "wokwi-potentiometer", attrs: {}, scale: 0.52 },
-          4: { tag: "wokwi-servo", attrs: {}, scale: 0.36 },
+          4: { tag: "wokwi-servo", attrs: {}, scale: 0.34 },
           5: { tag: "wokwi-lcd1602", attrs: { backlight: "1", text: "Hello" }, scale: 0.22 },
-          6: { tag: "wokwi-pir-motion-sensor", attrs: {}, scale: 0.34 },
-          7: { tag: "wokwi-arduino-uno", attrs: {}, scale: 0.17 },
+          6: { tag: "wokwi-pir-motion-sensor", attrs: {}, scale: 0.26 },
+          7: { tag: "wokwi-arduino-uno", attrs: {}, scale: 0.19 },
           8: { tag: "wokwi-esp32-devkit-v1", attrs: {}, scale: 0.2 },
           9: { tag: "wokwi-dht22", attrs: {}, scale: 0.42 }
         };
@@ -1869,6 +1870,7 @@
         visualEl.appendChild(stage);
 
         const syncMiniWiresAndFit = () => {
+          if (!visualEl.isConnected || visualEl.clientWidth === 0) return;
           let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
           const obstacles = [];
           nodeMap.forEach((entry) => {
@@ -1920,8 +1922,8 @@
           if (Number.isFinite(minX) && maxX > minX && maxY > minY) {
             const boxW = maxX - minX;
             const boxH = maxY - minY;
-            const targetW = Math.max(180, visualEl.clientWidth - 28);
-            const targetH = Math.max(92, visualEl.clientHeight - 24);
+            const targetW = Math.max(220, visualEl.clientWidth - 28);
+            const targetH = Math.max(104, visualEl.clientHeight - 20);
             const fitScale = Math.min(targetW / boxW, targetH / boxH, 0.36);
             const cx = minX + boxW / 2;
             const cy = minY + boxH / 2;
@@ -1931,7 +1933,11 @@
           }
         };
 
-        Promise.all(updates).then(() => requestAnimationFrame(syncMiniWiresAndFit));
+        Promise.all(updates).then(() => {
+          requestAnimationFrame(syncMiniWiresAndFit);
+          setTimeout(syncMiniWiresAndFit, 120);
+        });
+        setTimeout(syncMiniWiresAndFit, 60);
       }
 
       function renderCourseMap() {
@@ -3883,7 +3889,11 @@
       }
 
       // Listeners
-      el.courseMapBtn.addEventListener("click", () => { renderCourseMap(); el.courseMapModal.classList.add("is-open"); el.courseMapModal.setAttribute("aria-hidden", "false"); });
+      el.courseMapBtn.addEventListener("click", () => {
+        el.courseMapModal.classList.add("is-open");
+        el.courseMapModal.setAttribute("aria-hidden", "false");
+        renderCourseMap();
+      });
       el.closeCourseMapBtn.addEventListener("click", () => { el.courseMapModal.classList.remove("is-open"); el.courseMapModal.setAttribute("aria-hidden", "true"); });
       document.getElementById("resetProgressBtn")?.addEventListener("click", () => {
         localStorage.removeItem("simuide.learn.v1");
