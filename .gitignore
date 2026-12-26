@@ -153,4 +153,6 @@ FEATURE-SURVEY-OLD-VS-NEW.md
 graphify-out/
 message-1.txt
 .vscode/
+.agent/
+.agents/
 
