@@ -1,4 +1,5 @@
 import type { Part } from '../../project/types';
+import { partSize } from './partVisuals';
 
 /** A pin position relative to its part's top-left corner. */
 export interface LocalPin {
@@ -76,15 +77,65 @@ export function recordTypePins(type: string, pinInfo: unknown): boolean {
   return true;
 }
 
+/** Rotate a local point around a part's center (w/2, h/2). */
+export function rotateLocalPoint(
+  px: number,
+  py: number,
+  w: number,
+  h: number,
+  rotation: number
+): { x: number; y: number } {
+  const rot = ((rotation % 360) + 360) % 360;
+  const cx = w / 2;
+  const cy = h / 2;
+  const dx = px - cx;
+  const dy = py - cy;
+  if (rot === 0) return { x: cx + dx, y: cy + dy };
+  if (rot === 90) return { x: cx - dy, y: cy + dx };
+  if (rot === 180) return { x: cx - dx, y: cy - dy };
+  if (rot === 270) return { x: cx + dy, y: cy - dx };
+  const rad = (rot * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+}
+
+/** Axis-aligned bounding box of a part on the canvas after rotation. */
+export function rotatedPartBounds(
+  part: Part,
+  dx = 0,
+  dy = 0
+): { x: number; y: number; w: number; h: number } {
+  const { width: w, height: h } = partSize(part.type);
+  const corners = [
+    rotateLocalPoint(0, 0, w, h, part.rotation),
+    rotateLocalPoint(w, 0, w, h, part.rotation),
+    rotateLocalPoint(w, h, w, h, part.rotation),
+    rotateLocalPoint(0, h, w, h, part.rotation),
+  ];
+  const minX = Math.min(...corners.map((c) => c.x));
+  const minY = Math.min(...corners.map((c) => c.y));
+  const maxX = Math.max(...corners.map((c) => c.x));
+  const maxY = Math.max(...corners.map((c) => c.y));
+  return { x: part.x + dx + minX, y: part.y + dy + minY, w: maxX - minX, h: maxY - minY };
+}
+
 export function partPins(part: Part, offset = { dx: 0, dy: 0 }): CanvasPin[] {
   const pins = pinCache.get(part.type);
   if (!pins) return [];
-  return pins.map((p) => ({ partId: part.id, pin: p.name, x: part.x + offset.dx + p.x, y: part.y + offset.dy + p.y }));
+  const { width: w, height: h } = partSize(part.type);
+  return pins.map((p) => {
+    const r = rotateLocalPoint(p.x, p.y, w, h, part.rotation);
+    return { partId: part.id, pin: p.name, x: part.x + offset.dx + r.x, y: part.y + offset.dy + r.y };
+  });
 }
 
 export function pinPosition(part: Part, pin: string, offset = { dx: 0, dy: 0 }): { x: number; y: number } | null {
   const p = pinCache.get(part.type)?.find((x) => x.name === pin);
-  return p ? { x: part.x + offset.dx + p.x, y: part.y + offset.dy + p.y } : null;
+  if (!p) return null;
+  const { width: w, height: h } = partSize(part.type);
+  const r = rotateLocalPoint(p.x, p.y, w, h, part.rotation);
+  return { x: part.x + offset.dx + r.x, y: part.y + offset.dy + r.y };
 }
 
 export function findNearestPin(pos: { x: number; y: number }, pins: CanvasPin[]): CanvasPin | null {

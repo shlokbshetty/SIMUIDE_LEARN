@@ -3,8 +3,7 @@ import { useProjectStore } from '../../project/projectStore';
 import type { Part } from '../../project/types';
 import { PartView } from '../canvas/PartView';
 import { ValueEditor, EDITABLE_ATTRS } from '../canvas/ValueEditor';
-import { partSize } from '../canvas/partVisuals';
-import { CanvasPin, findNearestPin, partPins, pinPosition, recordTypePins, wireColorFor } from '../canvas/pins';
+import { CanvasPin, findNearestPin, partPins, pinPosition, recordTypePins, rotatedPartBounds, wireColorFor } from '../canvas/pins';
 import { Rect, routeWire } from '../canvas/wireRouting';
 import { SimOverlay } from '../canvas/SimOverlay';
 import { useSimBinding } from '../canvas/useSimBinding';
@@ -45,8 +44,7 @@ function checkPinNames(type: string, pinInfo: unknown) {
 }
 
 function partRect(p: Part, dx = 0, dy = 0): Rect {
-  const s = partSize(p.type);
-  return { x: p.x + dx, y: p.y + dy, w: s.width, h: s.height };
+  return rotatedPartBounds(p, dx, dy);
 }
 
 export function CircuitCanvas({
@@ -535,6 +533,7 @@ export function CircuitCanvas({
             part={editingPart}
             x={editing.x}
             y={editing.y}
+            darkMode={darkMode}
             onClose={() => setEditing(null)}
             onApply={(attrs, summary) => {
               actions().setPartAttrs(editingPart.id, attrs);

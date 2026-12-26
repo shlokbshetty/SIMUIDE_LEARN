@@ -2,6 +2,7 @@ import type { Part } from '../../project/types';
 import { useSimulationStore } from '../../store/simulationStore';
 import { isLed } from '../../sim/parts';
 import { LED_GLOW, partSize } from './partVisuals';
+import { rotateLocalPoint } from './pins';
 
 /** Glow around lit LEDs and rings around sounding buzzers, from the running simulation. */
 export function SimOverlay({ parts, offsetOf }: { parts: Part[]; offsetOf: (id: string) => { dx: number; dy: number } }) {
@@ -19,6 +20,7 @@ export function SimOverlay({ parts, offsetOf }: { parts: Part[]; offsetOf: (id: 
           const b = view.leds[p.id] ?? 0;
           if (b <= 0) return null;
           const color = LED_GLOW[p.type] ?? '#ff3333';
+          const bulb = rotateLocalPoint(w / 2, 14, w, h, p.rotation);
           return (
             <g key={p.id}>
               <defs>
@@ -27,7 +29,7 @@ export function SimOverlay({ parts, offsetOf }: { parts: Part[]; offsetOf: (id: 
                   <stop offset="100%" stopColor={color} stopOpacity="0" />
                 </radialGradient>
               </defs>
-              <circle cx={cx} cy={p.y + o.dy + 14} r={Math.max(w, h) * 0.7} fill={`url(#glow-${p.id})`} />
+              <circle cx={p.x + o.dx + bulb.x} cy={p.y + o.dy + bulb.y} r={Math.max(w, h) * 0.7} fill={`url(#glow-${p.id})`} />
             </g>
           );
         }
