@@ -1,7 +1,9 @@
 import type { Part, Wire } from '../project/types';
 import { Atmega328p, CPU_HZ } from './avr';
 import { Netlist } from './netlist';
-import { isSupportedPart, PART_DEFS, UNO_IO, type McuPinMode } from './parts';
+import type { LcdView } from './devices';
+import { isSupportedPart, PART_DEFS, POWER_PINS, sensorActive, UNO_IO, type McuPinMode } from './parts';
+import { Peripherals, type OledView } from './peripherals';
 import { solve, type NetElement, type Solution } from './solver';
 
 export interface Diagnostic {
@@ -20,9 +22,21 @@ export interface SimView {
   servos: Record<string, number>;
   /** Buzzer tone in Hz, 0 when silent. */
   buzzers: Record<string, number>;
+  /** Brightness of each LED in parts that have several, by segment name. */
+  segments: Record<string, Record<string, number>>;
+  /** NeoPixel colours as 0xRRGGBB. */
+  pixels: Record<string, number[]>;
+  lcds: Record<string, LcdView>;
+  oleds: Record<string, OledView>;
+  /** Power and signal LEDs on sensor modules. */
+  modules: Record<string, { power: boolean; active: boolean }>;
   /** Onboard Arduino Uno indicator LEDs. */
   unos: Record<string, { power: boolean; l: boolean; tx: boolean; rx: boolean }>;
 }
+
+export const EMPTY_VIEW: SimView = {
+  leds: {}, servos: {}, buzzers: {}, segments: {}, pixels: {}, lcds: {}, oleds: {}, modules: {}, unos: {},
+};
 
 export const FRAME_CYCLES = Math.round(CPU_HZ / 60);
 const LED_LIT_AMPS = 0.001;
@@ -59,7 +73,10 @@ export class SimEngine {
   private wires: Wire[] = [];
   private netlist!: Netlist;
   private uno: Part | undefined;
+  /** Runtime inputs by "partId", or "partId:channel" for parts with several. */
   private readonly inputs = new Map<string, number>();
+  private readonly peripherals: Peripherals | null = null;
+  private lastSolution: Solution | null = null;
   private readonly mcu: Atmega328p | null;
   private readonly stats = new Map<string, PinStats>();
   private readonly inputLevel = new Map<string, boolean>();
@@ -85,6 +102,18 @@ export class SimEngine {
       }
     }
     this.refreshInputs();
+    if (this.mcu) {
+      this.peripherals = new Peripherals({
+        mcu: this.mcu,
+        net: (id, pin) => this.netlist.net(id, pin),
+        unoNet: (pin) => this.unoNet(pin),
+        setChannel: (id, name, value) => this.applyInput(id, value, name),
+        refresh: () => this.refreshInputs(),
+        hasPower: (p) => this.hasPower(p),
+        warn: (key, message, partId) => this.report('warning', key, message, partId),
+      });
+      this.peripherals.setCircuit(this.parts);
+    }
   }
 
   /** Swap in an edited circuit while running. */
@@ -93,11 +122,18 @@ export class SimEngine {
     this.wires = wires;
     this.netlist = new Netlist(this.parts, wires);
     this.uno = this.parts.find((p) => p.type === 'arduino-uno');
+    this.lastSolution = null;
+    this.peripherals?.setCircuit(this.parts);
   }
 
-  /** A button press (1/0) or a potentiometer position (0–1). */
-  setInput(partId: string, value: number): void {
-    this.inputs.set(partId, value);
+  /** A button press (1/0), a potentiometer position (0–1), or a named input of a part with several. */
+  setInput(partId: string, value: number, channel = ''): void {
+    if (this.peripherals?.act(partId, channel, value)) return;
+    this.applyInput(partId, value, channel);
+  }
+
+  private applyInput(partId: string, value: number, channel: string): void {
+    this.inputs.set(channel ? `${partId}:${channel}` : partId, value);
     this.refreshInputs();
   }
 
@@ -150,6 +186,7 @@ export class SimEngine {
       const els = def.elements({
         part,
         input: this.inputs.get(part.id) ?? 0,
+        channel: (name, fallback = 0) => this.inputs.get(`${part.id}:${name}`) ?? fallback,
         mcuPin: (pin) => this.mcuMode(pin, overrides),
       });
       for (const el of els) {
@@ -162,7 +199,22 @@ export class SimEngine {
 
   private solveWith(overrides: Map<string, McuPinMode>): { sol: Solution; els: NetElement[] } {
     const els = this.elementsWith(overrides);
-    return { sol: solve(this.netlist.size, els), els };
+    const sol = solve(this.netlist.size, els);
+    if (overrides.size === 0) this.lastSolution = sol;
+    return { sol, els };
+  }
+
+  /** Whether a part's supply pins have enough voltage between them. */
+  private hasPower(part: Part): boolean {
+    const pins = POWER_PINS[part.type];
+    if (!pins) return true;
+    const sol = this.lastSolution ?? this.solveWith(new Map()).sol;
+    const gnd = this.netlist.net(part.id, pins.gnd);
+    if (gnd < 0 || sol.floating[gnd]) return false;
+    return pins.vcc.some((pin) => {
+      const vcc = this.netlist.net(part.id, pin);
+      return vcc >= 0 && !sol.floating[vcc] && sol.voltage[vcc] - sol.voltage[gnd] >= pins.volts;
+    });
   }
 
   private unoNet(pin: string): number {
@@ -224,6 +276,8 @@ export class SimEngine {
     const leds: Record<string, number> = {};
     const servos: Record<string, number> = {};
     const buzzers: Record<string, number> = {};
+    const segments: SimView['segments'] = {};
+    const modules: SimView['modules'] = {};
     const unos: SimView['unos'] = {};
     const v = (net: number) => (net >= 0 ? snapshot.sol.voltage[net] : 0);
 
@@ -240,17 +294,24 @@ export class SimEngine {
     snapshot.els.forEach((e, i) => {
       if (e.el.kind !== 'LED') return;
       let b = brightnessOf(snapshot.sol.current[i]);
+      // Follow the pin that matters most to this LED: pins that share a resistor affect each other a little.
+      let most = 1e-5;
       for (const t of perPin) {
         const hi = t.hi.sol.current[i], lo = t.lo.sol.current[i];
-        if (Math.abs(hi - lo) > 1e-5) {
+        if (Math.abs(hi - lo) > most) {
+          most = Math.abs(hi - lo);
           b = t.duty * brightnessOf(hi) + (1 - t.duty) * brightnessOf(lo);
-          break;
         }
       }
-      leds[e.partId] = b;
+      if (e.el.segment) (segments[e.partId] ??= {})[e.el.segment] = b;
+      else leds[e.partId] = b;
     });
 
     for (const part of this.parts) {
+      if (part.type in POWER_PINS) {
+        const power = this.hasPower(part);
+        modules[part.id] = { power, active: power && sensorActive(part) };
+      }
       if (part.type === 'servo') {
         const powered = v(this.netlist.net(part.id, 'V+')) - v(this.netlist.net(part.id, 'GND')) >= SERVO_MIN_V
           && !snapshot.sol.floating[this.netlist.net(part.id, 'GND')];
@@ -281,7 +342,8 @@ export class SimEngine {
       const rx = this.mcu !== null && this.mcu.cycles - this.lastRxCycle < CPU_HZ * 0.08;
       unos[this.uno.id] = { power: true, l, tx, rx };
     }
-    return { leds, servos, buzzers, unos };
+    const displays = this.peripherals?.view() ?? { pixels: {}, lcds: {}, oleds: {} };
+    return { leds, servos, buzzers, segments, modules, unos, ...displays };
   }
 
   /** Uno pin wired straight to one of these pins of a part, if any. */

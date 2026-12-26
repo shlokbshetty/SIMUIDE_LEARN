@@ -13,6 +13,7 @@ import {
   BookOpen,
   Filter,
   Trash2,
+  Pencil,
   Search,
   X,
 } from "lucide-react";
@@ -35,6 +36,8 @@ interface SidebarProps {
   onCreateFile: (name: string) => string | null;
   onDeleteFile: (id: string) => void;
   canDeleteFile: (id: string) => boolean;
+  /** Returns why the file can't have that name, or null if it was renamed. */
+  onRenameFile: (id: string, name: string) => string | null;
   darkMode?: boolean;
 }
 
@@ -44,14 +47,25 @@ function FileTreeNode({
   onOpen,
   onDelete,
   canDelete,
+  onRename,
 }: {
   node: FileNode;
   depth: number;
   onOpen: (node: FileNode) => void;
   onDelete: (id: string) => void;
   canDelete: (id: string) => boolean;
+  onRename: (id: string, name: string) => string | null;
 }) {
   const [expanded, setExpanded] = useState(depth === 0 || depth === 1);
+  const [newName, setNewName] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const stopRenaming = () => { setNewName(null); setError(null); };
+  const rename = () => {
+    const problem = newName?.trim() ? onRename(node.id, newName) : null;
+    if (problem) setError(problem);
+    else stopRenaming();
+  };
 
   const extColors: Record<string, string> = {
     ino: "#00979D",
@@ -80,13 +94,40 @@ function FileTreeNode({
         </button>
         {expanded &&
           node.children?.map((child) => (
-            <FileTreeNode key={child.id} node={child} depth={depth + 1} onOpen={onOpen} onDelete={onDelete} canDelete={canDelete} />
+            <FileTreeNode key={child.id} node={child} depth={depth + 1} onOpen={onOpen} onDelete={onDelete} canDelete={canDelete} onRename={onRename} />
           ))}
       </div>
     );
   }
 
   const ext = node.extension || "";
+  if (newName !== null) {
+    return (
+      <div style={{ background: "#2a2d2e" }}>
+        <div className="flex items-center" style={{ paddingLeft: `${depth * 12 + 8}px`, height: "22px" }}>
+          <File size={14} style={{ marginRight: "5px", color: extColors[ext] || "#858585", flexShrink: 0 }} />
+          <input
+            autoFocus
+            aria-label={`New name for ${node.name}`}
+            value={newName}
+            onFocus={(e) => e.target.setSelectionRange(0, node.name.lastIndexOf("."))}
+            onChange={(e) => { setNewName(e.target.value); setError(null); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") rename();
+              if (e.key === "Escape") stopRenaming();
+            }}
+            onBlur={() => { if (error) stopRenaming(); else rename(); }}
+            className="bg-transparent border-none outline-none text-[13px] text-[#cccccc] w-full"
+          />
+        </div>
+        {error && (
+          <div className="px-3 py-1" role="alert" style={{ width: 0, minWidth: "100%", fontSize: "11px", color: "#F44747" }}>
+            {error}
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="flex items-center hover:bg-[#2a2d2e] group">
       <button
@@ -105,6 +146,14 @@ function FileTreeNode({
             ino
           </span>
         )}
+      </button>
+      <button
+        onClick={() => setNewName(node.name)}
+        className="px-1 flex-shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100"
+        style={{ color: "#858585" }}
+        title={`Rename ${node.name}`}
+      >
+        <Pencil size={12} />
       </button>
       {canDelete(node.id) && (
         <button
@@ -126,12 +175,14 @@ function ExplorerPanel({
   onCreateFile,
   onDelete,
   canDelete,
+  onRename,
 }: {
   onOpen: (node: FileNode) => void;
   fileTree: FileNode[];
   onCreateFile: (name: string) => string | null;
   onDelete: (id: string) => void;
   canDelete: (id: string) => boolean;
+  onRename: (id: string, name: string) => string | null;
 }) {
   const [isCreatingFile, setIsCreatingFile] = useState(false);
   const [newFileName, setNewFileName] = useState("");
@@ -193,7 +244,7 @@ function ExplorerPanel({
           </div>
         )}
         {fileTree.map((node) => (
-          <FileTreeNode key={node.id} node={node} depth={0} onOpen={onOpen} onDelete={onDelete} canDelete={canDelete} />
+          <FileTreeNode key={node.id} node={node} depth={0} onOpen={onOpen} onDelete={onDelete} canDelete={canDelete} onRename={onRename} />
         ))}
       </div>
     </div>
@@ -441,7 +492,7 @@ function BoardManagerPanel() {
   );
 }
 
-export function Sidebar({ onOpenFile, fileTree, onCreateFile, onDeleteFile, canDeleteFile, darkMode = true }: SidebarProps) {
+export function Sidebar({ onOpenFile, fileTree, onCreateFile, onDeleteFile, canDeleteFile, onRenameFile, darkMode = true }: SidebarProps) {
   const dm = darkMode;
   return (
     <div
@@ -452,7 +503,7 @@ export function Sidebar({ onOpenFile, fileTree, onCreateFile, onDeleteFile, canD
         color: dm ? "#cccccc" : "#333333",
       }}
     >
-      <ExplorerPanel onOpen={onOpenFile} fileTree={fileTree} onCreateFile={onCreateFile} onDelete={onDeleteFile} canDelete={canDeleteFile} />
+      <ExplorerPanel onOpen={onOpenFile} fileTree={fileTree} onCreateFile={onCreateFile} onDelete={onDeleteFile} canDelete={canDeleteFile} onRename={onRenameFile} />
     </div>
   );
 }

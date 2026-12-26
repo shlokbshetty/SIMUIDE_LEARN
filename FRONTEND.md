@@ -27,16 +27,16 @@ Express Backend (port 3000, proxied via Vite /api)
 
 - `src/app/App.tsx`: Root shell coordinating views, toolbar, bottom panel, settings, autosave, and cloud dialog.
 - `src/app/actions/`: `useBuildActions.ts` (verify, upload, simulate), `useMenuActions.ts` (menu commands and global keyboard shortcuts), `useProjectFiles.ts` (autosave, open/save `.simuide.json`, ZIP/SVG/BOM export, optional cloud save), `browserFiles.ts`.
-- `src/app/canvas/`: `PartView.tsx` (Wokwi elements, breadboards, rotation, upright labels), `Breadboard.tsx`, `pins.ts` (pin cache, rotation math, rotated bounds, snap), `wireRouting.ts` (orthogonal routing), `SimOverlay.tsx` (LED glow, buzzer rings), `useSimBinding.ts` (inputs, LEDs, servos, buzzers, onboard Uno LEDs, Web Audio), `ValueEditor.tsx` (unit-aware resistance editor with dark mode), `partVisuals.ts`.
-- `src/app/components/`: `CircuitCanvas.tsx`, `ComponentPanel.tsx` (12 supported parts shown via `isSupportedPart`), `MainToolbar.tsx`, `MenuBar.tsx`, `StatusBar.tsx`, `AIPanel.tsx` (switched off).
+- `src/app/canvas/`: `PartView.tsx` (Wokwi elements, breadboards, rotation, upright labels), `Breadboard.tsx`, `pins.ts` (pin cache, rotation math, rotated bounds, snap), `wireRouting.ts` (orthogonal routing), `SimOverlay.tsx` (LED glow, buzzer rings), `useSimBinding.ts` (inputs, LEDs, servos, buzzers, onboard Uno LEDs, Web Audio), `partIo.ts` (what each part's element sends to and shows from the simulation), `ReadingEditor.tsx` (sensor sliders), `ValueEditor.tsx` (unit-aware resistance editor with dark mode), `partVisuals.ts`.
+- `src/app/components/`: `CircuitCanvas.tsx`, `ComponentPanel.tsx` (35 supported parts shown via `isSupportedPart`), `MainToolbar.tsx`, `MenuBar.tsx`, `StatusBar.tsx`, `AIPanel.tsx` (switched off).
 - `src/app/components/arduino-ide/`: `Sidebar.tsx` (Explorer), `Editor.tsx`, `BottomPanel.tsx` (`Problems`, `Output`, `Serial Monitor`), `syntaxHighlighter.tsx`, `arduinoData.ts` (`FileNode`, `OpenTab` types).
 - `src/components/`: `arduino/ArduinoToolbar.tsx`, `layout/LoadDialog.tsx`.
 - `src/project/`: `types.ts`, `projectStore.ts`, `serialize.ts`, `starter.ts`, `labels.ts`, `ids.ts`.
-- `src/sim/`: `parts.ts`, `netlist.ts`, `solver.ts`, `avr.ts`, `engine.ts`, `__fixtures__/`.
+- `src/sim/`: `parts.ts`, `netlist.ts`, `solver.ts`, `avr.ts`, `engine.ts`, `peripherals.ts`, `devices.ts`, `__fixtures__/`.
 - `src/store/`: `arduinoStore.ts`, `simulationStore.ts`.
 - `src/api/`: `arduino.ts`, `circuits.ts`.
 
-## Supported Parts (12)
+## Supported Parts (35)
 
 ```
 src/
@@ -90,7 +90,9 @@ src/
 ├── main.tsx                           # Entry point (imports @wokwi/elements)
 └── index.css                          # Global styles
 ```
-`arduino-uno`, `resistor`, `led`, `led-green`, `led-blue`, `led-yellow`, `pushbutton`, `potentiometer`, `buzzer`, `servo`, `breadboard`, `breadboard-half`.
+`arduino-uno`, `resistor`, `led`, `led-green`, `led-blue`, `led-yellow`, `pushbutton`, `potentiometer`, `buzzer`, `servo`, `breadboard`, `breadboard-half`, `slide-switch`, `dip-switch-8`, `rgb-led`, `7seg`, `led-bar-graph`, `analog-joystick`, `rotary-encoder`, `membrane-keypad`, `photoresistor-sensor`, `ntc-sensor`, `gas-sensor`, `flame-sensor`, `sound-sensor`, `pir`, `hcsr04`, `dht22`, `neopixel`, `neopixel-matrix`, `lcd-16x2`, `lcd-20x4`, `ssd1306`, `ds1307`, `mpu6050`.
+
+Sensors have no controls of their own: right-click one, or click it while simulating, to set what it senses (`ReadingEditor.tsx`). Clicking the PIR while simulating triggers it.
 
 Other entries listed in `ComponentPanel.tsx` are hidden from the palette until modeled in `src/sim/parts.ts`; if loaded from a file, they render as a grey *"not supported yet"* box and are excluded from simulation.
 

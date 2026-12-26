@@ -68,5 +68,13 @@ export function useBuildActions({ report, showOutput, showProblems, showError }:
     report('● Simulation running');
   }, [report, showOutput, showProblems, showError, stopSimulation]);
 
-  return { verify, upload, simulate, stopSimulation };
+  const checkWiring = useCallback(() => {
+    const { parts, wires } = useProjectStore.getState();
+    const problems = checkCircuit(parts, wires);
+    useSimulationStore.getState().setProblems(problems);
+    showProblems();
+    report(problems.length === 0 ? 'No wiring problems found' : `${problems.length} circuit note${problems.length === 1 ? '' : 's'}: see Problems`);
+  }, [report, showProblems]);
+
+  return { verify, upload, simulate, stopSimulation, checkWiring };
 }

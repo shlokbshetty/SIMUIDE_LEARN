@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { SimEngine, FRAME_CYCLES, type Diagnostic, type SimView } from '../sim/engine';
+import { EMPTY_VIEW, SimEngine, FRAME_CYCLES, type Diagnostic, type SimView } from '../sim/engine';
 import { CPU_HZ } from '../sim/avr';
 import { nearestBaud } from '../sim/serial';
 import { useProjectStore } from '../project/projectStore';
@@ -7,7 +7,6 @@ import { appendOutput, appendSent, type SerialEntry } from './serialLog';
 
 /** Most simulated time per tick, so a throttled or slow tab can't freeze the page. */
 const MAX_STEP_SECONDS = 0.25;
-const EMPTY_VIEW: SimView = { leds: {}, servos: {}, buzzers: {}, unos: {} };
 
 interface SimulationState {
   isRunning: boolean;
@@ -22,7 +21,7 @@ interface SimulationState {
   setProblems: (problems: Diagnostic[]) => void;
   start: (hex: string) => void;
   stop: () => void;
-  setInput: (partId: string, value: number) => void;
+  setInput: (partId: string, value: number, channel?: string) => void;
   setMonitorBaud: (baud: number) => void;
   sendSerial: (text: string, lineEnding: string) => void;
   clearSerial: () => void;
@@ -101,7 +100,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
     if (get().isRunning) set({ isRunning: false, view: EMPTY_VIEW });
   },
 
-  setInput: (partId, value) => engine?.setInput(partId, value),
+  setInput: (partId, value, channel) => engine?.setInput(partId, value, channel),
 
   setMonitorBaud: (baud) => {
     set({ monitorBaud: baud });

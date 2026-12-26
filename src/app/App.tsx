@@ -5,19 +5,20 @@ import { MainToolbar } from './components/MainToolbar';
 import { ComponentPanel } from './components/ComponentPanel';
 import { CircuitCanvas } from './components/CircuitCanvas';
 import { AIPanel } from './components/AIPanel';
+import { AboutDialog, ExamplesDialog } from './components/HelpDialogs';
 import { StatusBar } from './components/StatusBar';
 import { Editor } from './components/arduino-ide/Editor';
 import { BottomPanel } from './components/arduino-ide/BottomPanel';
 import { Sidebar } from './components/arduino-ide/Sidebar';
 import type { FileNode, OpenTab } from './components/arduino-ide/arduinoData';
-import { checkNewFile, isIno, newFileContent } from '../project/fileNames';
+import { checkNewFile, checkRename, isIno, newFileContent } from '../project/fileNames';
 import type { ExampleSketch } from '../project/examples';
 import ArduinoToolbar from '../components/arduino/ArduinoToolbar';
 import LoadDialog from '../components/layout/LoadDialog';
 import { useArduinoStore } from '../store/arduinoStore';
 import { useSimulationStore } from '../store/simulationStore';
 import { useProjectStore } from '../project/projectStore';
-import { restoreAutosave, useAutosave, useProjectFiles } from './actions/useProjectFiles';
+import { restoreAutosave, restoreCloudLink, useAutosave, useProjectFiles } from './actions/useProjectFiles';
 import { useBuildActions } from './actions/useBuildActions';
 import { useMenuActions, type ActiveView } from './actions/useMenuActions';
 
@@ -25,7 +26,10 @@ type BottomTab = 'problems' | 'output' | 'serial';
 
 // Pick up where the last session left off.
 const restored = restoreAutosave();
-if (restored) useProjectStore.getState().loadProject(restored.project);
+if (restored) {
+  useProjectStore.getState().loadProject(restored.project);
+  useProjectStore.getState().setCloud(restoreCloudLink());
+}
 
 const extensionOf = (name: string) => name.split('.').pop()?.toLowerCase() ?? '';
 
@@ -38,6 +42,10 @@ export default function App() {
   const [coordinates, setCoordinates] = useState({ x: 0, y: 0 });
   const [aiPanelCollapsed, setAiPanelCollapsed] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
+  const [snapToGrid, setSnapToGrid] = useState(true);
+  const [partsPanelOpen, setPartsPanelOpen] = useState(true);
+  const [helpDialog, setHelpDialog] = useState<'examples' | 'about' | null>(null);
+  const partSearchRef = useRef<HTMLInputElement>(null);
   const [darkMode, setDarkMode] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
@@ -117,6 +125,19 @@ export default function App() {
     useProjectStore.getState().deleteFile(id);
     setStatusMessage(`Deleted ${file.name}`);
   }, [closeTab]);
+  /** Returns why the file can't have that name, or null once it has it. */
+  const renameFile = useCallback((id: string, typed: string): string | null => {
+    const project = useProjectStore.getState();
+    const file = project.files.find((f) => f.id === id);
+    if (!file) return null;
+    const checked = checkRename(typed, file, project.files);
+    if ('error' in checked) return checked.error;
+    if (checked.name === file.name) return null;
+    project.renameFile(id, checked.name);
+    const used = project.files.some((f) => f.content.includes(`"${file.name}"`));
+    setStatusMessage(`Renamed ${file.name} to ${checked.name}${used ? '. Update the #include lines that use the old name' : ''}`);
+    return null;
+  }, []);
   // The sketch can't build without its .ino, so the last one stays.
   const canDeleteFile = useCallback((id: string) => {
     const file = files.find((f) => f.id === id);
@@ -146,6 +167,19 @@ export default function App() {
     cancelPlacing,
     setZoom,
     toggleGrid: () => setShowGrid((g) => !g),
+    toggleSnap: () => setSnapToGrid((s) => !s),
+    toggleComponentPanel: () => {
+      // The panel belongs to the circuit view, so from the editor this always shows it.
+      if (activeView === 'simulation') setPartsPanelOpen((o) => !o);
+      else { setActiveView('simulation'); setPartsPanelOpen(true); }
+    },
+    findComponent: () => {
+      setActiveView('simulation');
+      setPartsPanelOpen(true);
+      setTimeout(() => partSearchRef.current?.select(), 0);
+    },
+    showExamples: () => setHelpDialog('examples'),
+    showAbout: () => setHelpDialog('about'),
     toggleDarkMode: () => setDarkMode((d) => !d),
     openSettings: () => setSettingsOpen(true),
     openCloudDialog: () => setLoadDialogOpen(true),
@@ -155,16 +189,14 @@ export default function App() {
   }), [report, activeView, cancelPlacing, setBottomVisible, projectFiles, build]);
   const { handleMenuAction, undo, redo, rotateSelection } = useMenuActions(menuDeps);
 
-  // Both replace work that the circuit's undo can't bring back, so ask first.
-  const newProjectFromEditor = useCallback(() => {
-    if (window.confirm('Start a new project? This replaces the current circuit and sketch.')) handleMenuAction('New Project');
-  }, [handleMenuAction]);
   const loadExample = useCallback((example: ExampleSketch) => {
     const project = useProjectStore.getState();
     const main = project.files.find((f) => f.id === project.mainFileId);
     if (!main || !window.confirm(`Replace the code in ${main.name} with the ${example.name} example?`)) return;
     project.setFileContent(main.id, example.content);
     openFile(main.id);
+    setActiveView('code-editor');
+    setHelpDialog(null);
     setStatusMessage(`Loaded the ${example.name} example: ${example.description}`);
   }, [openFile]);
 
@@ -233,7 +265,7 @@ export default function App() {
         </div>
       </div>
 
-      <MenuBar projectName={projectName} darkMode={darkMode} activeView={activeView} onViewChange={setActiveView} checkedItems={{ 'Show Grid': showGrid }} onMenuAction={handleMenuAction} />
+      <MenuBar projectName={projectName} darkMode={darkMode} activeView={activeView} onViewChange={setActiveView} checkedItems={{ 'Show Grid': showGrid, 'Snap to Grid': snapToGrid, 'Component Panel': partsPanelOpen }} onMenuAction={handleMenuAction} />
 
       <MainToolbar
         activeTool={activeTool}
@@ -264,10 +296,11 @@ export default function App() {
             onCreateFile={createFile}
             onDeleteFile={deleteFile}
             canDeleteFile={canDeleteFile}
+            onRenameFile={renameFile}
             darkMode={darkMode}
           />
-        ) : (
-          <ComponentPanel selectedComponent={placeType} onSelectComponent={selectLibPart} darkMode={darkMode} />
+        ) : partsPanelOpen && (
+          <ComponentPanel selectedComponent={placeType} onSelectComponent={selectLibPart} searchRef={partSearchRef} darkMode={darkMode} />
         )}
 
         <div className="flex flex-col flex-1 overflow-hidden">
@@ -278,6 +311,7 @@ export default function App() {
                 zoom={zoom}
                 placeType={placeType}
                 showGrid={showGrid}
+                snapToGrid={snapToGrid}
                 darkMode={darkMode}
                 onZoomChange={setZoom}
                 onStatusChange={setStatusMessage}
@@ -311,7 +345,7 @@ export default function App() {
                   onTabSelect={setActiveFileId}
                   onTabClose={closeTab}
                   onContentChange={(id, content) => useProjectStore.getState().setFileContent(id, content)}
-                  welcome={{ files, onNewProject: newProjectFromEditor, onOpenProject: projectFiles.open, onOpenFile: openFile, onLoadExample: loadExample }}
+                  welcome={{ files, onNewProject: () => handleMenuAction('New Project'), onOpenProject: projectFiles.open, onOpenFile: openFile, onLoadExample: loadExample }}
                   darkMode={darkMode}
                 />
               </div>
@@ -322,6 +356,9 @@ export default function App() {
 
         <AIPanel onBuild={build.verify} collapsed={aiPanelCollapsed} onToggleCollapse={() => setAiPanelCollapsed((c) => !c)} darkMode={darkMode} />
       </div>
+
+      {helpDialog === 'examples' && <ExamplesDialog onPick={loadExample} onClose={() => setHelpDialog(null)} darkMode={darkMode} />}
+      {helpDialog === 'about' && <AboutDialog onClose={() => setHelpDialog(null)} darkMode={darkMode} />}
 
       <LoadDialog
         open={loadDialogOpen}

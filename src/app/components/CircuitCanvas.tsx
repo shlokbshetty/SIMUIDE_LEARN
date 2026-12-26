@@ -3,6 +3,7 @@ import { useProjectStore } from '../../project/projectStore';
 import type { Part } from '../../project/types';
 import { PartView } from '../canvas/PartView';
 import { ValueEditor, EDITABLE_ATTRS } from '../canvas/ValueEditor';
+import { ReadingEditor, READINGS } from '../canvas/ReadingEditor';
 import { CanvasPin, findNearestPin, partPins, pinPosition, recordTypePins, rotatedPartBounds, wireColorFor } from '../canvas/pins';
 import { Rect, routeWire } from '../canvas/wireRouting';
 import { SimOverlay } from '../canvas/SimOverlay';
@@ -17,6 +18,7 @@ interface CircuitCanvasProps {
   /** Part type picked in the parts list, placed on the next click. */
   placeType: string | null;
   showGrid: boolean;
+  snapToGrid: boolean;
   darkMode: boolean;
   onZoomChange: (zoom: number) => void;
   onStatusChange: (msg: string) => void;
@@ -26,6 +28,8 @@ interface CircuitCanvasProps {
 }
 
 const GRID = 20;
+/** Step for moving and placing parts with Snap to Grid off. */
+const FREE_STEP = 1;
 const SCROLLBAR_SIZE = 14;
 const VIRTUAL_W = 2400;
 const VIRTUAL_H = 1800;
@@ -48,7 +52,7 @@ function partRect(p: Part, dx = 0, dy = 0): Rect {
 }
 
 export function CircuitCanvas({
-  activeTool, zoom, placeType, showGrid, darkMode,
+  activeTool, zoom, placeType, showGrid, snapToGrid, darkMode,
   onZoomChange, onStatusChange, onCoordinatesChange, onPlaced, onClearCanvas,
 }: CircuitCanvasProps) {
   const parts = useProjectStore((s) => s.parts);
@@ -68,6 +72,7 @@ export function CircuitCanvas({
   const [containerSize, setContainerSize] = useState({ width: 800, height: 600 });
   const scrollDrag = useRef<{ axis: 'h' | 'v'; startMouse: number; startPan: number } | null>(null);
   const scale = zoom / 100;
+  const step = snapToGrid ? GRID : FREE_STEP;
 
   const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
   const offsetOf = useCallback(
@@ -128,8 +133,8 @@ export function CircuitCanvas({
     if (!rect) return { x: 0, y: 0 };
     const x = (sx - rect.left - pan.x) / scale;
     const y = (sy - rect.top - pan.y) / scale;
-    return snap ? { x: Math.round(x / GRID) * GRID, y: Math.round(y / GRID) * GRID } : { x, y };
-  }, [pan, scale]);
+    return snap ? { x: Math.round(x / step) * step, y: Math.round(y / step) * step } : { x, y };
+  }, [pan, scale, step]);
 
   // ── Scrollbars ────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -197,13 +202,13 @@ export function CircuitCanvas({
     }
     if (drag) {
       const raw = toCanvas(e.clientX, e.clientY);
-      const dx = Math.round((raw.x - drag.startX) / GRID) * GRID;
-      const dy = Math.round((raw.y - drag.startY) / GRID) * GRID;
+      const dx = Math.round((raw.x - drag.startX) / step) * step;
+      const dy = Math.round((raw.y - drag.startY) / step) * step;
       if (dx !== drag.dx || dy !== drag.dy) setDrag({ ...drag, dx, dy, moved: true });
       return;
     }
     if (panDrag.current) setPan({ x: e.clientX - panDrag.current.x, y: e.clientY - panDrag.current.y });
-  }, [onCoordinatesChange, toCanvas, activeTool, allPins, wireStart, hoveredPin, drag]);
+  }, [onCoordinatesChange, toCanvas, activeTool, allPins, wireStart, hoveredPin, drag, step]);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     if (activeTool === 'pan' || e.button === 1 || (e.button === 0 && e.altKey)) {
@@ -266,6 +271,11 @@ export function CircuitCanvas({
     }
   }, [activeTool, wireStart, toCanvas, allPins, finishWire, cancelWire]);
 
+  const openEditor = useCallback((id: string, e: React.MouseEvent) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (rect) setEditing({ id, x: e.clientX - rect.left, y: e.clientY - rect.top });
+  }, []);
+
   const handlePartClick = useCallback((id: string, e: React.MouseEvent) => {
     if (justDragged.current) { justDragged.current = false; return; }
     const part = actions().parts.find((p) => p.id === id);
@@ -281,8 +291,17 @@ export function CircuitCanvas({
     } else {
       actions().select([id]);
     }
-    onStatusChange(`Selected ${part.label} (${part.type})`);
-  }, [activeTool, actions, onStatusChange]);
+    if (isSimulating && activeTool === 'select') {
+      if (part.type === 'pir') {
+        useSimulationStore.getState().setInput(id, 1, 'motion');
+        onStatusChange(`${part.label}: motion detected`);
+        return;
+      }
+      if (READINGS[part.type]) openEditor(id, e);
+    }
+    const hint = READINGS[part.type] ? ' · Right-click to change what it senses' : part.type === 'pir' ? ' · Click it while simulating to trigger it' : '';
+    onStatusChange(`Selected ${part.label} (${part.type})${hint}`);
+  }, [activeTool, actions, onStatusChange, isSimulating, openEditor]);
 
   const handlePartMouseDown = useCallback((id: string, e: React.MouseEvent) => {
     if (activeTool !== 'select' || e.button !== 0) return;
@@ -296,11 +315,8 @@ export function CircuitCanvas({
 
   const handlePartContextMenu = useCallback((id: string, e: React.MouseEvent) => {
     const part = actions().parts.find((p) => p.id === id);
-    if (!part || !EDITABLE_ATTRS[part.type]) return;
-    const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    setEditing({ id, x: e.clientX - rect.left, y: e.clientY - rect.top });
-  }, [actions]);
+    if (part && (EDITABLE_ATTRS[part.type] || READINGS[part.type])) openEditor(id, e);
+  }, [actions, openEditor]);
 
   const handleWireClick = useCallback((wireId: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -475,11 +491,12 @@ export function CircuitCanvas({
             <SimOverlay parts={parts} offsetOf={offsetOf} />
 
             {wirePaths.map((wp) => wp && (
-              <g key={wp.wire.id}>
+              // Wires only take clicks from the delete tool, so they don't cover switches and knobs.
+              <g key={wp.wire.id} style={{ pointerEvents: activeTool === 'delete' ? undefined : 'none' }}>
                 <path d={wp.d} fill="none" stroke={activeTool === 'delete' ? '#c62828' : wp.wire.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
                 <path
                   d={wp.d} fill="none" stroke="transparent" strokeWidth={12} strokeLinecap="round" strokeLinejoin="round"
-                  style={{ cursor: activeTool === 'delete' ? 'pointer' : 'default' }}
+                  style={{ cursor: 'pointer' }}
                   onClick={(ev) => handleWireClick(wp.wire.id, ev)}
                 />
                 <circle cx={wp.from.x} cy={wp.from.y} r={3} fill={wp.wire.color} stroke="white" strokeWidth={0.5} />
@@ -527,7 +544,21 @@ export function CircuitCanvas({
           </div>
         )}
 
-        {editing && editingPart && (
+        {editing && editingPart && READINGS[editingPart.type] && (
+          <ReadingEditor
+            key={editing.id}
+            part={editingPart}
+            x={Math.max(0, Math.min(editing.x, trackW - 230))}
+            y={Math.max(0, Math.min(editing.y, trackH - (45 + 45 * READINGS[editingPart.type].length)))}
+            darkMode={darkMode}
+            onClose={() => setEditing(null)}
+            onApply={(attrs, summary) => {
+              actions().setPartAttrs(editingPart.id, attrs);
+              onStatusChange(summary);
+            }}
+          />
+        )}
+        {editing && editingPart && EDITABLE_ATTRS[editingPart.type] && (
           <ValueEditor
             key={editing.id}
             part={editingPart}

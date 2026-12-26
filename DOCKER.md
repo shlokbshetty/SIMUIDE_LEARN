@@ -6,7 +6,7 @@ SimuIDE Web runs as a unified container serving both the built React frontend an
 
 `Dockerfile` uses a multi-stage build:
 1. **Builder (`node:20-alpine`):** Installs frontend dependencies and runs `npm run build`.
-2. **Runtime (`node:20-slim`):** Installs `curl`, `ca-certificates`, `xz-utils`, downloads `arduino-cli`, installs `arduino:avr` and `Servo`, copies `dist/` and `server/`, installs production dependencies, and starts `node server/index.js`.
+2. **Runtime (`node:20-slim`):** Installs `curl`, `ca-certificates`, `xz-utils`, downloads `arduino-cli`, installs `arduino:avr` and the libraries for the simulated parts, copies `dist/` and `server/`, installs production dependencies, and starts `node server/index.js`.
 
 ### Build and Run Locally
 

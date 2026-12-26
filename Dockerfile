@@ -37,7 +37,7 @@ RUN apt-get update \
     && arduino-cli version \
     && arduino-cli core update-index --log-level warn \
     && arduino-cli core install arduino:avr --log-level warn \
-    && arduino-cli lib install Servo --log-level warn
+    && arduino-cli lib install Servo LiquidCrystal Keypad RTClib "Adafruit NeoPixel" "Adafruit SSD1306" "Adafruit MPU6050" "DHT sensor library" --log-level warn
 
 # Copy built application and server code
 COPY --from=builder /app/dist ./dist

@@ -4,7 +4,7 @@ FROM node:20-slim
 
 WORKDIR /app
 
-# Install arduino-cli with the AVR core and Servo library (matches production Dockerfile)
+# Install arduino-cli with the AVR core and the libraries for the simulated parts (matches production Dockerfile)
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
       curl \
@@ -16,7 +16,7 @@ RUN apt-get update \
     && arduino-cli version \
     && arduino-cli core update-index --log-level warn \
     && arduino-cli core install arduino:avr --log-level warn \
-    && arduino-cli lib install Servo --log-level warn
+    && arduino-cli lib install Servo LiquidCrystal Keypad RTClib "Adafruit NeoPixel" "Adafruit SSD1306" "Adafruit MPU6050" "DHT sensor library" --log-level warn
 
 # Install root frontend dependencies
 COPY package.json package-lock.json* ./

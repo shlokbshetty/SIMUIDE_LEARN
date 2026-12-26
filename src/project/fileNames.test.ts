@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { checkNewFile } from './fileNames';
+import { checkNewFile, checkRename } from './fileNames';
 
 const file = (name: string) => ({ id: name, name, content: '' });
 const sketch = [file('Blink.ino')];
+
+describe('checkRename', () => {
+  const files = [file('Blink.ino'), file('motor.h')];
+  const [ino, header] = files;
+
+  it('keeps the extension when none is typed, and allows a change of case', () => {
+    expect(checkRename('Fade', ino, files)).toEqual({ name: 'Fade.ino' });
+    expect(checkRename('Motor.h', header, files)).toEqual({ name: 'Motor.h' });
+    expect(checkRename('motor.cpp', header, files)).toEqual({ name: 'motor.cpp' });
+  });
+
+  it('keeps exactly one .ino, and no duplicates', () => {
+    for (const [name, f] of [['Blink.cpp', ino], ['other.ino', header], ['a b', header]] as const) expect(checkRename(name, f, files)).toHaveProperty('error');
+    expect(checkRename('util', header, [...files, file('util.h')])).toHaveProperty('error');
+  });
+});
 
 describe('checkNewFile', () => {
   it('makes a header when no extension is given', () => {

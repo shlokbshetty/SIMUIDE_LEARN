@@ -22,6 +22,18 @@ export function checkNewFile(typed: string, files: SketchFile[]): { name: string
   return { name };
 }
 
+/** The new name for a file, or why it can't have it. No extension keeps the current one. */
+export function checkRename(typed: string, file: SketchFile, files: SketchFile[]): { name: string } | { error: string } {
+  const trimmed = typed.trim();
+  const name = trimmed.includes('.') ? trimmed : `${trimmed}${file.name.slice(file.name.lastIndexOf('.'))}`;
+  if (name === file.name) return { name };
+  const others = files.filter((f) => f.id !== file.id);
+  if (isIno(file.name) && !isIno(name) && !others.some((f) => isIno(f.name))) {
+    return { error: `${file.name} is the sketch itself, so its name has to end in .ino.` };
+  }
+  return checkNewFile(name, others);
+}
+
 /** What a new file starts with. */
 export function newFileContent(name: string): string {
   return /\.(h|hpp)$/.test(name) ? '#pragma once\n\n' : `// ${name}\n`;

@@ -22,6 +22,7 @@ interface MenuGroup {
   items: MenuItem[];
 }
 
+/** Only list actions that useMenuActions handles. */
 const menuData: MenuGroup[] = [
   {
     label: 'File',
@@ -37,9 +38,7 @@ const menuData: MenuGroup[] = [
       { label: 'Export Project as ZIP...' },
       { label: 'Export Circuit (SVG)...' },
       { type: 'separator' },
-      { label: 'Print...', shortcut: 'Ctrl+P' },
-      { type: 'separator' },
-      { label: 'Close Project', shortcut: 'Ctrl+W' },
+      { label: 'Close Project' },
     ],
   },
   {
@@ -68,7 +67,6 @@ const menuData: MenuGroup[] = [
       { type: 'separator' },
       { label: 'Show Grid', shortcut: 'Ctrl+G' },
       { label: 'Snap to Grid' },
-      { label: 'Show Rulers' },
       { type: 'separator' },
       { label: 'Component Panel' },
       { label: 'Serial Monitor', shortcut: 'Ctrl+Shift+M' },
@@ -78,13 +76,6 @@ const menuData: MenuGroup[] = [
     label: 'Place',
     items: [
       { label: 'Wire', shortcut: 'W' },
-      { label: 'Net Label', shortcut: 'L' },
-      { label: 'Power Port', shortcut: 'P' },
-      { type: 'separator' },
-      { label: 'Junction', shortcut: 'J' },
-      { label: 'No-Connect Flag', shortcut: 'Q' },
-      { type: 'separator' },
-      { label: 'New Component...' },
     ],
   },
   {
@@ -92,11 +83,6 @@ const menuData: MenuGroup[] = [
     items: [
       { label: 'Run Simulation', shortcut: 'F5' },
       { label: 'Stop Simulation', shortcut: 'F6' },
-      { type: 'separator' },
-      { label: 'Oscilloscope View' },
-      { label: 'Serial Plotter' },
-      { type: 'separator' },
-      { label: 'Simulation Settings...' },
     ],
   },
   {
@@ -106,10 +92,7 @@ const menuData: MenuGroup[] = [
       { label: 'Upload to Board', shortcut: 'Ctrl+U' },
       { type: 'separator' },
       { label: 'Generate BOM...' },
-      { label: 'Design Rule Check...' },
-      { type: 'separator' },
-      { label: 'Board Manager...' },
-      { label: 'Library Manager...' },
+      { label: 'Check Circuit' },
       { type: 'separator' },
       { label: 'Preferences', shortcut: 'Ctrl+,' },
     ],
@@ -117,13 +100,9 @@ const menuData: MenuGroup[] = [
   {
     label: 'Help',
     items: [
-      { label: 'Documentation' },
-      { label: 'Getting Started Tutorial' },
-      { label: 'Example Projects' },
+      { label: 'Example Sketches...' },
       { type: 'separator' },
-      { label: 'Check for Updates...' },
-      { type: 'separator' },
-      { label: 'About Circuit Designer' },
+      { label: 'About SimuIDE' },
     ],
   },
 ];

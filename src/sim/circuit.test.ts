@@ -54,9 +54,9 @@ describe('circuit solving', () => {
   });
 
   it('needs an Uno, and flags unconnected and unsupported parts', () => {
-    const r = part('resistor', {}, 'R1'), lcd = part('lcd-16x2', {}, 'LCD1');
-    const keys = checkCircuit([r, lcd], []).map((d) => d.key);
-    expect(keys).toEqual(['no-uno', `unconnected-${r.id}`, `unsupported-${lcd.id}`]);
+    const r = part('resistor', {}, 'R1'), esp = part('esp32', {}, 'U2');
+    const keys = checkCircuit([r, esp], []).map((d) => d.key);
+    expect(keys).toEqual(['no-uno', `unconnected-${r.id}`, `unsupported-${esp.id}`]);
   });
 
   it('parses resistor values', () => {

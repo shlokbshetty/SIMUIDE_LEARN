@@ -1,6 +1,7 @@
 import {
-  AVRADC, AVRClock, AVRIOPort, AVRTimer, AVRUSART, CPU, PinState, adcConfig, avrInstruction, clockConfig,
-  portBConfig, portCConfig, portDConfig, timer0Config, timer1Config, timer2Config, usart0Config,
+  AVRADC, AVRClock, AVRIOPort, AVRTimer, AVRTWI, AVRUSART, CPU, PinState, adcConfig, avrInstruction, clockConfig,
+  portBConfig, portCConfig, portDConfig, timer0Config, timer1Config, timer2Config, twiConfig, usart0Config,
+  type TWIEventHandler,
 } from 'avr8js';
 import type { McuPinMode } from './parts';
 import { receiveAtBaud } from './serial';
@@ -37,8 +38,20 @@ export const UNO_PORT_MAP: Record<string, { port: 'B' | 'C' | 'D'; bit: number }
   A3: { port: 'C', bit: 3 }, A4: { port: 'C', bit: 4 }, A5: { port: 'C', bit: 5 },
 };
 
+/** Called on every change of a pin's mode, including between input and output. */
+export type PinModeListener = (pin: string, mode: McuPinMode, before: McuPinMode, cycle: number) => void;
 /** Called whenever an output pin changes, with the CPU cycle it changed on. */
 export type PinEdgeListener = (pin: string, high: boolean, cycle: number) => void;
+
+/** What is on the other end of the chip's I²C pins. */
+export interface I2cBus {
+  /** Returns whether a device answered. */
+  connect(address: number, write: boolean): boolean;
+  /** Returns whether the device took the byte. */
+  write(value: number): boolean;
+  read(): number;
+  stop(): void;
+}
 
 /**
  * An ATmega328P (the Uno's chip) running a compiled sketch, with the
@@ -50,6 +63,7 @@ export class Atmega328p {
   private readonly ports: Record<'B' | 'C' | 'D', AVRIOPort>;
   private readonly adc: AVRADC;
   private readonly usart: AVRUSART;
+  private readonly twi: AVRTWI;
   // Peripherals hook into the CPU when constructed; keep references so they stay alive.
   private readonly keep: unknown[];
 
@@ -60,6 +74,7 @@ export class Atmega328p {
   monitorBaud: number | null = null;
   onSerial?: (char: string) => void;
   onPinEdge?: PinEdgeListener;
+  onPinMode?: PinModeListener;
 
   constructor(hex: string) {
     this.cpu.progMem.set(new Uint16Array(parseHex(hex).buffer));
@@ -70,6 +85,7 @@ export class Atmega328p {
     };
     this.adc = new AVRADC(this.cpu, adcConfig);
     this.usart = new AVRUSART(this.cpu, usart0Config, CPU_HZ);
+    this.twi = new AVRTWI(this.cpu, twiConfig, CPU_HZ);
     this.keep = [
       new AVRClock(this.cpu, CPU_HZ, clockConfig),
       new AVRTimer(this.cpu, timer0Config),
@@ -87,12 +103,34 @@ export class Atmega328p {
       this.ports[port].addListener(() => {
         const now = this.mode(pin);
         if (now === last) return;
+        const before = last;
         const wasHigh = last === 'high';
         last = now;
         const isHigh = now === 'high';
         if (isHigh !== wasHigh) this.onPinEdge?.(pin, isHigh, this.cpu.cycles);
+        this.onPinMode?.(pin, now, before, this.cpu.cycles);
       });
     }
+  }
+
+  /** Run something once the sketch has run for this much longer. */
+  after(microseconds: number, callback: () => void): void {
+    this.cpu.addClockEvent(callback, Math.round((microseconds * CPU_HZ) / 1e6));
+  }
+
+  /** Put devices on the I²C bus (pins A4 and A5). */
+  attachI2c(bus: I2cBus): void {
+    const twi = this.twi;
+    // A byte and its acknowledge bit take nine clocks.
+    const later = (bits: number, fn: () => void) => { this.cpu.addClockEvent(fn, Math.round((bits * CPU_HZ) / twi.sclFrequency)); };
+    const handler: TWIEventHandler = {
+      start: () => later(1, () => twi.completeStart()),
+      stop: () => { bus.stop(); later(1, () => twi.completeStop()); },
+      connectToSlave: (address, write) => later(9, () => twi.completeConnect(bus.connect(address, write))),
+      writeByte: (value) => later(9, () => twi.completeWrite(bus.write(value))),
+      readByte: () => later(9, () => twi.completeRead(bus.read())),
+    };
+    twi.eventHandler = handler;
   }
 
   get cycles(): number {

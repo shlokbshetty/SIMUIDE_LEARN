@@ -27,8 +27,10 @@ Then install the AVR core:
 ```bash
 arduino-cli core update-index
 arduino-cli core install arduino:avr
-arduino-cli lib install Servo
+arduino-cli lib install Servo LiquidCrystal Keypad RTClib "Adafruit NeoPixel" "Adafruit SSD1306" "Adafruit MPU6050" "DHT sensor library"
 ```
+
+Only the libraries your sketch includes are needed: these are the ones the simulated parts have been tested with.
 
 If `arduino-cli` isn't on your `PATH`, set `ARDUINO_CLI_PATH` in `.env` (see `.env.example`).
 
