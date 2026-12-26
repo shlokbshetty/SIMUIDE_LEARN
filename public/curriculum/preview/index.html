@@ -5,31 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SimuIDE Learn — Interactive Hardware & Firmware Lab</title>
   <link rel="icon" href="assets/mark.svg" />
+  <link rel="stylesheet" href="shared.css" />
   <style>
     :root {
       --bg: #ffffff;
-      --surface: #f4f6f8;
-      --surface-raised: #fafbfc;
-      --canvas-bg: #eef1f5;
-      --ink: #11151c;
-      --ink-2: #3f4756;
-      --muted: #616a7a;
-      --border: rgba(17, 21, 28, 0.09);
-      --border-strong: rgba(17, 21, 28, 0.18);
+      --surface: #f7f8fa;
+      --surface-raised: #fcfcfa;
+      --canvas-bg: #fcfcfa;
+      --ink: #191e25;
+      --ink-2: #434c58;
+      --muted: #656e7a;
+      --border: #e4e6e8;
+      --border-strong: rgba(25, 30, 37, 0.18);
 
-      --accent: #1d4ed8;
-      --accent-hover: #1e40af;
-      --accent-soft: #eef4ff;
+      --accent: #c84b14;
+      --accent-hover: #ae3f0f;
+      --accent-soft: #fff1ea;
 
       --ok: #15803d;
-      --ok-soft: #ecfdf3;
+      --ok-soft: #eef7f0;
       --warn: #b45309;
       --warn-soft: #fff8eb;
       --danger: #b91c1c;
       --danger-soft: #fef2f2;
 
-      --dark-bg: #101319;
-      --dark-surface: #171c25;
+      --dark-bg: #11161d;
+      --dark-surface: #191e25;
       --dark-border: rgba(255, 255, 255, 0.12);
       --dark-ink: #f1f4f9;
       --dark-muted: #9aa3b4;
@@ -40,7 +41,8 @@
       --fs-md: 18px;
       --fs-lg: 24px;
 
-      --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-display: Manrope, "DM Sans", system-ui, -apple-system, sans-serif;
+      --font-sans: "DM Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
       --font-mono: "Cascadia Code", "Consolas", ui-monospace, monospace;
 
       --radius-sm: 6px;
@@ -204,15 +206,16 @@
     .btn-accent { background: var(--accent); border-color: var(--accent); color: #ffffff; }
     .btn-accent:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 
-    .btn-ok { background: var(--ok); border-color: var(--ok); color: #ffffff; }
-    .btn-ok:hover { background: #166534; }
+    .btn-ok { background: var(--ok-soft); border-color: rgba(21, 128, 61, 0.25); color: var(--ok); }
+    .btn-ok:hover { background: #dff2e4; border-color: rgba(21, 128, 61, 0.45); }
+    .btn-ok.is-running { background: var(--ok); border-color: var(--ok); color: #ffffff; }
 
-    .btn-warn { background: var(--surface); border-color: var(--border-strong); color: var(--ink); }
+    .btn-warn { background: var(--bg); border-color: var(--border-strong); color: var(--ink); }
     .btn-warn.is-active { background: var(--danger); border-color: var(--danger); color: #ffffff; }
 
     .btn-tutorial { background: var(--accent); border-color: var(--accent); color: #ffffff; }
     .btn-tutorial:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-    .btn-tutorial.is-active { background: var(--ok); border-color: var(--ok); }
+    .btn-tutorial.is-active { background: var(--bg); border-color: var(--border-strong); color: var(--ink); }
 
     .btn-ghost { border-color: transparent; background: transparent; color: var(--muted); }
     .btn-ghost:hover { background: var(--surface); color: var(--ink); }
@@ -230,7 +233,7 @@
       display: flex;
       flex-direction: column;
       border-right: 1px solid var(--border);
-      background: var(--surface);
+      background: var(--bg);
       min-height: 0;
     }
     .left-scroll {
@@ -254,17 +257,19 @@
       font-variant-numeric: tabular-nums;
     }
     .meta-pill {
-      padding: 2px 8px;
+      padding: 3px 9px;
       border-radius: var(--radius-sm);
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--ink);
-      font-weight: 500;
+      background: var(--accent-soft);
+      border: 1px solid rgba(200, 75, 20, 0.18);
+      color: var(--accent);
+      font-family: var(--font-sans);
+      font-weight: 600;
     }
     .lesson-title {
       margin: 0;
+      font-family: var(--font-display);
       font-size: var(--fs-lg);
-      font-weight: 600;
+      font-weight: 700;
       letter-spacing: -0.025em;
       line-height: 1.2;
       color: var(--ink);
@@ -305,7 +310,7 @@
       to { opacity: 1; transform: translateY(0); }
     }
     .step-detail { animation: stepReveal 180ms var(--ease-out); }
-    .step-heading { margin: 0 0 8px; font-size: var(--fs-md); font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+    .step-heading { margin: 0 0 8px; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 700; letter-spacing: -0.015em; color: var(--ink); }
     .formula-bar {
       margin-top: 12px;
       padding: 8px 12px;
@@ -442,14 +447,14 @@
     }
     .seg-toggle {
       display: inline-flex;
-      padding: 2px;
+      padding: 3px;
       border-radius: var(--radius-md);
-      background: var(--surface);
+      background: #f1f3f5;
       border: 1px solid var(--border);
       flex-shrink: 0;
     }
     .seg-btn {
-      height: 28px;
+      height: 26px;
       padding: 0 10px;
       border: none;
       border-radius: var(--radius-sm);
@@ -462,9 +467,9 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
     }
-    .seg-btn.is-active { background: var(--ink); color: #ffffff; }
+    .seg-btn.is-active { background: #ffffff; color: var(--ink); box-shadow: 0 1px 2px rgba(25, 30, 37, 0.08); }
     .right-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex-shrink: 0; }
     .right-controls .btn-sm { height: 28px; padding: 0 8px; }
 
@@ -948,11 +953,9 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="../../learn.html" style="text-decoration:none;color:inherit;" title="Back to SimuIDE Learn home">
-        <div class="brand-mark" aria-hidden="true">
-          <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
-        </div>
-        <span class="brand-title">SimuIDE Learn</span>
+      <a class="wordmark" href="../../learn.html" style="font-size:19px;" title="Back to SimuIDE Learn home">
+        <img src="assets/mark.svg" alt="" style="width:28px;" />
+        <span>SimuIDE <b>Learn</b></span>
       </a>
 
       <div class="lesson-nav">
@@ -1405,6 +1408,7 @@
 
       function setExecState(label, cssKind = "") {
         state.execState = label;
+        el.simRunBtn?.classList.toggle("is-running", label === "Running");
         el.execStatePill.textContent = state.codeStale && label === "Running" ? "Running (out of date)" : label;
         el.execStatePill.className = "state-pill" +
           (state.codeStale && label === "Running" ? " is-stale" : cssKind ? " " + cssKind : "");
@@ -2832,7 +2836,7 @@
               <polygon points="0 0, 8 3.5, 0 7" fill="${escapeHtml(ringColor)}" />
             </marker>
           </defs>
-          <rect x="0" y="0" width="100%" height="100%" fill="rgba(15, 23, 42, 0.72)" mask="url(#spotMask)" />
+          <rect x="0" y="0" width="100%" height="100%" fill="rgba(68, 79, 92, 0.72)" mask="url(#spotMask)" />
           <path d="M ${fx} ${fy} Q ${midX} ${midY} ${tx} ${ty}" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="4" stroke-linecap="round" />
           <path class="arrow-flow" d="M ${fx} ${fy} Q ${midX} ${midY} ${tx} ${ty}" fill="none" stroke="${escapeHtml(ringColor)}" stroke-width="2.4" stroke-linecap="round" marker-end="url(#tutArrow)" />
           <circle cx="${isFromSub ? tx : fx}" cy="${isFromSub ? ty : fy}" r="${partnerCutR + 1.5}" fill="none" stroke="${escapeHtml(ringColor)}" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.85" />
