@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import type React from 'react';
 import { useProjectStore } from '../../project/projectStore';
 
@@ -54,6 +54,15 @@ export function useMenuActions(d: MenuDeps) {
     store().removeParts(ids);
     report(`Deleted ${plural(ids.length, 'part')}`);
   }, [store, report]);
+  const rotateSelection = useCallback(() => {
+    const ids = store().selectedIds;
+    if (ids.length === 0) {
+      report('Select a part to rotate');
+      return;
+    }
+    store().rotateParts(ids, 90);
+    report(`Rotated ${plural(ids.length, 'part')}`);
+  }, [store, report]);
   const selectAll = useCallback(() => {
     store().selectAll();
     report('Selected all parts');
@@ -84,6 +93,7 @@ export function useMenuActions(d: MenuDeps) {
       case 'Copy': copy(); break;
       case 'Paste': paste(); break;
       case 'Delete': deleteSelection(); break;
+      case 'Rotate 90°': rotateSelection(); break;
       case 'Select All': selectAll(); break;
       case 'Zoom In': d.setZoom((z) => Math.min(z + 10, 300)); break;
       case 'Zoom Out': d.setZoom((z) => Math.max(z - 10, 25)); break;
@@ -105,18 +115,30 @@ export function useMenuActions(d: MenuDeps) {
       default:
         report(`${action} is not available yet`);
     }
-  }, [d, store, report, undo, redo, cut, copy, paste, deleteSelection, selectAll, startWire]);
+  }, [d, store, report, undo, redo, cut, copy, paste, deleteSelection, rotateSelection, selectAll, startWire]);
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
-      || (e.target instanceof HTMLElement && e.target.isContentEditable);
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    const target = e.target;
+    const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+      || (target instanceof HTMLElement && target.isContentEditable);
+    const interactive = typing || target instanceof HTMLButtonElement || target instanceof HTMLSelectElement
+      || target instanceof HTMLAnchorElement;
     const onCanvas = d.activeView === 'simulation' && !typing;
     const key = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
       if (key === 's') { e.preventDefault(); d.files.save(e.shiftKey); return; }
       if (key === 'o') { e.preventDefault(); d.files.open(); return; }
+      if (key === 'n') { e.preventDefault(); handleMenuAction('New Project'); return; }
+      if (key === 'r' && !e.shiftKey) { e.preventDefault(); d.build.verify(); return; }
+      if (key === 'u') { e.preventDefault(); d.build.upload(); return; }
+      if (key === ',') { e.preventDefault(); d.openSettings(); return; }
+      if (key === 'm' && e.shiftKey) { e.preventDefault(); d.showSerial(); return; }
+      if (key === 'g' && !typing) { e.preventDefault(); d.toggleGrid(); return; }
       if (!onCanvas) return; // the code editor has its own undo and clipboard
-      if (key === 'z') { e.preventDefault(); undo(); }
+      if (key === 'h' && e.shiftKey) { e.preventDefault(); window.dispatchEvent(new CustomEvent('simuide-reset-view')); }
+      else if (key === '+' || key === '=') { e.preventDefault(); d.setZoom((z) => Math.min(z + 10, 300)); }
+      else if (key === '-' || key === '_') { e.preventDefault(); d.setZoom((z) => Math.max(z - 10, 25)); }
+      else if (key === 'z') { e.preventDefault(); undo(); }
       else if (key === 'y') { e.preventDefault(); redo(); }
       else if (key === 'c') { e.preventDefault(); copy(); }
       else if (key === 'x') { e.preventDefault(); cut(); }
@@ -129,8 +151,15 @@ export function useMenuActions(d: MenuDeps) {
     if (!onCanvas) return;
     if (e.key === 'Escape') { d.cancelPlacing(); d.setActiveTool('select'); report('Ready'); }
     else if (key === 'w') startWire();
+    else if (key === 'r' && !e.altKey) rotateSelection();
+    else if (e.key === ' ' && !interactive) { e.preventDefault(); d.setActiveTool('pan'); report('Pan tool: drag to pan canvas'); }
     else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelection();
-  }, [d, undo, redo, copy, cut, paste, selectAll, startWire, deleteSelection, report]);
+  }, [d, handleMenuAction, undo, redo, copy, cut, paste, selectAll, startWire, rotateSelection, deleteSelection, report]);
 
-  return { handleMenuAction, handleKeyDown, undo, redo };
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleKeyDown]);
+
+  return { handleMenuAction, undo, redo, rotateSelection };
 }

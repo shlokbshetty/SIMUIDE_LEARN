@@ -52,6 +52,7 @@ const menuData: MenuGroup[] = [
       { label: 'Copy', shortcut: 'Ctrl+C' },
       { label: 'Paste', shortcut: 'Ctrl+V' },
       { label: 'Delete', shortcut: 'Del' },
+      { label: 'Rotate 90°', shortcut: 'R' },
       { type: 'separator' },
       { label: 'Select All', shortcut: 'Ctrl+A' },
       { type: 'separator' },
@@ -253,7 +254,9 @@ export function MenuBar({ projectName, darkMode = false, activeView = 'simulatio
         </div>
       </div>
 
-      <div className="mr-2" />
+      <div className={`mr-2 text-[11px] font-medium truncate max-w-[160px] ${dm ? 'text-[#888]' : 'text-[#666]'}`} title={projectName}>
+        {projectName}
+      </div>
     </div>
   );
 }

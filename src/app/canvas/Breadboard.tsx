@@ -1,7 +1,7 @@
 import React from 'react';
 import { BB_GAP, BB_MARGIN_X, BB_PITCH, BB_ROWS_BOTTOM, BB_ROWS_TOP, breadboardGeometry } from './pins';
 
-export function Breadboard({ cols, w, h, label, selected }: { cols: number; w: number; h: number; label: string; selected: boolean }) {
+export function Breadboard({ cols, w, h, selected }: { cols: number; w: number; h: number; selected: boolean }) {
   const g = breadboardGeometry();
   const railEnd = BB_MARGIN_X + (cols - 1) * BB_PITCH + 4;
   const rails: [number, string][] = [
@@ -41,7 +41,6 @@ export function Breadboard({ cols, w, h, label, selected }: { cols: number; w: n
         const c = (idx + 1) * 5 - 1;
         return <text key={c} x={BB_MARGIN_X + c * BB_PITCH} y={g.mainStartY - 4} fontSize="4" fill="#aaa" textAnchor="middle">{c + 1}</text>;
       })}
-      <text x={w / 2} y={h + 12} textAnchor="middle" fontSize="9" fill="#555" fontFamily="monospace">{label}</text>
       {selected && <rect x="-3" y="-3" width={w + 6} height={h + 6} fill="none" stroke="#0078d7" strokeWidth="1.5" strokeDasharray="4 2" rx="3" />}
     </>
   );

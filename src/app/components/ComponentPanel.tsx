@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Search, ChevronDown, ChevronRight, Zap, Cpu, Radio, Battery, Settings2, Star } from 'lucide-react';
+import { Search, ChevronDown, ChevronRight, Zap, Cpu, Radio, Settings2, Star } from 'lucide-react';
 
 import { isSupportedPart } from '../../sim/parts';
 
@@ -40,10 +40,9 @@ const categories: ComponentCategory[] = [
       { id: 'buzzer', label: 'Buzzer', sublabel: 'Active, 5V', color: '#333' },
       { id: 'relay', label: 'Relay', sublabel: '5V SPDT', color: '#555' },
       { id: 'capacitor', label: 'Capacitor', sublabel: '100 nF', color: '#1565c0' },
-      { id: 'battery', label: 'Battery', sublabel: '9V Power Source', color: '#c62828' },
+      { id: 'battery', label: '9V Battery', sublabel: 'Power Source', color: '#c62828' },
       { id: 'breadboard', label: 'Breadboard', sublabel: 'Full Size', color: '#e8d5b7' },
       { id: 'breadboard-half', label: 'Breadboard Half', sublabel: 'Half Size', color: '#e8d5b7' },
-      { id: 'battery', label: '9V Battery', sublabel: 'Power Source', color: '#333' },
     ],
   },
   {

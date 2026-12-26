@@ -1,13 +1,10 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   ChevronRight,
   ChevronDown,
   File,
   Folder,
   FolderOpen,
-  Search,
-  X,
-  GitBranch,
   Plus,
   Download,
   Check,
@@ -16,16 +13,22 @@ import {
   BookOpen,
   Filter,
   Trash2,
+  Search,
+  X,
 } from "lucide-react";
-import { fileTree, FileNode, OpenTab } from "./arduinoData";
-import { LIBRARIES, BOARD_PACKAGES } from "./data";
+import type { FileNode } from "./arduinoData";
 
-type Panel = "explorer" | "search" | "source-control" | "extensions" | "boards" | "libraries";
+const LIBRARIES = [
+  { name: "Adafruit GFX Library", version: "1.11.9", description: "Graphics library for displays", installed: true },
+  { name: "Servo", version: "1.2.1", description: "Control servo motors", installed: true },
+];
+
+const BOARD_PACKAGES = [
+  { name: "Arduino AVR Boards", version: "1.8.6", boards: ["Uno", "Nano", "Mega"], installed: true },
+  { name: "ESP32", version: "3.0.7", boards: ["ESP32 Dev Module"], installed: false },
+];
 
 interface SidebarProps {
-  panel: Panel;
-  openTabs: OpenTab[];
-  activeTabId: string | null;
   onOpenFile: (node: FileNode) => void;
   fileTree: FileNode[];
   /** Returns why the file can't be created, or null if it was. */
@@ -35,7 +38,6 @@ interface SidebarProps {
   darkMode?: boolean;
 }
 
-// --- Explorer ---
 function FileTreeNode({
   node,
   depth,
@@ -439,7 +441,7 @@ function BoardManagerPanel() {
   );
 }
 
-export function Sidebar({ panel, openTabs, activeTabId, onOpenFile, fileTree, onCreateFile, onDeleteFile, canDeleteFile, darkMode = true }: SidebarProps) {
+export function Sidebar({ onOpenFile, fileTree, onCreateFile, onDeleteFile, canDeleteFile, darkMode = true }: SidebarProps) {
   const dm = darkMode;
   return (
     <div
@@ -450,12 +452,7 @@ export function Sidebar({ panel, openTabs, activeTabId, onOpenFile, fileTree, on
         color: dm ? "#cccccc" : "#333333",
       }}
     >
-      {panel === "explorer" && <ExplorerPanel onOpen={onOpenFile} fileTree={fileTree} onCreateFile={onCreateFile} onDelete={onDeleteFile} canDelete={canDeleteFile} />}
-      {panel === "search" && <SearchPanel />}
-      {panel === "source-control" && <SourceControlPanel />}
-      {panel === "extensions" && <LibrariesPanel />}
-      {panel === "libraries" && <LibrariesPanel />}
-      {panel === "boards" && <BoardManagerPanel />}
+      <ExplorerPanel onOpen={onOpenFile} fileTree={fileTree} onCreateFile={onCreateFile} onDelete={onDeleteFile} canDelete={canDeleteFile} />
     </div>
   );
 }

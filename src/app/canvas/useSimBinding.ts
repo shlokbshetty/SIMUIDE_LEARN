@@ -8,6 +8,10 @@ type WokwiEl = HTMLElement & {
   brightness?: number;
   angle?: number;
   hasSignal?: boolean;
+  led13?: boolean;
+  ledPower?: boolean;
+  ledTX?: boolean;
+  ledRX?: boolean;
 };
 
 const POT_MAX = 1023;
@@ -59,6 +63,12 @@ export function useSimBinding(elements: React.MutableRefObject<Map<string, HTMLE
           el.angle = view.servos[part.id];
         } else if (part.type === 'buzzer') {
           el.hasSignal = (view.buzzers[part.id] ?? 0) > 0;
+        } else if (part.type === 'arduino-uno') {
+          const u = view.unos[part.id];
+          el.ledPower = Boolean(u?.power);
+          el.led13 = Boolean(u?.l);
+          el.ledTX = Boolean(u?.tx);
+          el.ledRX = Boolean(u?.rx);
         }
       }
     };

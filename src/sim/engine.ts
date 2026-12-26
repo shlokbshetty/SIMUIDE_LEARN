@@ -20,6 +20,8 @@ export interface SimView {
   servos: Record<string, number>;
   /** Buzzer tone in Hz, 0 when silent. */
   buzzers: Record<string, number>;
+  /** Onboard Arduino Uno indicator LEDs. */
+  unos: Record<string, { power: boolean; l: boolean; tx: boolean; rx: boolean }>;
 }
 
 export const FRAME_CYCLES = Math.round(CPU_HZ / 60);
@@ -64,6 +66,8 @@ export class SimEngine {
   private readonly servoAngle = new Map<string, number>();
   private readonly problems = new Map<string, Diagnostic>();
   private frameStart = 0;
+  private lastTxCycle = -Infinity;
+  private lastRxCycle = -Infinity;
 
   onSerial?: (char: string) => void;
 
@@ -71,7 +75,10 @@ export class SimEngine {
     this.setCircuit(parts, wires);
     this.mcu = hex ? new Atmega328p(hex) : null;
     if (this.mcu) {
-      this.mcu.onSerial = (c) => this.onSerial?.(c);
+      this.mcu.onSerial = (c) => {
+        this.lastTxCycle = this.mcu!.cycles;
+        this.onSerial?.(c);
+      };
       this.mcu.onPinEdge = (pin, high, cycle) => this.recordEdge(pin, high, cycle);
       for (const pin of UNO_IO) {
         this.stats.set(pin, { high: false, lastEdge: 0, highCycles: 0, edges: 0, riseAt: 0, pulseUs: null, pulseAt: 0 });
@@ -217,6 +224,7 @@ export class SimEngine {
     const leds: Record<string, number> = {};
     const servos: Record<string, number> = {};
     const buzzers: Record<string, number> = {};
+    const unos: SimView['unos'] = {};
     const v = (net: number) => (net >= 0 ? snapshot.sol.voltage[net] : 0);
 
     // Pins that changed during the frame (PWM, tone, or a blink edge).
@@ -262,7 +270,18 @@ export class SimEngine {
         buzzers[part.id] = hz > 20 && this.buzzerCanSound(part.id, pin!) ? hz : across > 3 ? 2000 : 0;
       }
     }
-    return { leds, servos, buzzers };
+    if (this.uno) {
+      const s13 = this.stats.get('13');
+      const p13Duty = s13 && frame > 0 ? s13.highCycles / frame : 0;
+      const p13V = v(this.unoNet('13'));
+      const l = this.mcu
+        ? this.mcu.mode('13') === 'high' || p13Duty >= 0.05 || p13V > 2.5
+        : p13V > 2.5;
+      const tx = this.mcu !== null && this.mcu.cycles - this.lastTxCycle < CPU_HZ * 0.08;
+      const rx = this.mcu !== null && this.mcu.cycles - this.lastRxCycle < CPU_HZ * 0.08;
+      unos[this.uno.id] = { power: true, l, tx, rx };
+    }
+    return { leds, servos, buzzers, unos };
   }
 
   /** Uno pin wired straight to one of these pins of a part, if any. */

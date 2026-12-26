@@ -10,6 +10,7 @@ export default defineConfig({
     },
   },
   server: {
+    host: process.env.VITE_HOST || undefined,
     proxy: {
       // Forward /api requests to the Arduino backend server
       "/api": {

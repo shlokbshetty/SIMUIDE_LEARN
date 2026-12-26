@@ -2,6 +2,7 @@ import React, { memo } from 'react';
 import type { Part } from '../../project/types';
 import { Breadboard } from './Breadboard';
 import { BREADBOARD_SIZES, UNSUPPORTED_SIZE, WOKWI_MAP } from './partVisuals';
+import { rotatedPartBounds } from './pins';
 
 interface PartViewProps {
   part: Part;
@@ -31,40 +32,54 @@ function PartViewImpl({ part, selected, dx, dy, passThrough, onClick, onMouseDow
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); onContextMenu(part.id, e); },
   };
 
+  const rot = ((part.rotation % 360) + 360) % 360;
+  const bounds = rotatedPartBounds(part);
+  const labelY = bounds.y - part.y + bounds.h + 14;
+
   const wokwi = WOKWI_MAP[part.type];
   if (wokwi) {
     const Tag = wokwi.tag as unknown as React.ElementType;
     const attrs = { ...(wokwi.attrs ?? {}), ...part.attrs };
+    const rotTransform = rot ? `rotate(${rot} ${wokwi.width / 2} ${wokwi.height / 2})` : undefined;
     return (
       <g {...groupProps}>
-        <foreignObject width={wokwi.width} height={wokwi.height} style={{ overflow: 'visible' }}>
-          <Tag {...attrs} ref={(el: HTMLElement | null) => registerElement(part.id, el)} />
-        </foreignObject>
-        <text x={wokwi.width / 2} y={wokwi.height + 14} textAnchor="middle" fontSize="10" fill="#555" fontFamily="monospace">{part.label}</text>
-        {selected && <rect x="-3" y="-3" width={wokwi.width + 6} height={wokwi.height + 6} {...SELECT_RING} />}
+        <g transform={rotTransform}>
+          <foreignObject width={wokwi.width} height={wokwi.height} style={{ overflow: 'visible' }}>
+            <Tag {...attrs} ref={(el: HTMLElement | null) => registerElement(part.id, el)} />
+          </foreignObject>
+          {selected && <rect x="-3" y="-3" width={wokwi.width + 6} height={wokwi.height + 6} {...SELECT_RING} />}
+        </g>
+        <text x={wokwi.width / 2} y={labelY} textAnchor="middle" fontSize="10" fill="#555" fontFamily="monospace">{part.label}</text>
       </g>
     );
   }
 
   const bb = BREADBOARD_SIZES[part.type];
   if (bb) {
+    const rotTransform = rot ? `rotate(${rot} ${bb.width / 2} ${bb.height / 2})` : undefined;
     return (
       <g {...groupProps}>
-        <Breadboard cols={bb.cols} w={bb.width} h={bb.height} label={part.label} selected={selected} />
+        <g transform={rotTransform}>
+          <Breadboard cols={bb.cols} w={bb.width} h={bb.height} selected={selected} />
+        </g>
+        <text x={bb.width / 2} y={labelY} textAnchor="middle" fontSize="9" fill="#555" fontFamily="monospace">{part.label}</text>
       </g>
     );
   }
 
   // A part type this version can't draw or simulate (kept so re-saving loses nothing).
   const { width: w, height: h } = UNSUPPORTED_SIZE;
+  const rotTransform = rot ? `rotate(${rot} ${w / 2} ${h / 2})` : undefined;
   return (
     <g {...groupProps}>
       <title>{`${part.type} is not supported yet and is left out of the simulation`}</title>
-      <rect x="0" y="0" width={w} height={h} fill="#e5e5e5" stroke="#9e9e9e" strokeWidth="1.2" strokeDasharray="4 3" rx="4" />
-      <text x={w / 2} y={20} textAnchor="middle" fontSize="9" fill="#616161">{part.type}</text>
-      <text x={w / 2} y={34} textAnchor="middle" fontSize="8" fill="#9e9e9e">not supported yet</text>
-      <text x={w / 2} y={h + 12} textAnchor="middle" fontSize="9" fill="#555" fontFamily="monospace">{part.label}</text>
-      {selected && <rect x="-3" y="-3" width={w + 6} height={h + 6} {...SELECT_RING} />}
+      <g transform={rotTransform}>
+        <rect x="0" y="0" width={w} height={h} fill="#e5e5e5" stroke="#9e9e9e" strokeWidth="1.2" strokeDasharray="4 3" rx="4" />
+        <text x={w / 2} y={20} textAnchor="middle" fontSize="9" fill="#616161">{part.type}</text>
+        <text x={w / 2} y={34} textAnchor="middle" fontSize="8" fill="#9e9e9e">not supported yet</text>
+        {selected && <rect x="-3" y="-3" width={w + 6} height={h + 6} {...SELECT_RING} />}
+      </g>
+      <text x={w / 2} y={labelY} textAnchor="middle" fontSize="9" fill="#555" fontFamily="monospace">{part.label}</text>
     </g>
   );
 }

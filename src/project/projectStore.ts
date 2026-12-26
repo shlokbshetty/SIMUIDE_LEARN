@@ -23,6 +23,7 @@ export interface ProjectState extends Project {
   moveParts: (ids: string[], dx: number, dy: number) => void;
   setPartAttrs: (id: string, attrs: Record<string, string>) => void;
   rotatePart: (id: string, degrees?: number) => void;
+  rotateParts: (ids: string[], degrees?: number) => void;
   removeParts: (ids: string[]) => void;
   addWire: (from: PinRef, to: PinRef, color: string) => Wire | null;
   removeWires: (ids: string[]) => void;
@@ -104,7 +105,22 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     rotatePart: (id, degrees = 90) => {
       const s = get();
-      commit({ parts: s.parts.map((p) => (p.id === id ? { ...p, rotation: (p.rotation + degrees) % 360 } : p)) });
+      commit({
+        parts: s.parts.map((p) =>
+          p.id === id ? { ...p, rotation: (((p.rotation + degrees) % 360) + 360) % 360 } : p
+        ),
+      });
+    },
+
+    rotateParts: (ids, degrees = 90) => {
+      if (ids.length === 0) return;
+      const rot = new Set(ids);
+      const s = get();
+      commit({
+        parts: s.parts.map((p) =>
+          rot.has(p.id) ? { ...p, rotation: (((p.rotation + degrees) % 360) + 360) % 360 } : p
+        ),
+      });
     },
 
     removeParts: (ids) => {

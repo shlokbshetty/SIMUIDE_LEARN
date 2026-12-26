@@ -7,7 +7,7 @@ import { appendOutput, appendSent, type SerialEntry } from './serialLog';
 
 /** Most simulated time per tick, so a throttled or slow tab can't freeze the page. */
 const MAX_STEP_SECONDS = 0.25;
-const EMPTY_VIEW: SimView = { leds: {}, servos: {}, buzzers: {} };
+const EMPTY_VIEW: SimView = { leds: {}, servos: {}, buzzers: {}, unos: {} };
 
 interface SimulationState {
   isRunning: boolean;

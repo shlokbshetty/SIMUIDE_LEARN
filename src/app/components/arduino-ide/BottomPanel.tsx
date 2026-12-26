@@ -1,22 +1,15 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   X,
-  Maximize2,
-  Minimize2,
-  ChevronDown,
   Send,
   Trash2,
-  BarChart2,
-  Terminal,
   AlertCircle,
-  Info,
   CheckCircle2,
 } from "lucide-react";
-import { serialMessages, compilerOutput } from "./arduinoData";
 import { useSimulationStore } from "../../../store/simulationStore";
 import { BAUD_RATES } from "../../../sim/serial";
 
-type PanelTab = "problems" | "output" | "terminal" | "serial";
+type PanelTab = "problems" | "output" | "serial";
 
 interface BottomPanelProps {
   isVisible: boolean;
@@ -352,7 +345,6 @@ export function BottomPanel({
   const tabs: { id: PanelTab; label: string }[] = [
     { id: "problems", label: problemCount ? `Problems (${problemCount})` : "Problems" },
     { id: "output", label: "Output" },
-    { id: "terminal", label: "Terminal" },
     { id: "serial", label: "Serial Monitor" },
   ];
 
@@ -400,7 +392,6 @@ export function BottomPanel({
       <div className="flex flex-col overflow-hidden" style={{ height: "200px" }}>
         {activeTab === "problems" && <ProblemsTab logs={compileLogs} circuit={circuitProblems} dm={dm} />}
         {activeTab === "output" && <OutputTab logs={compileLogs} isCompiling={isCompiling} />}
-        {activeTab === "terminal" && <TerminalTab />}
         {activeTab === "serial" && <SerialMonitorTab />}
       </div>
     </div>

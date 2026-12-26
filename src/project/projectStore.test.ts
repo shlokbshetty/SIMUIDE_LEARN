@@ -87,4 +87,22 @@ describe('project store', () => {
     store().deleteFile(store().files[0].id);
     expect(store().files).toHaveLength(1);
   });
+
+  it('rotates parts with wrap-around and one undo step per batch', () => {
+    const a = store().addPart('resistor', 0, 0);
+    const b = store().addPart('led', 20, 0);
+    store().rotatePart(a.id, 90);
+    expect(store().parts.find((p) => p.id === a.id)?.rotation).toBe(90);
+    store().rotatePart(a.id, -180);
+    expect(store().parts.find((p) => p.id === a.id)?.rotation).toBe(270);
+    store().rotatePart(a.id, 90);
+    expect(store().parts.find((p) => p.id === a.id)?.rotation).toBe(0);
+
+    const before = store().past.length;
+    store().rotateParts([a.id, b.id], 90);
+    expect(store().past.length).toBe(before + 1);
+    expect(store().parts.map((p) => p.rotation)).toEqual([90, 90]);
+    store().undo();
+    expect(store().parts.map((p) => p.rotation)).toEqual([0, 0]);
+  });
 });
