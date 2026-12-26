@@ -125,7 +125,9 @@ export function createLocalTutor({ endpoint = "/api/tutor" } = {}) {
             faultPlanted: payload.faultPlanted,
             wiringSummary: payload.checkerResult?.diagnostics?.slice(0, 3) || [],
             compilerDiagnostics: payload.compilerDiagnostics || [],
-            code: String(payload.code || "").slice(0, 4000)
+            code: String(payload.code || "").slice(0, 4000),
+            ...(Array.isArray(payload.history) ? { history: payload.history.slice(-10) } : {}),
+            ...(payload.voiceMode ? { voiceMode: true } : {})
           })
         });
         if (!resp.ok) {

@@ -1432,7 +1432,27 @@
               <span>Pico</span><svg class="icon" aria-hidden="true"><use href="assets/tools.svg#ChevronUp"/></svg>
               <span class="meta-mono" id="tutorProgressBadge">Local mode</span>
             </button>
-            <button class="btn btn-ghost btn-sm" id="explainMeBtn" type="button">Explain progress</button>
+            <div class="tutor-header-actions">
+              <button class="btn btn-sm voice-call-btn" id="voiceCallBtn" type="button" aria-pressed="false" title="Start real-time voice conversation with Pico">
+                <svg class="icon" aria-hidden="true"><use href="assets/tools.svg#Mic"/></svg>
+                <span>Live voice</span>
+              </button>
+              <button class="btn btn-ghost btn-sm" id="explainMeBtn" type="button">Explain progress</button>
+            </div>
+          </div>
+          <div class="voice-call-bar" id="voiceCallBar" hidden>
+            <div class="voice-call-top">
+              <span class="voice-state-dot" aria-hidden="true"></span>
+              <span id="voiceCallStatus" role="status">Listening…</span>
+              <span class="voice-wave" id="voiceWave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            </div>
+            <p class="voice-live-transcript" id="voiceLiveTranscript" aria-live="polite" hidden></p>
+            <div class="voice-call-controls">
+              <button class="btn btn-sm" id="voiceInterruptBtn" type="button" hidden>Talk now</button>
+              <button class="btn btn-sm" id="voicePauseBtn" type="button">Pause</button>
+              <button class="btn btn-sm" id="voiceMuteBtn" type="button" aria-pressed="false">Mute</button>
+              <button class="btn btn-sm voice-end-btn" id="voiceEndBtn" type="button">End</button>
+            </div>
           </div>
           <button id="replyPreview" type="button" hidden aria-live="polite"></button>
           <div class="tutor-messages" id="tutorMessages" role="log"></div>
@@ -1504,6 +1524,7 @@
                 <span id="petText">Find D8 on the Uno header.</span>
                 <div class="pico-controls">
                   <button type="button" id="petGuide">Guide me</button>
+                  <button type="button" id="picoTalkBtn" aria-pressed="false" title="Start real-time voice conversation with Pico">Live voice</button>
                   <button type="button" id="picoSound" aria-label="Mute Pico" aria-pressed="true">
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M11 4 5 9H2v6h3l6 5Z"/>
@@ -1625,6 +1646,7 @@
   <script src="./pico.js"></script>
   <script src="./pico-coach.js"></script>
   <script src="./tutor.js"></script>
+  <script src="./voice-tutor.js"></script>
   <script type="module">
     import { SimuEngine } from "./lab-engine.mjs";
 
@@ -4197,7 +4219,7 @@
             compileRes = await compiler.compile({ source: el.codeEditor.value, fqbn: lesson.fqbn || "arduino:avr:uno" });
           } catch {
             setExecState("Compile error", "is-error");
-            const msg = "Could not reach local compiler server at 127.0.0.1. Run: node server/compiler-server.mjs and open http://127.0.0.1:4173/";
+            const msg = "Could not reach the backend compiler server. Run npm run dev:full (or node server/services/compiler-server.mjs) and reload.";
             renderDiagnostics([{ line: 1, message: msg, plainExplanation: msg }]);
             addTutorMessage("tutor", msg, "fail");
             return;
@@ -4501,8 +4523,10 @@
         handleTutorQuestion(q);
       });
 
-      async function handleTutorQuestion(q) {
+      async function handleTutorQuestion(q, opts = {}) {
+        const { fromVoice = false, history = null } = opts;
         const lesson = currentLesson();
+        const priorHistory = history ?? (globalThis.PicoVoiceSession ? PicoVoiceSession.normalizeHistory(state.messages) : []);
         addTutorMessage("user", q);
         const { parts, wires } = getCurrentPartsAndWires(lesson);
         const net = SimuEngine.checkCircuitNetlist({ parts, wires, assumeSwitchesClosed: true });
@@ -4520,17 +4544,21 @@
           wires,
           wiringSteps: getWiringSteps(lesson),
           guiding: state.tutorial.active,
-          faultPlanted: state.faultPlanted
+          faultPlanted: state.faultPlanted,
+          history: priorHistory,
+          voiceMode: Boolean(fromVoice)
         });
-        if (lesson !== currentLesson() || language !== state.activeLang) return;
+        if (lesson !== currentLesson() || language !== state.activeLang) return null;
         if (reply.action === "write_code" || reply.action === "write_and_run") {
           if (state.activeStep === "challenge") {
-            addTutorMessage("tutor", "Code assistance is off during the unassisted challenge.", "fail");
-            return;
+            const msg = "Code assistance is off during the unassisted challenge.";
+            addTutorMessage("tutor", msg, "fail");
+            return { text: msg };
           }
           if (original !== el.codeEditor.value) {
-            addTutorMessage("tutor", "Your code changed while I was working. Ask again to update the latest version.", "fail");
-            return;
+            const msg = "Your code changed while I was working. Ask again to update the latest version.";
+            addTutorMessage("tutor", msg, "fail");
+            return { text: msg };
           }
         }
         if (reply.action === "write_code") {
@@ -4553,18 +4581,118 @@
           showSection("hints");
         }
         addTutorMessage("tutor", reply.text, (reply.action === "write_code" || reply.action === "write_and_run") ? "pass" : "");
-        if (state.tutorial.active && reply.action !== "guide" && state.rightMode === "canvas") {
+        if (!fromVoice && state.tutorial.active && reply.action !== "guide" && state.rightMode === "canvas") {
           coach.voice.speak(reply.text.slice(0,350));
         }
         const face = el.pet?.querySelector(".pico");
         const dockTv = document.querySelector(".dock-tv");
         if (face && globalThis.Pico) Pico.react(face, "talk");
         if (dockTv && globalThis.Pico) Pico.react(dockTv, "talk");
+        return { text: reply.text, action: reply.action, code: reply.code };
       }
 
-      // Voice Microphone Control (Web Speech API with honest fallback)
+      // Real-time bidirectional voice conversation session (continuous turn-taking + barge-in)
+      const voiceUi = {
+        callBtn: document.getElementById("voiceCallBtn"),
+        picoTalkBtn: document.getElementById("picoTalkBtn"),
+        bar: document.getElementById("voiceCallBar"),
+        status: document.getElementById("voiceCallStatus"),
+        transcript: document.getElementById("voiceLiveTranscript"),
+        wave: document.getElementById("voiceWave"),
+        interruptBtn: document.getElementById("voiceInterruptBtn"),
+        pauseBtn: document.getElementById("voicePauseBtn"),
+        muteBtn: document.getElementById("voiceMuteBtn"),
+        endBtn: document.getElementById("voiceEndBtn"),
+      };
       let recognition = null;
+      let lastVoiceError = null;
+      const VOICE_LABELS = {
+        listening: "Listening… say “goodbye Pico” to end",
+        thinking: "Thinking…",
+        speaking: "Pico speaking…",
+        paused: "Paused",
+        idle: "Live voice",
+      };
+      const voiceSession = globalThis.PicoVoiceSession ? PicoVoiceSession.createVoiceSession({
+        onBeforeStart: () => {
+          if (recognition) { try { recognition.stop(); } catch {} }
+          coach.voice.stop();
+          showPanel(true);
+          showChat(true);
+        },
+        getHistory: () => state.messages,
+        onAsk: (transcript, meta) => handleTutorQuestion(transcript, { fromVoice: true, history: meta?.history }),
+        onSpeakingChange: (speaking) => {
+          el.companion?.classList.toggle("speaking", speaking);
+          const face = el.pet?.querySelector(".pico");
+          const dockTv = document.querySelector(".dock-tv");
+          if (speaking && globalThis.Pico) {
+            if (face) Pico.react(face, "talk");
+            if (dockTv) Pico.react(dockTv, "talk");
+          }
+        },
+        onStateChange: (snap) => {
+          if (voiceUi.bar) {
+            voiceUi.bar.hidden = !snap.active;
+            voiceUi.bar.dataset.state = snap.state;
+          }
+          if (voiceUi.callBtn) {
+            voiceUi.callBtn.classList.toggle("is-live", snap.active);
+            voiceUi.callBtn.setAttribute("aria-pressed", String(snap.active));
+            const label = voiceUi.callBtn.querySelector("span");
+            if (label) label.textContent = snap.active ? "End voice" : "Live voice";
+          }
+          if (voiceUi.picoTalkBtn) {
+            voiceUi.picoTalkBtn.setAttribute("aria-pressed", String(snap.active));
+            voiceUi.picoTalkBtn.textContent = snap.active ? "End voice" : "Live voice";
+          }
+          if (voiceUi.status) voiceUi.status.textContent = VOICE_LABELS[snap.state] || "Live voice";
+          if (voiceUi.transcript) {
+            voiceUi.transcript.textContent = snap.interim || "";
+            voiceUi.transcript.hidden = !snap.interim;
+          }
+          if (voiceUi.wave) voiceUi.wave.style.setProperty("--mic-level", String(snap.micLevel || 0));
+          if (voiceUi.interruptBtn) voiceUi.interruptBtn.hidden = snap.state !== "speaking";
+          if (voiceUi.pauseBtn) voiceUi.pauseBtn.textContent = snap.paused ? "Resume" : "Pause";
+          if (voiceUi.muteBtn) {
+            voiceUi.muteBtn.textContent = snap.muted ? "Unmute" : "Mute";
+            voiceUi.muteBtn.setAttribute("aria-pressed", String(snap.muted));
+          }
+          if (snap.error && snap.error !== lastVoiceError) {
+            lastVoiceError = snap.error;
+            addTutorMessage("tutor", snap.error, "fail");
+          } else if (!snap.error) {
+            lastVoiceError = null;
+          }
+          if (snap.reason === "ended-by-voice") {
+            addTutorMessage("tutor", "Ended the live voice conversation. Click Live voice whenever you want to talk again.");
+          }
+        },
+      }) : null;
+
+      function toggleLiveVoice() {
+        if (!voiceSession) {
+          addTutorMessage("tutor", "Real-time voice conversation is unavailable. Type your question below instead.", "fail");
+          return;
+        }
+        if (voiceSession.getState().active) voiceSession.stop();
+        else voiceSession.start();
+      }
+      voiceUi.callBtn?.addEventListener("click", toggleLiveVoice);
+      voiceUi.picoTalkBtn?.addEventListener("click", toggleLiveVoice);
+      voiceUi.interruptBtn?.addEventListener("click", () => voiceSession?.interrupt());
+      voiceUi.pauseBtn?.addEventListener("click", () => voiceSession?.togglePause());
+      voiceUi.muteBtn?.addEventListener("click", () => voiceSession?.toggleMute());
+      voiceUi.endBtn?.addEventListener("click", () => voiceSession?.stop());
+      window.addEventListener("pagehide", () => voiceSession?.stop());
+
+      // Voice Microphone Control (single-turn fallback; delegates to barge-in if live voice is active)
       el.voiceMicBtn?.addEventListener("click", () => {
+        if (voiceSession?.getState().active) {
+          if (voiceSession.getState().state === "speaking") voiceSession.interrupt();
+          else voiceSession.togglePause();
+          return;
+        }
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) {
           addTutorMessage("tutor", "Voice input is unavailable in this browser. Type your request below instead.", "fail");
@@ -4694,6 +4822,7 @@
       Promise.all([compiler.health(), tutor.syncHealth()]).then(([compHealth]) => {
         window.SIMUIDE_COMPILER_ONLINE = Boolean(compHealth?.arduinoCli && compHealth?.avrCore);
         coach.voice.setCloud(Boolean(compHealth?.gemini?.speech));
+        voiceSession?.setCloudVoice(Boolean(compHealth?.gemini?.speech));
         if (el.tutorProgressBadge) {
           el.tutorProgressBadge.textContent = tutor.statusLabel.includes("not connected") ? "Local mode" : tutor.statusLabel;
           el.tutorProgressBadge.title = tutor.statusLabel;
