@@ -1,0 +1,73 @@
+# SimuIDE
+
+An Arduino workspace in the browser: place parts on a breadboard, wire them to an Arduino Uno, write the sketch, then build it and run it in a simulated ATmega328P (`avr8js`).
+
+> **Being rebuilt.** The circuit engine and project model are being rewritten so that what you see in the simulator matches a real circuit. The AI assistant is switched off until that is done.
+
+## What you need
+
+- Node.js 20+ and npm 10+
+- `arduino-cli` with the AVR core, to build sketches (simulation needs a build too)
+
+## 1) Install
+
+```bash
+npm install
+npm install --prefix server
+```
+
+## 2) Install arduino-cli
+
+- Windows: `winget install ArduinoSA.CLI`
+- macOS: `brew install arduino-cli`
+- Linux: see the [install docs](https://arduino.github.io/arduino-cli/latest/installation/)
+
+Then install the AVR core:
+
+```bash
+arduino-cli core update-index
+arduino-cli core install arduino:avr
+arduino-cli lib install Servo
+```
+
+If `arduino-cli` isn't on your `PATH`, set `ARDUINO_CLI_PATH` in `.env` (see `.env.example`).
+
+## 3) Start
+
+```bash
+npm run dev:full
+```
+
+Open http://localhost:5173. This starts the Vite frontend (5173) and the Express server (3000); the frontend reaches the server through Vite's `/api` proxy.
+
+## Tests
+
+```bash
+npm test                 # frontend and simulator (Vitest)
+npm test --prefix server # server (node:test)
+```
+
+## Common problems
+
+**"Arduino server is not running"**: start both halves with `npm run dev:full`, and check that http://localhost:3000/api/health returns `{"ok":true}` and that port 3000 is free.
+
+**"Failed to start arduino-cli"**: install it (above), run `arduino-cli core install arduino:avr`, or set `ARDUINO_CLI_PATH`.
+
+## Saved projects (off by default)
+
+Projects save to and open from a `.simuide.json` file. Cloud save to MongoDB exists, but there are no accounts yet, so anyone who can reach the server could read or delete every project. It only runs when `ENABLE_CLOUD_SAVE=true` and `MONGODB_URI` are set; use it only on a local or private server.
+
+## Docker
+
+```bash
+docker build -t simuide-web .
+docker run -p 3000:3000 simuide-web
+```
+
+`cloudbuild.yaml` deploys to Cloud Run as a **private** service (`--no-allow-unauthenticated`). On a hosted server, Upload and serial ports are turned off.
+
+## Tech stack
+
+- Frontend: React, TypeScript, Vite, Zustand, Monaco, `@wokwi/elements`
+- Simulation: `avr8js`
+- Server: Node.js, Express; `arduino-cli` for builds

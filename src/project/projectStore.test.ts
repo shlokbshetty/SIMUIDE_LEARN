@@ -1,0 +1,90 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { useProjectStore, sketchFilesForBuild } from './projectStore';
+import { emptyProject } from './starter';
+
+const store = () => useProjectStore.getState();
+
+beforeEach(() => {
+  store().loadProject(emptyProject());
+});
+
+describe('project store', () => {
+  it('gives each part a random id and the next free label', () => {
+    const a = store().addPart('resistor', 0, 0);
+    const b = store().addPart('resistor', 0, 0);
+    expect(a.id).not.toBe(b.id);
+    expect(a.id).not.toMatch(/^arduino/);
+    expect([a.label, b.label]).toEqual(['R1', 'R2']);
+  });
+
+  it('removes a part together with its wires', () => {
+    const uno = store().addPart('arduino-uno', 0, 0);
+    const led = store().addPart('led', 0, 0);
+    const r = store().addPart('resistor', 0, 0);
+    store().addWire({ partId: uno.id, pin: '13' }, { partId: r.id, pin: '1' }, 'g');
+    store().addWire({ partId: r.id, pin: '2' }, { partId: led.id, pin: 'A' }, 'g');
+    store().removeParts([led.id]);
+    expect(store().parts.map((p) => p.id)).toEqual([uno.id, r.id]);
+    expect(store().wires).toHaveLength(1);
+    expect(store().wires[0].to.partId).toBe(r.id);
+  });
+
+  it('ignores a duplicate or self wire', () => {
+    const a = store().addPart('resistor', 0, 0);
+    const b = store().addPart('led', 0, 0);
+    expect(store().addWire({ partId: a.id, pin: '1' }, { partId: a.id, pin: '1' }, 'g')).toBeNull();
+    store().addWire({ partId: a.id, pin: '1' }, { partId: b.id, pin: 'A' }, 'g');
+    expect(store().addWire({ partId: b.id, pin: 'A' }, { partId: a.id, pin: '1' }, 'g')).toBeNull();
+    expect(store().wires).toHaveLength(1);
+  });
+
+  it('undoes and redoes circuit changes', () => {
+    const a = store().addPart('resistor', 0, 0);
+    store().moveParts([a.id], 20, 40);
+    expect(store().parts[0]).toMatchObject({ x: 20, y: 40 });
+    store().undo();
+    expect(store().parts[0]).toMatchObject({ x: 0, y: 0 });
+    store().undo();
+    expect(store().parts).toHaveLength(0);
+    expect(store().undo()).toBe(false);
+    store().redo();
+    store().redo();
+    expect(store().parts[0]).toMatchObject({ x: 20, y: 40 });
+  });
+
+  it('records one history entry per drag', () => {
+    const a = store().addPart('resistor', 0, 0);
+    const before = store().past.length;
+    store().moveParts([a.id], 100, 60);
+    expect(store().past.length).toBe(before + 1);
+  });
+
+  it('copies the selection, including wires inside it, and pastes new ids', () => {
+    const a = store().addPart('resistor', 0, 0);
+    const b = store().addPart('led', 0, 0);
+    store().addWire({ partId: a.id, pin: '2' }, { partId: b.id, pin: 'A' }, 'g');
+    store().select([a.id, b.id]);
+    expect(store().copySelection()).toBe(2);
+    expect(store().paste()).toBe(2);
+    const { parts, wires, selectedIds } = store();
+    expect(parts).toHaveLength(4);
+    expect(wires).toHaveLength(2);
+    expect(new Set(parts.map((p) => p.id)).size).toBe(4);
+    expect(selectedIds).toHaveLength(2);
+    expect(parts.map((p) => p.label).sort()).toEqual(['D1', 'D2', 'R1', 'R2']);
+    const pasted = wires[1];
+    expect(selectedIds).toContain(pasted.from.partId);
+    expect(selectedIds).toContain(pasted.to.partId);
+  });
+
+  it('reads sketch files at build time', () => {
+    const main = store().files[0];
+    store().setFileContent(main.id, 'void setup(){}void loop(){}');
+    expect(sketchFilesForBuild()).toEqual([{ name: main.name, content: 'void setup(){}void loop(){}' }]);
+  });
+
+  it('keeps at least one file', () => {
+    store().deleteFile(store().files[0].id);
+    expect(store().files).toHaveLength(1);
+  });
+});

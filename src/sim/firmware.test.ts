@@ -1,0 +1,103 @@
+/**
+ * The engine running real compiled sketches (src/sim/__fixtures__, built with
+ * arduino-cli for arduino:avr:uno; sources sit next to each .hex).
+ */
+import { describe, expect, it } from 'vitest';
+import { FRAME_CYCLES, SimEngine, type SimView } from './engine';
+import { part, wire } from './testCircuits';
+import blinkHex from './__fixtures__/blink.hex?raw';
+import buttonHex from './__fixtures__/button_led.hex?raw';
+import analogHex from './__fixtures__/analog_serial.hex?raw';
+import servoHex from './__fixtures__/servo_pos.hex?raw';
+import toneHex from './__fixtures__/tone_pin8.hex?raw';
+import fadeHex from './__fixtures__/fade_quarter.hex?raw';
+
+const FPS = 60;
+function runFor(engine: SimEngine, seconds: number): SimView {
+  let view!: SimView;
+  for (let i = 0; i < Math.round(seconds * FPS); i++) view = engine.step(FRAME_CYCLES);
+  return view;
+}
+
+/** Uno + 220 Ω + LED on a pin, cathode to GND. */
+function ledOn(pin: string) {
+  const uno = part('arduino-uno'), r = part('resistor', { value: '220' }), d = part('led');
+  return { uno, d, parts: [uno, r, d], wires: [wire(uno, pin, r, '1'), wire(r, '2', d, 'A'), wire(d, 'C', uno, 'GND.1')] };
+}
+
+describe('firmware', () => {
+  it('blinks the LED on pin 13 and prints to Serial', () => {
+    const c = ledOn('13');
+    const engine = new SimEngine(c.parts, c.wires, blinkHex);
+    let serial = '';
+    engine.onSerial = (ch) => { serial += ch; };
+    const seen = new Set<number>();
+    for (let i = 0; i < 30; i++) seen.add(Math.round(engine.step(FRAME_CYCLES).leds[c.d.id]));
+    expect(seen).toEqual(new Set([0, 1]));
+    expect(serial).toContain('ready');
+  });
+
+  it('does not light the LED when its ground wire is missing', () => {
+    const c = ledOn('13');
+    const engine = new SimEngine(c.parts, c.wires.slice(0, 2), blinkHex);
+    for (let i = 0; i < 30; i++) expect(engine.step(FRAME_CYCLES).leds[c.d.id]).toBe(0);
+  });
+
+  it('reads a button through INPUT_PULLUP: pressed is LOW', () => {
+    const c = ledOn('13');
+    const btn = part('pushbutton'), bb = part('breadboard');
+    const wires = [...c.wires, wire(c.uno, '2', bb, 'a20'), wire(btn, '1.l', bb, 'c20'), wire(btn, '2.l', bb, 'c22'), wire(bb, 'e22', c.uno, 'GND.2')];
+    const engine = new SimEngine([...c.parts, btn, bb], wires, buttonHex);
+    expect(runFor(engine, 0.2).leds[c.d.id]).toBe(0);
+    engine.setInput(btn.id, 1);
+    expect(runFor(engine, 0.1).leds[c.d.id]).toBe(1);
+    engine.setInput(btn.id, 0);
+    expect(runFor(engine, 0.1).leds[c.d.id]).toBe(0);
+    expect(engine.diagnostics).toEqual([]);
+  });
+
+  it('reads a potentiometer on A0 with analogRead', () => {
+    const uno = part('arduino-uno'), pot = part('potentiometer');
+    const wires = [wire(uno, '5V', pot, 'VCC'), wire(uno, 'GND.1', pot, 'GND'), wire(uno, 'A0', pot, 'SIG')];
+    const engine = new SimEngine([uno, pot], wires, analogHex);
+    let serial = '';
+    engine.onSerial = (ch) => { serial += ch; };
+    const lastReading = () => Number(serial.trim().split(/\s+/).pop());
+    engine.setInput(pot.id, 0.25);
+    runFor(engine, 0.2);
+    expect(lastReading()).toBeGreaterThan(245);
+    expect(lastReading()).toBeLessThan(265); // 1.25 V → ~256
+    engine.setInput(pot.id, 1);
+    runFor(engine, 0.1);
+    expect(lastReading()).toBe(1023);
+  });
+
+  it('moves a powered servo to the angle the sketch writes', () => {
+    const uno = part('arduino-uno'), servo = part('servo');
+    const power = [wire(uno, '5V', servo, 'V+'), wire(uno, 'GND.1', servo, 'GND')];
+    const engine = new SimEngine([uno, servo], [...power, wire(uno, '9', servo, 'PWM')], servoHex);
+    expect(Math.abs(runFor(engine, 0.5).servos[servo.id] - 45)).toBeLessThanOrEqual(2);
+    expect(Math.abs(runFor(engine, 1).servos[servo.id] - 135)).toBeLessThanOrEqual(2);
+  });
+
+  it('leaves an unpowered servo where it is', () => {
+    const uno = part('arduino-uno'), servo = part('servo');
+    const engine = new SimEngine([uno, servo], [wire(uno, '9', servo, 'PWM')], servoHex);
+    expect(runFor(engine, 0.5).servos[servo.id]).toBe(90);
+  });
+
+  it('sounds a buzzer at the tone() frequency', () => {
+    const uno = part('arduino-uno'), bz = part('buzzer');
+    const engine = new SimEngine([uno, bz], [wire(uno, '8', bz, '2'), wire(bz, '1', uno, 'GND.1')], toneHex);
+    const hz = runFor(engine, 0.2).buzzers[bz.id];
+    expect(Math.abs(hz - 1000)).toBeLessThan(80);
+  });
+
+  it('dims an LED with PWM', () => {
+    const c = ledOn('9');
+    const engine = new SimEngine(c.parts, c.wires, fadeHex);
+    const b = runFor(engine, 0.2).leds[c.d.id];
+    expect(b).toBeGreaterThan(0.2);
+    expect(b).toBeLessThan(0.3);
+  });
+});
