@@ -53,3 +53,23 @@ test("cloud save is off unless ENABLE_CLOUD_SAVE=true", async () => {
         assert.equal((await res.json()).error, "API route not found");
     });
 });
+
+test("learn health reports gemini state and /api/tutor returns 503 without key", async () => {
+    const prev = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+        await withServer({}, async (base) => {
+            const health = await fetch(`${base}/api/learn/health`);
+            assert.equal(health.status, 200);
+            const hJson = await health.json();
+            assert.equal(hJson.ok, true);
+            assert.equal(hJson.gemini.configured, false);
+
+            const tutor = await post(`${base}/api/tutor`, { question: "Build blink circuit", lessonId: "sandbox" });
+            assert.equal(tutor.status, 503);
+            assert.equal((await tutor.json()).configured, false);
+        });
+    } finally {
+        if (prev !== undefined) process.env.GEMINI_API_KEY = prev;
+    }
+});

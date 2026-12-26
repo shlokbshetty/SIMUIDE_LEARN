@@ -9,7 +9,7 @@ import {
   validateSourceSecurity,
   parseCompilerDiagnostics,
   resolveArduinoCliBinary
-} from "../../../server/compiler-server.mjs";
+} from "../../../server/services/compiler-server.mjs";
 import { AvrRunner } from "./avr-runner.mjs";
 import { checkCircuitNetlist, computeLedCurrentMa } from "./wiring-checker.mjs";
 import { solveCircuitState, probeVoltageDifference } from "./circuit-solver.mjs";

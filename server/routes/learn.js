@@ -5,7 +5,7 @@ const path = require("node:path");
 let modulePromise = null;
 function loadLearnCompiler() {
     if (!modulePromise) {
-        const modUrl = pathToFileURL(path.join(__dirname, "../compiler-server.mjs")).href;
+        const modUrl = pathToFileURL(path.join(__dirname, "../services/compiler-server.mjs")).href;
         modulePromise = import(modUrl);
     }
     return modulePromise;
@@ -33,7 +33,7 @@ function learnRoutes() {
     });
 
     router.post("/tutor/speech", async (req, res) => {
-        const { sendSpeech } = await import("../pico-speech.mjs");
+        const { sendSpeech } = await import("../services/pico-speech.mjs");
         await sendSpeech(res, req.body);
     });
 

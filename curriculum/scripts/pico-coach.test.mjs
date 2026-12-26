@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../../public/curriculum/preview/pico-coach.js';
-import { renderSpeech } from '../../server/pico-speech.mjs';
-import { createCompilerAppServer } from '../../server/compiler-server.mjs';
+import { renderSpeech } from '../../server/services/pico-speech.mjs';
+import { createCompilerAppServer } from '../../server/services/compiler-server.mjs';
 
 const { prediction, direction, pronounce, place } = globalThis.PicoCoach;
 const wire = { from:'uno:13', to:'r1:1', fromPrompt:'Click Uno D13', toPrompt:'Click r1:1' };
@@ -58,17 +58,26 @@ test('Speech route is offline without a key and serves only audio with a configu
   assert.equal(response.status,503);
   process.env.GEMINI_API_KEY = 'mock-provider';
   delete process.env.PICO_CLOUD_VOICE;
-  const header = Buffer.from('RIFF0000WAVE');
-  const result = await renderSpeech(request,async (endpoint,opts) => {
-    assert.equal(opts.headers['x-goog-api-key'],'mock-provider');
+  const pcm = Buffer.alloc(4800, 1);
+  const result = await renderSpeech(request, async (endpoint, opts) => {
+    assert.equal(opts.headers['x-goog-api-key'], 'mock-provider');
     assert.ok(!endpoint.includes('mock-provider'));
-    assert.equal(JSON.parse(opts.body).input[0].content[0].text,request.text);
-    const audio = { type:'audio', data:header.toString('base64') };
-    return { ok:true, json:async()=>({steps:[{type:'model_output',content:[audio]}]}) };
+    assert.match(endpoint, /:generateContent$/);
+    const body = JSON.parse(opts.body);
+    assert.match(body.contents[0].parts[0].text, /Click D13\./);
+    assert.deepEqual(body.generationConfig.responseModalities, ['AUDIO']);
+    return {
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: pcm.toString('base64') } }] } }]
+      })
+    };
   });
-  assert.equal(result.status,200);
-  assert.deepEqual(result.wav,header);
-  assert.equal((await renderSpeech(request,async()=>({ok:false}))).status,502);
-  assert.equal((await renderSpeech({text:'x'.repeat(401)})).status,400);
+  assert.equal(result.status, 200);
+  assert.equal(result.wav.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(result.wav.toString('ascii', 8, 12), 'WAVE');
+  assert.equal(result.wav.length, 44 + pcm.length);
+  assert.equal((await renderSpeech(request, async () => ({ ok: false }))).status, 502);
+  assert.equal((await renderSpeech({ text: 'x'.repeat(401) })).status, 400);
 });
 

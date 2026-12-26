@@ -1,0 +1,88 @@
+// Optional Gemini TTS rendering for short, verified instructions. The key never
+// reaches the browser. Unavailable or slow responses fall back to Web Speech.
+let pending = 0;
+
+export const speechEnabled = () => Boolean(process.env.GEMINI_API_KEY) && process.env.PICO_CLOUD_VOICE !== 'off';
+
+/** Wrap raw 16-bit signed little-endian PCM in a 44-byte RIFF/WAVE header. */
+export function pcm16ToWav(pcmBuffer, sampleRate = 24000, channels = 1) {
+  const bytesPerSample = 2;
+  const blockAlign = channels * bytesPerSample;
+  const byteRate = sampleRate * blockAlign;
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(36 + pcmBuffer.length, 4);
+  header.write('WAVE', 8, 'ascii');
+  header.write('fmt ', 12, 'ascii');
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(16, 34); // bits per sample
+  header.write('data', 36, 'ascii');
+  header.writeUInt32LE(pcmBuffer.length, 40);
+  return Buffer.concat([header, pcmBuffer]);
+}
+
+function parseSampleRate(mimeType) {
+  const m = /rate=(\d+)/i.exec(String(mimeType || ''));
+  const parsed = m ? Number(m[1]) : 24000;
+  return Number.isFinite(parsed) && parsed >= 8000 && parsed <= 96000 ? parsed : 24000;
+}
+
+export async function renderSpeech(input, send = fetch) {
+  const text = input?.text;
+  if (typeof text !== 'string' || !text.trim() || text.length > 400) return { status: 400 };
+  if (!speechEnabled()) return { status: 503 };
+  if (pending >= 3) return { status: 429 };
+  pending++;
+  const model = process.env.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts';
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  try {
+    const response = await send(endpoint, {
+      method: 'POST',
+      signal: AbortSignal.timeout(6000),
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [{
+          parts: [{
+            text: `Speak warmly and clearly as an electronics tutor, pronouncing pin numbers carefully: ${text.trim()}`
+          }]
+        }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: process.env.GEMINI_TTS_VOICE || 'Kore' } }
+          }
+        }
+      })
+    });
+    if (!response.ok) return { status: 502 };
+    const data = await response.json();
+    const inlinePart = data.candidates?.[0]?.content?.parts?.find((p) => p?.inlineData?.data);
+    const clip = inlinePart?.inlineData || data.steps?.filter((step) => step.type === 'model_output')
+      .flatMap((step) => step.content || []).find((part) => part.type === 'audio');
+    if (!clip?.data) return { status: 502 };
+    const raw = Buffer.from(clip.data, 'base64');
+    if (raw.length >= 12 && raw.toString('ascii', 0, 4) === 'RIFF' && raw.toString('ascii', 8, 12) === 'WAVE') {
+      return { status: 200, wav: raw };
+    }
+    const mime = String(clip.mimeType || '');
+    if (raw.length > 0 && (!mime || /pcm|l16/i.test(mime))) {
+      return { status: 200, wav: pcm16ToWav(raw, parseSampleRate(mime), 1) };
+    }
+    return { status: 502 };
+  } catch {
+    return { status: 502 };
+  } finally {
+    pending--;
+  }
+}
+
+export async function sendSpeech(res, body) {
+  const { status, wav } = await renderSpeech(body);
+  res.writeHead(status, { 'Content-Type': wav ? 'audio/wav' : 'text/plain', 'Cache-Control': 'no-store' });
+  res.end(wav);
+}

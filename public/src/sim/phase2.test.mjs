@@ -11,7 +11,7 @@ import {
   evaluateTrafficLightBehaviour,
   evaluateChaserBehaviour
 } from "./behaviour-grader.mjs";
-import { compileUnoSketch, createCompilerAppServer } from "../../../server/compiler-server.mjs";
+import { compileUnoSketch, createCompilerAppServer } from "../../../server/services/compiler-server.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../..");

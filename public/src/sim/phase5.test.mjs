@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { compileUnoSketch } from "../../../server/compiler-server.mjs";
+import { compileUnoSketch } from "../../../server/services/compiler-server.mjs";
 import {
   evaluatePortRegisterBehaviour,
   evaluateTimerInterruptBehaviour,
