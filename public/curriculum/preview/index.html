@@ -120,8 +120,8 @@
     .lesson-nav { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .lesson-select {
       height: 32px;
-      max-width: 300px;
-      padding: 0 12px;
+      max-width: 248px;
+      padding: 0 10px;
       border: 1px solid var(--border-strong);
       border-radius: var(--radius-md);
       background: var(--bg);
@@ -429,16 +429,16 @@
     /* RIGHT PANE: ONLY Toggle Circuit Canvas <-> Code Window */
     .right-pane { display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
     .right-toolbar {
-      min-height: 48px;
+      min-height: 44px;
       flex-shrink: 0;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
       padding: 6px 12px;
       border-bottom: 1px solid var(--border);
       background: var(--bg);
-      overflow-x: auto;
     }
     .seg-toggle {
       display: inline-flex;
@@ -465,7 +465,8 @@
       transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
     }
     .seg-btn.is-active { background: var(--ink); color: #ffffff; }
-    .right-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .right-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex-shrink: 0; }
+    .right-controls .btn-sm { height: 28px; padding: 0 8px; }
 
     /* WORKBENCH CANVAS */
     .canvas-stage { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -812,64 +813,58 @@
     .lab-card:disabled { opacity: 0.5; cursor: not-allowed; }
     .lab-card-top { display: flex; align-items: center; justify-content: space-between; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); }
 
-    /* MACRO ZOOM SPOTLIGHT TUTORIAL */
+    /* CANVAS-SCOPED MACRO SPOTLIGHT & DOCKED GUIDE TRAY */
     .spotlight-root {
-      position: fixed;
+      position: absolute;
       inset: 0;
-      z-index: 60;
+      z-index: 20;
       pointer-events: none;
       opacity: 0;
       visibility: hidden;
-      transition: opacity 260ms var(--ease-out), visibility 260ms ease;
+      transition: opacity 220ms var(--ease-out), visibility 220ms ease;
     }
     .spotlight-root.is-open { opacity: 1; visibility: visible; pointer-events: auto; }
-    .spotlight-svg { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: crosshair; }
+    .spotlight-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
 
-    @keyframes reticleWave {
-      0% { transform: scale(0.95); opacity: 0.9; }
-      80% { transform: scale(1.48); opacity: 0; }
-      100% { transform: scale(1.48); opacity: 0; }
-    }
     @keyframes dashFlow { to { stroke-dashoffset: -28; } }
-    .reticle-wave { transform-box: fill-box; transform-origin: center; animation: reticleWave 1.6s var(--ease-out) infinite; }
-    .arrow-flow { stroke-dasharray: 8 6; animation: dashFlow 0.75s linear infinite; }
+    .arrow-flow { stroke-dasharray: 8 6; animation: dashFlow 0.85s linear infinite; }
 
     .spotlight-coach {
-      position: fixed;
-      left: 24px;
-      bottom: 24px;
-      width: min(432px, calc(100vw - 48px));
-      background: var(--dark-bg);
-      color: var(--dark-ink);
-      border: 1px solid var(--dark-border);
-      border-radius: var(--radius-lg);
-      padding: 16px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-      z-index: 70;
+      display: none;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--ink);
+      border-top: 1px solid var(--border-strong);
+      flex-shrink: 0;
     }
-    .coach-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-    .coach-step-meta { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--dark-ink); }
-    .wire-swatch { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.7); display: inline-block; flex-shrink: 0; }
-    .coach-top-controls { display: flex; align-items: center; gap: 8px; }
-    .coach-progress-track { width: 100%; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-bottom: 12px; }
-    .coach-progress-fill { width: 100%; height: 100%; border-radius: 2px; transform-origin: left center; transition: transform 260ms var(--ease-out), background-color 200ms var(--ease-out); }
-    .coach-title { margin: 0 0 8px; font-size: var(--fs-md); font-weight: 600; line-height: 1.3; color: #ffffff; }
-    .coach-why { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--dark-muted); line-height: 1.45; }
-    .coach-feedback { margin: 0 0 12px; font-size: var(--fs-xs); font-family: var(--font-mono); color: #fcd34d; min-height: 18px; }
-    .coach-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .spotlight-coach.is-open { display: flex; }
+    .coach-progress-track { width: 100%; height: 2px; background: var(--surface); overflow: hidden; }
+    .coach-progress-fill { width: 100%; height: 100%; transform-origin: left center; transition: transform 240ms var(--ease-out), background-color 180ms var(--ease-out); }
+    .coach-inner { padding: 10px 16px; display: flex; flex-direction: column; gap: 4px; }
+    .coach-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .coach-step-meta { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); min-width: 0; }
+    .coach-step-tag { font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .wire-swatch { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--border-strong); display: inline-block; flex-shrink: 0; }
+    .coach-top-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .coach-why-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .coach-why { margin: 0; font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.45; }
+    .coach-feedback { font-size: var(--fs-xs); font-family: var(--font-mono); color: var(--warn); font-weight: 600; }
+    .coach-feedback:empty { display: none; }
     .coach-btn {
-      height: 32px;
-      padding: 0 12px;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--dark-border);
-      background: var(--dark-surface);
-      color: var(--dark-ink);
+      height: 26px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--ink);
       font-size: var(--fs-xs);
       font-weight: 500;
       cursor: pointer;
     }
-    .coach-btn:hover { background: #222936; }
+    .coach-btn:hover { background: var(--surface); }
     .coach-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .coach-btn-primary { background: var(--ink); color: #ffffff; border-color: var(--ink); }
+    .coach-btn-primary:hover { background: #1e2430; }
 
     /* PICO COMPANION & VOICE MIC */
     [hidden] { display: none !important; }
@@ -1046,9 +1041,9 @@
             <button class="btn btn-sm" id="redoBtn" type="button" title="Redo (Ctrl+Y)">Redo</button>
             <button class="btn btn-sm" id="zoomOutBtn" type="button" title="Zoom out">-</button>
             <button class="btn btn-sm" id="zoomInBtn" type="button" title="Zoom in">+</button>
-            <button class="btn btn-sm btn-tutorial" id="startTutorialBtn" type="button">Guided tutorial</button>
+            <button class="btn btn-sm btn-tutorial" id="startTutorialBtn" type="button">Tutorial</button>
             <button class="btn btn-sm" id="resetLayoutBtn" type="button">Reset</button>
-            <button class="btn btn-sm btn-warn" id="faultToggleBtn" type="button">Load fault</button>
+            <button class="btn btn-sm btn-warn" id="faultToggleBtn" type="button">Fault</button>
             <button class="btn btn-sm btn-ok" id="simRunBtn" type="button">Run</button>
           </div>
         </div>
@@ -1071,6 +1066,33 @@
               <div class="companion-bubble" aria-live="polite">
                 <span id="petText">Find D8 on the Uno header.</span>
                 <button type="button" id="petGuide">Guide me</button>
+              </div>
+            </div>
+            <div class="spotlight-root" id="spotlightRoot" aria-hidden="true">
+              <svg class="spotlight-svg" id="spotlightSvg"></svg>
+            </div>
+          </div>
+
+          <div class="spotlight-coach" id="spotlightCoach" aria-live="polite">
+            <div class="coach-progress-track">
+              <div class="coach-progress-fill" id="coachProgressFill" style="transform: scaleX(0.15);"></div>
+            </div>
+            <div class="coach-inner">
+              <div class="coach-top">
+                <div class="coach-step-meta">
+                  <span class="wire-swatch" id="coachSwatch"></span>
+                  <span class="coach-step-tag" id="coachStepLabel">Wire 1 / 3 · Start pin</span>
+                  <span id="coachTitle">Click highlighted terminal</span>
+                </div>
+                <div class="coach-top-controls">
+                  <button class="coach-btn" id="coachPrevBtn" type="button">Back</button>
+                  <button class="coach-btn" id="coachZoomBtn" type="button">Macro 1.9x</button>
+                  <button class="coach-btn coach-btn-primary" id="coachExitBtn" type="button">Exit (Esc)</button>
+                </div>
+              </div>
+              <div class="coach-why-row">
+                <p class="coach-why" id="coachWhy">Wire reason.</p>
+                <span class="coach-feedback" id="coachFeedback"></span>
               </div>
             </div>
           </div>
@@ -1135,33 +1157,6 @@
         </div>
       </div>
       <div class="modal-body" id="courseMapBody"></div>
-    </div>
-  </div>
-
-  <!-- MACRO ZOOM SPOTLIGHT TUTORIAL -->
-  <div class="spotlight-root" id="spotlightRoot" aria-hidden="true">
-    <svg class="spotlight-svg" id="spotlightSvg"></svg>
-    <div class="spotlight-coach" id="spotlightCoach">
-      <div class="coach-top">
-        <span class="coach-step-meta">
-          <span class="wire-swatch" id="coachSwatch"></span>
-          <span id="coachStepLabel">Wire 1 / 3 · Start pin</span>
-        </span>
-        <div class="coach-top-controls">
-          <button class="coach-btn" id="coachZoomBtn" type="button">Macro 1.9x</button>
-          <button class="coach-btn" id="coachExitBtn" type="button">Exit (Esc)</button>
-        </div>
-      </div>
-      <div class="coach-progress-track">
-        <div class="coach-progress-fill" id="coachProgressFill" style="transform: scaleX(0.15);"></div>
-      </div>
-      <h2 class="coach-title" id="coachTitle">Click highlighted terminal</h2>
-      <p class="coach-why" id="coachWhy">Wire reason.</p>
-      <div class="coach-feedback" id="coachFeedback"></div>
-      <div class="coach-actions">
-        <button class="coach-btn" id="coachPrevBtn" type="button">Back</button>
-        <span class="meta-mono" style="color:var(--dark-muted);">Click the glowing circle on canvas to advance</span>
-      </div>
     </div>
   </div>
 
@@ -2769,8 +2764,10 @@
         state.tutorial.active = true;
         state.tutorial.feedback = "";
         el.startTutorialBtn.classList.add("is-active");
+        el.startTutorialBtn.textContent = "Pause guide";
         el.spotlightRoot.classList.add("is-open");
         el.spotlightRoot.setAttribute("aria-hidden", "false");
+        el.spotlightCoach.classList.add("is-open");
         renderCanvas();
         renderSpotlight();
       }
@@ -2781,9 +2778,10 @@
         if (!keepProgress) { state.tutorial.hasStarted = false; state.tutorial.stepIndex = 0; state.tutorial.subStep = "from"; }
         updateStageTransform();
         el.startTutorialBtn.classList.remove("is-active");
-        el.startTutorialBtn.textContent = state.tutorial.hasStarted ? "Resume guide" : "Guided tutorial";
+        el.startTutorialBtn.textContent = state.tutorial.hasStarted ? "Resume guide" : "Tutorial";
         el.spotlightRoot.classList.remove("is-open");
         el.spotlightRoot.setAttribute("aria-hidden", "true");
+        el.spotlightCoach.classList.remove("is-open");
       }
 
       function drawSpotlightFrame() {
@@ -2795,13 +2793,14 @@
         const pTo = resolvePinPoint(step.to);
         if (!pFrom || !pTo) return;
 
+        const boardRect = el.canvasBoard.getBoundingClientRect();
         const stageRect = el.wokwiStage.getBoundingClientRect();
         const sx = stageRect.width / 680;
         const sy = stageRect.height / 450;
-        const fx = stageRect.left + pFrom.x * sx;
-        const fy = stageRect.top + pFrom.y * sy;
-        const tx = stageRect.left + pTo.x * sx;
-        const ty = stageRect.top + pTo.y * sy;
+        const fx = stageRect.left - boardRect.left + pFrom.x * sx;
+        const fy = stageRect.top - boardRect.top + pFrom.y * sy;
+        const tx = stageRect.left - boardRect.left + pTo.x * sx;
+        const ty = stageRect.top - boardRect.top + pTo.y * sy;
         const isFromSub = state.tutorial.subStep === "from";
         const activeX = isFromSub ? fx : tx;
         const activeY = isFromSub ? fy : ty;
@@ -2809,14 +2808,18 @@
         const ringColor = step.color === "black" ? "#38bdf8" : rawColor;
 
         const scaleFactor = Math.max(1, sx);
-        const activeCutR = Math.min(34, Math.round(20 * Math.sqrt(scaleFactor)));
-        const partnerCutR = Math.min(24, Math.round(13 * Math.sqrt(scaleFactor)));
+        const activeCutR = Math.min(30, Math.round(18 * Math.sqrt(scaleFactor)));
+        const partnerCutR = Math.min(20, Math.round(12 * Math.sqrt(scaleFactor)));
         const midX = (fx + tx) / 2;
-        const midY = (fy + ty) / 2 - Math.min(56, Math.max(22, Math.abs(fx - tx) * 0.16));
+        const midY = (fy + ty) / 2 - Math.min(52, Math.max(20, Math.abs(fx - tx) * 0.16));
         const fromLabelW = step.from.length * 7.4 + 18;
         const toLabelW = step.to.length * 7.4 + 18;
-        const fromBadgeY = fy >= ty ? fy + activeCutR + 10 : fy - activeCutR - 28;
-        const toBadgeY = ty >= fy ? ty + activeCutR + 10 : ty - activeCutR - 28;
+        const clampX = (x, w) => Math.max(6, Math.min(boardRect.width - w - 6, x));
+        const clampY = (y) => Math.max(6, Math.min(boardRect.height - 26, y));
+        const fromBadgeX = clampX(fx - fromLabelW / 2, fromLabelW);
+        const toBadgeX = clampX(tx - toLabelW / 2, toLabelW);
+        const fromBadgeY = clampY(fy >= ty ? fy + activeCutR + 8 : fy - activeCutR - 26);
+        const toBadgeY = clampY(ty >= fy ? ty + activeCutR + 8 : ty - activeCutR - 26);
 
         el.spotlightSvg.innerHTML = `
           <defs>
@@ -2829,18 +2832,18 @@
               <polygon points="0 0, 8 3.5, 0 7" fill="${escapeHtml(ringColor)}" />
             </marker>
           </defs>
-          <rect x="0" y="0" width="100%" height="100%" fill="rgba(10, 12, 18, 0.80)" mask="url(#spotMask)" />
-          <path d="M ${fx} ${fy} Q ${midX} ${midY} ${tx} ${ty}" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="5" stroke-linecap="round" />
-          <path class="arrow-flow" d="M ${fx} ${fy} Q ${midX} ${midY} ${tx} ${ty}" fill="none" stroke="${escapeHtml(ringColor)}" stroke-width="2.6" stroke-linecap="round" marker-end="url(#tutArrow)" />
-          <circle cx="${isFromSub ? tx : fx}" cy="${isFromSub ? ty : fy}" r="${partnerCutR + 2}" fill="none" stroke="${escapeHtml(ringColor)}" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.85" />
-          <circle class="reticle-wave" cx="${activeX}" cy="${activeY}" r="${activeCutR + 2}" fill="none" stroke="${escapeHtml(ringColor)}" stroke-width="2.5" />
-          <circle cx="${activeX}" cy="${activeY}" r="${activeCutR + 2}" fill="none" stroke="${escapeHtml(ringColor)}" stroke-width="2.5" />
-          <circle cx="${activeX}" cy="${activeY}" r="5" fill="${escapeHtml(ringColor)}" stroke="#ffffff" stroke-width="1.5" />
-          <g transform="translate(${fx - fromLabelW / 2}, ${fromBadgeY})">
+          <rect x="0" y="0" width="100%" height="100%" fill="rgba(15, 23, 42, 0.72)" mask="url(#spotMask)" />
+          <path d="M ${fx} ${fy} Q ${midX} ${midY} ${tx} ${ty}" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="4" stroke-linecap="round" />
+          <path class="arrow-flow" d="M ${fx} ${fy} Q ${midX} ${midY} ${tx} ${ty}" fill="none" stroke="${escapeHtml(ringColor)}" stroke-width="2.4" stroke-linecap="round" marker-end="url(#tutArrow)" />
+          <circle cx="${isFromSub ? tx : fx}" cy="${isFromSub ? ty : fy}" r="${partnerCutR + 1.5}" fill="none" stroke="${escapeHtml(ringColor)}" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.85" />
+          <circle cx="${activeX}" cy="${activeY}" r="${activeCutR + 2}" fill="none" stroke="${escapeHtml(ringColor)}" stroke-width="2.4" />
+          <circle cx="${activeX}" cy="${activeY}" r="${activeCutR}" fill="none" stroke="#ffffff" stroke-width="1" opacity="0.9" />
+          <circle cx="${activeX}" cy="${activeY}" r="4" fill="${escapeHtml(ringColor)}" stroke="#ffffff" stroke-width="1.4" />
+          <g transform="translate(${fromBadgeX}, ${fromBadgeY})">
             <rect width="${fromLabelW}" height="20" rx="4" fill="${isFromSub ? escapeHtml(ringColor) : "#171c25"}" stroke="#ffffff" stroke-width="1" />
             <text x="${fromLabelW / 2}" y="14" fill="${step.color === "yellow" && isFromSub ? "#11151c" : "#ffffff"}" font-size="11.5" font-weight="600" font-family="monospace" text-anchor="middle">${escapeHtml(step.from)}</text>
           </g>
-          <g transform="translate(${tx - toLabelW / 2}, ${toBadgeY})">
+          <g transform="translate(${toBadgeX}, ${toBadgeY})">
             <rect width="${toLabelW}" height="20" rx="4" fill="${!isFromSub ? escapeHtml(ringColor) : "#171c25"}" stroke="#ffffff" stroke-width="1" />
             <text x="${toLabelW / 2}" y="14" fill="${step.color === "yellow" && !isFromSub ? "#11151c" : "#ffffff"}" font-size="11.5" font-weight="600" font-family="monospace" text-anchor="middle">${escapeHtml(step.to)}</text>
           </g>
@@ -2866,6 +2869,7 @@
         el.coachSwatch.style.background = rawColor;
         el.coachStepLabel.textContent = `Wire ${state.tutorial.stepIndex + 1} / ${steps.length} · ${isFromSub ? "Start pin" : "Target pin"}`;
         el.coachTitle.textContent = isFromSub ? step.fromPrompt : step.toPrompt;
+        if (el.petText) el.petText.textContent = `${step.fromPrompt} → ${step.toPrompt}`;
         el.coachWhy.textContent = step.why;
         el.coachFeedback.textContent = state.tutorial.feedback;
         el.coachZoomBtn.textContent = state.tutorial.zoomEnabled ? `Macro ${zoom.toFixed(1)}x` : "Full 1.0x";
