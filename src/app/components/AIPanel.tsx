@@ -25,6 +25,7 @@ function extractCppBlock(text: string): string | undefined {
 export function AIPanel({ onBuild, collapsed, onToggleCollapse, darkMode = false }: AIPanelProps) {
   const dm = darkMode;
   const [geminiOnline, setGeminiOnline] = useState(false);
+  const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [messages, setMessages] = useState<ChatMsg[]>([
@@ -36,7 +37,11 @@ export function AIPanel({ onBuild, collapsed, onToggleCollapse, darkMode = false
     let mounted = true;
     fetch('/api/learn/health')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (mounted && d) setGeminiOnline(Boolean(d.geminiConfigured)); })
+      .then((d) => {
+        if (!mounted || !d) return;
+        setGeminiOnline(Boolean(d.gemini?.configured ?? d.geminiConfigured));
+        if (d.gemini?.model) setGeminiModel(String(d.gemini.model));
+      })
       .catch(() => {});
     return () => { mounted = false; };
   }, []);
@@ -65,23 +70,24 @@ export function AIPanel({ onBuild, collapsed, onToggleCollapse, darkMode = false
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             question: q,
-            lesson: {
-              id: 'sandbox',
-              title: store.name || 'Free Sandbox',
-              board: store.parts.some((p) => p.type === 'esp32') ? 'ESP32' : 'Arduino Uno',
-              goal: 'Open sandbox circuit simulation',
-            },
-            context: {
-              parts: store.parts.map((p) => `${p.label} (${p.type})`),
-              wires: store.wires.map((w) => `${w.from.partId}:${w.from.pin} -> ${w.to.partId}:${w.to.pin}`),
-              code: main?.content || '',
-              problems: allProblems.map((p) => p.message),
-            },
+            lessonId: 'sandbox',
+            lessonTitle: store.name || 'Free Sandbox',
+            board: store.parts.some((p) => p.type === 'esp32') ? 'wokwi-esp32-devkit-v1' : 'wokwi-arduino-uno',
+            language: 'arduino-cpp',
+            pinPlan: store.wires.map((w) => `${w.from.partId}:${w.from.pin} -> ${w.to.partId}:${w.to.pin}`),
+            wiringSummary: allProblems.map((p) => ({ level: p.level, message: p.message })),
+            code: main?.content || '',
           }),
         });
         const data = await resp.json().catch(() => ({}));
-        if (resp.ok && data?.answer) {
-          setMessages((prev) => [...prev, { role: 'assistant', text: data.answer, code: extractCppBlock(data.answer) }]);
+        const replyText = data?.text || data?.answer;
+        if (resp.ok && replyText) {
+          const code = typeof data.code === 'string' && data.code.trim() ? data.code : extractCppBlock(replyText);
+          if (code && (data.action === 'write_code' || data.action === 'write_and_run') && main) {
+            store.setFileContent(main.id, code);
+            if (data.action === 'write_and_run') onBuild?.();
+          }
+          setMessages((prev) => [...prev, { role: 'assistant', text: replyText, code }]);
           setSending(false);
           return;
         }
@@ -137,7 +143,7 @@ export function AIPanel({ onBuild, collapsed, onToggleCollapse, darkMode = false
           <div className="flex flex-col min-w-0">
             <span className="text-[13px] font-bold tracking-tight" style={{ fontFamily: "'Manrope', 'DM Sans', sans-serif" }}>Pico Sandbox</span>
             <span className={`text-[10px] font-mono truncate ${dm ? 'text-[#94a3b8]' : 'text-[#64748b]'}`}>
-              {geminiOnline ? 'Gemini connected' : 'Local check mode'}
+              {geminiOnline ? `Gemini (${geminiModel})` : 'Local check mode'}
             </span>
           </div>
         </div>
