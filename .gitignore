@@ -145,9 +145,12 @@ vite.config.ts.timestamp-*
 # Binaries and archives
 *.zip
 
-# Local-only planning docs, notes, and curriculum markdown drafts
+# Local-only planning docs, graphify output, and curriculum markdown drafts
 curriculum/**/*.md
 SimuIDE code review keep or rebuild.md
 STATUS-REPORT.md
+FEATURE-SURVEY-OLD-VS-NEW.md
+graphify-out/
 message-1.txt
+.vscode/
 
