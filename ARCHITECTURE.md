@@ -1,79 +1,43 @@
-# System Architecture - SimuIDE Web (UI Navigator)
+# System Architecture — SimuIDE Web
 
-SimuIDE Web is a high-performance IDE and electronic simulator featuring the **UI Navigator**, a multimodal AI agent built on Gemini 2.0/1.5 Flash. The system is designed for massive scalability on Google Cloud Run.
+SimuIDE Web is a browser-based Arduino circuit simulator and IDE. It compiles sketches via `arduino-cli` on the Express backend and simulates the resulting ATmega328P firmware and circuit netlist directly in the browser with `avr8js`.
+
+> **Rebuild note:** The circuit engine and project model were rebuilt so simulated behavior matches the wired circuit. The AI assistant panel (`src/app/components/AIPanel.tsx`) is currently switched off until it is re-integrated with the new engine.
 
 ```mermaid
-graph TD
-    subgraph "Client Side (Browser)"
-        UI["React Frontend (Vite)"]
-        HTML2C["Snapshot Engine (html2canvas)"]
-        Canvas["Wokwi Circuit Canvas"]
+flowchart LR
+    subgraph Browser["Client Side (Browser)"]
+        UI["React 18 + TypeScript UI"]
+        Canvas["SVG Circuit Canvas + @wokwi/elements"]
+        Store["Zustand Stores (project, arduino, simulation)"]
+        Sim["SimEngine (Netlist + Nodal DC Solver + avr8js)"]
     end
 
-    subgraph "Google Cloud Container (Express.js)"
-        Server["Express.js Server"]
-        
-        subgraph "AI Core & UI Navigator"
-            Agent["UI Navigator Agent (Python)"]
-            GenAISDK["Google GenAI SDK (2.0)"]
-            Gemini["Gemini 2.0/1.5 Flash"]
-        end
-
-        subgraph "Search & Intelligence"
-            GeminiSvc["Gemini Node.js Service"]
-            Embed["Embeddings (text-embedding-004)"]
-        end
-
-        subgraph "Tools & Toolchains"
-            Arduino["Arduino CLI"]
-            SimEngine["AVR8js Simulation"]
-        end
-
-        subgraph "Observability Layer"
-            Tele["Telemetry Store"]
-            Feed["Feedback Engine"]
-            Metrics["Metrics Aggregator"]
-        end
+    subgraph Server["Node.js / Express Server (port 3000)"]
+        API["REST API (/api/health, /api/arduino/*)"]
+        CLI["arduino-cli (arduino:avr + Servo)"]
+        Cloud["Optional Cloud Save (/api/circuits)"]
     end
 
-    subgraph "External & Persistence"
-        DB[("MongoDB Atlas")]
-        Vector["Vector Search Index"]
-    end
-
-    %% Client Operations
-    UI <-->|Capture State| HTML2C
-    UI <-->|REST API| Server
-    
-    %% AI Pipeline
-    Server <-->|Shell / Stdin| Agent
-    Agent <-->|SDK 2.0| GenAISDK
-    GenAISDK <--> Gemini
-    Server <-->|Embed/Search| GeminiSvc
-    GeminiSvc <--> Embed
-    Embed <--> Vector
-    Server <-->|Mongoose| DB
-    
-    %% Monitoring & Feedback
-    Server -->|Logs Events| Tele
-    Tele --> Metrics
-    Server <---|"User Feedback"| Feed
-    
-    %% Hardware
-    Server -->|Compile| Arduino
-    
-    %% Styling
-    style UI fill:#60a5fa,stroke:#2563eb,color:#fff
-    style Gemini fill:#f59e0b,stroke:#d97706,color:#fff
-    style Agent fill:#f59e0b,stroke:#d97706,color:#fff
-    style DB fill:#10b981,stroke:#059669,color:#fff
-    style Server fill:#4b5563,stroke:#1f2937,color:#fff
-    style Tele fill:#ef4444,stroke:#dc2626,color:#fff
+    UI --> Store
+    Canvas --> Store
+    Store --> Sim
+    Sim -->|"LEDs, Uno L/PWR/TX/RX, servo, buzzer, serial"| Canvas
+    Store -->|"/api/arduino/compile, /ports, /upload"| API
+    API --> CLI
+    API -.->|"only when ENABLE_CLOUD_SAVE=true"| Cloud
 ```
 
-### Core Architectural Pillars
+## Core Pillars
 
-1.  **UI Navigator (Multimodal Agent)**: Instead of basic API-chained logic, the agent "observes" the UI via snapshots. It uses Gemini 2.0 Flash to reason about the visual circuit state and outputs structured actions (`PLACE_COMPONENT`, `ADD_WIRE`, etc.) delivered via the Google GenAI SDK.
-2.  **Vector Search (Semantic Discovery)**: Powered by MongoDB Atlas Vector Search and `text-embedding-004`, the system allows users to search the circuit database semantically (e.g., "find circuits with three LEDs in parallel").
-3.  **Observability & Telemetry**: Every AI interaction is hashed, logged, and analyzed. A dedicated telemetry store tracks latency, token usage, and successful action execution.
-4.  **Unified Deployment**: The entire stack—Node.js backend, Python agent, and Arduino toolchain—is co-located within a single optimized Docker image for rapid scaling on Google Cloud Run.
+1. **Single Project Model (`src/project/`):** `useProjectStore` holds parts (including `x`, `y`, `rotation`, `attrs`), wires, sketch files, clipboard, and undo/redo history. `.simuide.json` serialization (`src/project/serialize.ts`) also imports legacy canvas and cloud JSON formats.
+2. **Browser Simulation Engine (`src/sim/`):** Pure TypeScript with no DOM dependency (tested with Vitest):
+   - `parts.ts`: Electrical models for 12 supported part types (`arduino-uno`, `resistor`, `led`, `led-green`, `led-blue`, `led-yellow`, `pushbutton`, `potentiometer`, `buzzer`, `servo`, `breadboard`, `breadboard-half`).
+   - `netlist.ts`: Groups connected pins across wires, breadboard strips/rails, and internal part links.
+   - `solver.ts`: Nodal DC solver handling resistances, voltage sources, and piecewise LEDs.
+   - `avr.ts`: `Atmega328p` wrapper around `avr8js` (GPIO, Timer0/1/2, ADC, USART0).
+   - `engine.ts`: Runs CPU frames, updates inputs/outputs (including onboard Uno `PWR`, `L`, `TX`, and `RX` LEDs), and reports electrical diagnostics (shorts, >40 mA pin overload, >30 mA LED overcurrent, reversed LED, floating inputs).
+3. **Express Backend (`server/`):**
+   - `app.js`: Mounts `/api/health`, `/health`, `/api/arduino`, and (only when `ENABLE_CLOUD_SAVE=true`) `/api/circuits`. Serves `dist/` when `NODE_ENV=production`.
+   - `routes/arduino.js` & `services/arduinoCli.js`: Sketch validation (`sketchValidation.js`), compilation returning Intel HEX for browser simulation, and dev-only serial port listing and board upload.
+4. **Deployment:** Multi-stage `Dockerfile` builds the Vite frontend and runs Express + `arduino-cli` in a single `node:20-slim` container on port `3000`.
