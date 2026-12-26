@@ -19,7 +19,7 @@ import { restoreAutosave, useAutosave, useProjectFiles } from './actions/useProj
 import { useBuildActions } from './actions/useBuildActions';
 import { useMenuActions, type ActiveView } from './actions/useMenuActions';
 
-type BottomTab = 'problems' | 'output' | 'terminal' | 'serial';
+type BottomTab = 'problems' | 'output' | 'serial';
 
 // Pick up where the last session left off.
 const restored = restoreAutosave();
@@ -135,7 +135,7 @@ export default function App() {
     files: projectFiles,
     build,
   }), [report, activeView, cancelPlacing, projectFiles, build]);
-  const { handleMenuAction, handleKeyDown, undo, redo } = useMenuActions(menuDeps);
+  const { handleMenuAction, undo, redo, rotateSelection } = useMenuActions(menuDeps);
 
   const selectLibPart = useCallback((type: string) => {
     setPlaceType(type);
@@ -178,8 +178,6 @@ export default function App() {
     <div
       className={`flex flex-col h-screen overflow-hidden ${dm ? 'dark bg-[#1e1e1e]' : 'bg-[#e8e8e8]'}`}
       style={{ fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif' }}
-      onKeyDown={handleKeyDown}
-      tabIndex={0}
     >
       <div className={`flex items-center h-[36px] ${dm ? 'bg-[#1a1a1c] border-b border-white/5' : 'bg-[#212123] shadow-md'} px-4 shrink-0 select-none`}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="3" strokeLinecap="butt">
@@ -214,6 +212,7 @@ export default function App() {
         onZoomChange={setZoom}
         onUndo={undo}
         onRedo={redo}
+        onRotate={rotateSelection}
         onResetView={() => window.dispatchEvent(new CustomEvent('simuide-reset-view'))}
         onSimulate={build.simulate}
         isSimulating={isSimulating}
@@ -230,9 +229,6 @@ export default function App() {
       <div className="flex flex-1 overflow-hidden">
         {activeView === 'code-editor' ? (
           <Sidebar
-            panel="explorer"
-            openTabs={tabs}
-            activeTabId={activeFileId}
             onOpenFile={(node) => node.type === 'file' && openFile(node.id)}
             fileTree={fileTree}
             onCreateFile={createFile}

@@ -1,20 +1,13 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   X,
-  Maximize2,
-  Minimize2,
-  ChevronDown,
   Send,
   Trash2,
-  BarChart2,
-  Terminal,
   AlertCircle,
-  Info,
   CheckCircle2,
 } from "lucide-react";
-import { serialMessages, compilerOutput } from "./arduinoData";
 
-type PanelTab = "problems" | "output" | "terminal" | "serial";
+type PanelTab = "problems" | "output" | "serial";
 
 interface BottomPanelProps {
   isVisible: boolean;
@@ -100,84 +93,6 @@ function OutputTab({
           ▶ Compiling...
         </div>
       )}
-      <div ref={bottomRef} />
-    </div>
-  );
-}
-
-function TerminalTab() {
-  const [history, setHistory] = useState([
-    { type: "prompt", text: "$ " },
-    { type: "output", text: "Arduino IDE Terminal v2.3.2" },
-    { type: "output", text: "Type 'help' for available commands." },
-    { type: "prompt", text: "$ " },
-  ]);
-  const [input, setInput] = useState("");
-  const bottomRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [history]);
-
-  const handleCommand = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && input.trim()) {
-      const cmd = input.trim();
-      const responses: Record<string, string[]> = {
-        help: ["Available commands: help, clear, version, list-boards, list-ports"],
-        version: ["Arduino IDE v2.3.2 (VS Code Edition)"],
-        "list-boards": ["Arduino Uno", "Arduino Nano", "Arduino Mega 2560", "ESP32 Dev Module"],
-        "list-ports": ["COM3 (Arduino Uno)", "COM4", "/dev/ttyUSB0"],
-        clear: [],
-      };
-
-      if (cmd === "clear") {
-        setHistory([{ type: "prompt", text: "$ " }]);
-      } else {
-        const response = responses[cmd] || [`Command not found: ${cmd}`];
-        setHistory((h) => [
-          ...h,
-          { type: "input", text: cmd },
-          ...response.map((r) => ({ type: "output", text: r })),
-          { type: "prompt", text: "$ " },
-        ]);
-      }
-      setInput("");
-    }
-  };
-
-  return (
-    <div
-      className="flex-1 overflow-y-auto p-2 flex flex-col"
-      style={{
-        fontFamily: "'Consolas','Courier New',monospace",
-        fontSize: "13px",
-        scrollbarWidth: "thin",
-        scrollbarColor: "#424242 transparent",
-      }}
-    >
-      {history.map((h, i) => {
-        if (h.type === "prompt" && i === history.length - 1) {
-          return (
-            <div key={i} className="flex items-center">
-              <span style={{ color: "#73C991" }}>$ </span>
-              <input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleCommand}
-                className="flex-1 bg-transparent outline-none"
-                style={{ color: "#cccccc", fontSize: "13px", fontFamily: "inherit", caretColor: "#aeafad" }}
-                autoFocus
-              />
-            </div>
-          );
-        }
-        return (
-          <div key={i} style={{ color: h.type === "input" ? "#cccccc" : h.type === "prompt" ? "#73C991" : "#858585", lineHeight: "20px" }}>
-            {h.type === "prompt" && <span style={{ color: "#73C991" }}>$ </span>}
-            {h.text}
-          </div>
-        );
-      })}
       <div ref={bottomRef} />
     </div>
   );
@@ -331,7 +246,6 @@ export function BottomPanel({
   const tabs: { id: PanelTab; label: string }[] = [
     { id: "problems", label: circuitProblems.length ? `Problems (${circuitProblems.length})` : "Problems" },
     { id: "output", label: "Output" },
-    { id: "terminal", label: "Terminal" },
     { id: "serial", label: "Serial Monitor" },
   ];
 
@@ -379,7 +293,6 @@ export function BottomPanel({
       <div className="flex flex-col overflow-hidden" style={{ height: "200px" }}>
         {activeTab === "problems" && <ProblemsTab logs={compileLogs} circuit={circuitProblems} dm={dm} />}
         {activeTab === "output" && <OutputTab logs={compileLogs} isCompiling={isCompiling} />}
-        {activeTab === "terminal" && <TerminalTab />}
         {activeTab === "serial" && <SerialMonitorTab serialOutput={serialOutput} />}
       </div>
     </div>

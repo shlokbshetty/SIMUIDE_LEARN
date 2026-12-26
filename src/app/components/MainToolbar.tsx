@@ -1,7 +1,7 @@
 import {
   FolderOpen, Save, CheckCircle, Upload, Bug, MousePointer2,
   Pencil, Hand, ZoomIn, ZoomOut, Undo2, Redo2, Trash2,
-  Play, FilePlus, Maximize2
+  Play, FilePlus, Maximize2, RotateCw
 } from 'lucide-react';
 
 type ActiveView = 'simulation' | 'code-editor';
@@ -13,6 +13,7 @@ interface MainToolbarProps {
   onZoomChange: (zoom: number) => void;
   onUndo: () => void;
   onRedo: () => void;
+  onRotate?: () => void;
   onResetView: () => void;
   onSimulate?: () => void;
   isSimulating?: boolean;
@@ -75,7 +76,7 @@ function Separator({ darkMode = false }: { darkMode?: boolean }) {
   return <div className={`w-[1px] h-[18px] mx-1.5 shrink-0 ${darkMode ? 'bg-[#555]' : 'bg-[#d0d0d0]'}`} />;
 }
 
-export function MainToolbar({ activeTool, onToolChange, zoom, onZoomChange, onUndo, onRedo, onResetView, darkMode, boardName, activeView, onSimulate, isSimulating, onVerify, onUpload, onDebug, onNewProject, onOpenProject, onSaveProject }: MainToolbarProps) {
+export function MainToolbar({ activeTool, onToolChange, zoom, onZoomChange, onUndo, onRedo, onRotate, onResetView, darkMode, boardName, activeView, onSimulate, isSimulating, onVerify, onUpload, onDebug, onNewProject, onOpenProject, onSaveProject }: MainToolbarProps) {
   const dm = !!darkMode;
   const zoomIn = () => onZoomChange(Math.min(zoom + 10, 300));
   const zoomOut = () => onZoomChange(Math.max(zoom - 10, 25));
@@ -193,6 +194,11 @@ export function MainToolbar({ activeTool, onToolChange, zoom, onZoomChange, onUn
             <span className="hidden md:inline">Delete</span>
           </ToolButton>
 
+          <ToolButton title="Rotate 90° (R)" onClick={() => onRotate?.()} darkMode={dm}>
+            <RotateCw size={14} />
+            <span className="hidden md:inline">Rotate</span>
+          </ToolButton>
+
           <ToolButton title="Reset View" onClick={onResetView} darkMode={dm}>
             <Maximize2 size={14} />
             <span className="hidden md:inline">Reset</span>
@@ -215,8 +221,6 @@ export function MainToolbar({ activeTool, onToolChange, zoom, onZoomChange, onUn
           <ToolButton title="Zoom In (Ctrl++)" onClick={zoomIn} darkMode={dm}>
             <ZoomIn size={14} />
           </ToolButton>
-
-          <Separator darkMode={dm} />
 
           <Separator darkMode={dm} />
 
