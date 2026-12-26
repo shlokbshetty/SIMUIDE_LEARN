@@ -52,6 +52,55 @@
       --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
+    :root[data-theme="dark"] {
+      --bg: #181b20;
+      --surface: #20242c;
+      --surface-raised: #252a33;
+      --canvas-bg: #14171c;
+      --ink: #f1f4f9;
+      --ink-2: #cbd5e1;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.22);
+      --accent: #f65b17;
+      --accent-hover: #ff7133;
+      --accent-soft: rgba(246, 91, 23, 0.16);
+      --ok-soft: rgba(21, 128, 61, 0.18);
+      --warn-soft: rgba(180, 83, 9, 0.18);
+      --danger-soft: rgba(185, 28, 28, 0.18);
+    }
+    :root[data-theme="dark"] body { background: var(--bg); color: var(--ink); }
+    :root[data-theme="dark"] .topbar,
+    :root[data-theme="dark"] .modal-head,
+    :root[data-theme="dark"] .module-row,
+    :root[data-theme="dark"] .lab-cards,
+    :root[data-theme="dark"] .lab-card-visual,
+    :root[data-theme="dark"] .module-thumb { background: var(--bg); }
+    :root[data-theme="dark"] .course-toolbar,
+    :root[data-theme="dark"] .modal-body { background: var(--surface); }
+    :root[data-theme="dark"] .course-filter-btn { background: var(--surface-raised); color: var(--ink-2); }
+    :root[data-theme="dark"] .course-filter-btn.is-active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    :root[data-theme="dark"] .module-banner.track-basics { background: rgba(246, 91, 23, 0.1); }
+    :root[data-theme="dark"] .module-banner.track-io { background: rgba(20, 100, 93, 0.15); }
+    :root[data-theme="dark"] .module-banner.track-sys { background: rgba(67, 87, 130, 0.18); }
+    :root[data-theme="dark"] .lab-card { background: var(--surface-raised); }
+    :root[data-theme="dark"] .lab-card.is-done { background: rgba(21, 128, 61, 0.12); }
+    :root[data-theme="dark"] .lab-card-code,
+    :root[data-theme="dark"] .lab-card-status { background: var(--surface); color: var(--ink-2); }
+    :root[data-theme="dark"] .lab-card-visual { background-image: radial-gradient(rgba(255,255,255,0.12) 1px, transparent 1px); }
+    :root[data-theme="dark"] .seg-toggle { background: var(--surface); }
+    :root[data-theme="dark"] .seg-btn.is-active { background: var(--surface-raised); color: var(--ink); }
+    :root[data-theme="dark"] .btn,
+    :root[data-theme="dark"] .lesson-select,
+    :root[data-theme="dark"] .input,
+    :root[data-theme="dark"] .tutor-input { background: var(--surface-raised); color: var(--ink); border-color: var(--border-strong); }
+    :root[data-theme="dark"] .btn-primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    :root[data-theme="dark"] .wordmark { color: var(--ink); }
+    :root[data-theme="dark"] .step-btn.is-active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    :root[data-theme="dark"] .canvas-pill,
+    :root[data-theme="dark"] .canvas-attr { background: var(--surface); color: var(--ink-2); }
+    :root[data-theme="dark"] .canvas-board { background-color: var(--canvas-bg); background-image: radial-gradient(rgba(255,255,255,0.12) 1px, transparent 1px); }
+
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
       margin: 0;
@@ -1208,6 +1257,7 @@
       </div>
 
       <div class="topbar-actions">
+        <button class="btn" id="themeToggle" type="button" aria-label="Toggle light or dark theme" style="width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;"></button>
         <span class="state-pill" id="execStatePill">Ready</span>
         <span class="meta-mono" id="simSpeedMeta">Idle</span>
         <button class="btn btn-primary" id="runCheckTopBtn" type="button">Grade lab</button>
@@ -4034,6 +4084,28 @@
         window.SIMUIDE_COMPILER_ONLINE = Boolean(compHealth?.arduinoCli && compHealth?.avrCore);
         if (el.tutorProgressBadge) el.tutorProgressBadge.textContent = tutor.statusLabel;
       });
+
+      // Theme sync (shared with learn.html and sandbox)
+      (function initLabTheme() {
+        const btn = document.getElementById("themeToggle");
+        const sunSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-17.07 7.07 1.41-1.41m11.32-11.32 1.41-1.41"/></svg>';
+        const moonSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+        function applyTheme(t) {
+          document.documentElement.setAttribute("data-theme", t);
+          if (btn) {
+            btn.innerHTML = t === "dark" ? sunSvg : moonSvg;
+            btn.title = t === "dark" ? "Switch to light mode" : "Switch to dark mode";
+          }
+        }
+        applyTheme(localStorage.getItem("simuide-theme") || "light");
+        if (btn) {
+          btn.addEventListener("click", () => {
+            const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+            localStorage.setItem("simuide-theme", next);
+            applyTheme(next);
+          });
+        }
+      })();
 
       // Boot from URL ?lesson=...&guide=1 or last saved lab
       const params = new URLSearchParams(window.location.search);

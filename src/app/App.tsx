@@ -36,7 +36,14 @@ export default function App() {
   const [coordinates, setCoordinates] = useState({ x: 0, y: 0 });
   const [aiPanelCollapsed, setAiPanelCollapsed] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('simuide-theme') === 'dark');
+  const toggleDarkMode = useCallback(() => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      localStorage.setItem('simuide-theme', next ? 'dark' : 'light');
+      return next;
+    });
+  }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
   const [bottomVisible, setBottomVisible] = useState(true);
@@ -193,16 +200,24 @@ export default function App() {
           >
             Back to Learn
           </a>
+          <button
+            onClick={toggleDarkMode}
+            className={`flex items-center justify-center w-7 h-7 rounded-md border transition-colors ${dm ? 'border-white/10 bg-[#252a32] hover:bg-white/10 text-[#f59e0b]' : 'border-[#e1e3e2] bg-[#fcfcfa] hover:bg-[#f1f3f2] text-[#475569]'}`}
+            title={dm ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label="Toggle light or dark mode"
+          >
+            {dm ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
           <button onClick={() => setSettingsOpen((s) => !s)} className={`flex items-center justify-center w-7 h-7 rounded-md border transition-colors ${dm ? 'border-white/10 hover:bg-white/10 text-[#9aa8c0]' : 'border-[#e1e3e2] bg-[#fcfcfa] hover:bg-[#f1f3f2] text-[#475569]'}`} title="Settings">
             <Settings size={14} />
           </button>
           {settingsOpen && (
             <div className={`absolute right-0 top-full mt-1 w-[200px] rounded-lg shadow-xl z-[100] py-1 ${dm ? 'bg-[#2d2d30] border border-[#3c3c3c]' : 'bg-white border border-[#c0c0c0]'}`}>
               <button onClick={() => setShowGrid((g) => !g)} className={menuItemClass}>
-                <Grid3X3 size={14} className={showGrid ? 'text-[#0078d7]' : dm ? 'text-[#666]' : 'text-[#888]'} />
+                <Grid3X3 size={14} className={showGrid ? 'text-[#c84b14]' : dm ? 'text-[#666]' : 'text-[#888]'} />
                 <span>{showGrid ? 'Hide Grid' : 'Show Grid'}</span>
               </button>
-              <button onClick={() => setDarkMode((d) => !d)} className={menuItemClass}>
+              <button onClick={toggleDarkMode} className={menuItemClass}>
                 {dm ? <Sun size={14} className="text-[#f59e0b]" /> : <Moon size={14} className="text-[#555]" />}
                 <span>{dm ? 'Light Mode' : 'Dark Mode'}</span>
               </button>
