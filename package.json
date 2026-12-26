@@ -17,6 +17,7 @@
     "avr8js": "^0.21.0",
     "jszip": "^3.10.1",
     "lucide-react": "^0.577.0",
+    "monaco-editor": "^0.58.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "zustand": "^5.0.3"

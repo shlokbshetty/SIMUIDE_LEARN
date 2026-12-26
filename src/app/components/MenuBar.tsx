@@ -9,10 +9,12 @@ interface MenuBarProps {
   activeView?: ActiveView;
   onViewChange?: (view: ActiveView) => void;
   onMenuAction?: (action: string) => void;
+  /** On/off menu items by label, and whether each is on. */
+  checkedItems?: Record<string, boolean>;
 }
 
 type MenuItem =
-  | { label: string; shortcut?: string; checked?: boolean }
+  | { label: string; shortcut?: string }
   | { type: 'separator' };
 
 interface MenuGroup {
@@ -63,7 +65,7 @@ const menuData: MenuGroup[] = [
       { label: 'Zoom Out', shortcut: 'Ctrl+-' },
       { label: 'Fit to Window', shortcut: 'Ctrl+Shift+H' },
       { type: 'separator' },
-      { label: 'Show Grid', shortcut: 'Ctrl+G', checked: true },
+      { label: 'Show Grid', shortcut: 'Ctrl+G' },
       { label: 'Snap to Grid' },
       { label: 'Show Rulers' },
       { type: 'separator' },
@@ -125,7 +127,7 @@ const menuData: MenuGroup[] = [
   },
 ];
 
-export function MenuBar({ projectName, darkMode = false, activeView = 'simulation', onViewChange, onMenuAction }: MenuBarProps) {
+export function MenuBar({ projectName, darkMode = false, activeView = 'simulation', onViewChange, onMenuAction, checkedItems = {} }: MenuBarProps) {
   const [openMenu, setOpenMenu] = useState<number | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const dm = darkMode;
@@ -193,8 +195,8 @@ export function MenuBar({ projectName, darkMode = false, activeView = 'simulatio
                     onClick={() => handleItemClick('label' in item ? item.label : '')}
                   >
                     <span className="flex items-center gap-2">
-                      {'checked' in item && item.checked && (
-                        <span className="text-[10px]">&#10003;</span>
+                      {'label' in item && item.label in checkedItems && (
+                        <span className={`text-[10px] ${checkedItems[item.label] ? '' : 'invisible'}`}>&#10003;</span>
                       )}
                       {'label' in item ? item.label : ''}
                     </span>

@@ -13,6 +13,8 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { serialMessages, compilerOutput } from "./arduinoData";
+import { useSimulationStore } from "../../../store/simulationStore";
+import { BAUD_RATES } from "../../../sim/serial";
 
 type PanelTab = "problems" | "output" | "terminal" | "serial";
 
@@ -23,7 +25,6 @@ interface BottomPanelProps {
   isCompiling: boolean;
   activeTab: PanelTab;
   onTabChange: (tab: PanelTab) => void;
-  serialOutput?: string;
   darkMode?: boolean;
   /** Circuit problems from the wiring engine. */
   circuitProblems?: { level: "error" | "warning" | "info"; message: string; key: string }[];
@@ -31,10 +32,12 @@ interface BottomPanelProps {
 
 const LEVEL_COLOR = { error: "#F44747", warning: "#cca700", info: "#3794ff" } as const;
 
+const isProblem = (log: { type: string }) => log.type === 'error' || log.type === 'warning';
+
 function ProblemsTab({ logs, circuit, dm }: { logs: { type: string; text: string }[]; circuit: NonNullable<BottomPanelProps["circuitProblems"]>; dm: boolean }) {
   const problems = [
     ...circuit.map((c) => ({ level: c.level, text: c.message, key: c.key })),
-    ...logs.filter(l => l.type === 'error' || l.type === 'warning').map((l, i) => ({ level: l.type as "error" | "warning", text: l.text, key: `log-${i}` })),
+    ...logs.filter(isProblem).map((l, i) => ({ level: l.type as "error" | "warning", text: l.text, key: `log-${i}` })),
   ];
 
   if (problems.length === 0) {
@@ -79,7 +82,9 @@ function OutputTab({
   const COLOR: Record<string, string> = {
     info: "#9CDCFE",
     success: "#4EC9B0",
+    warning: "#cca700",
     error: "#F44747",
+    stderr: "#F44747",
   };
 
   return (
@@ -183,44 +188,38 @@ function TerminalTab() {
   );
 }
 
-function SerialMonitorTab({ serialOutput }: { serialOutput?: string }) {
-  const [messages, setMessages] = useState<{ time: string; type: string; text: string }[]>([]);
+const LINE_ENDINGS = [
+  { label: "No line ending", value: "" },
+  { label: "New line", value: "\n" },
+  { label: "Carriage return", value: "\r" },
+  { label: "Both NL & CR", value: "\r\n" },
+];
+
+function formatTime(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number, width = 2) => String(n).padStart(width, "0");
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+}
+
+/** Drop the line ending and make other control characters visible. */
+const printable = (text: string) => text.replace(/\r?\n$/, "").replace(/[^\P{Cc}\t\n]/gu, "\ufffd");
+
+function SerialMonitorTab() {
+  const { isRunning, serialLog, monitorBaud, sketchBaud, setMonitorBaud, sendSerial, clearSerial } = useSimulationStore();
   const [input, setInput] = useState("");
-  const [baud, setBaud] = useState("9600");
+  const [lineEnding, setLineEnding] = useState("\n");
   const [autoscroll, setAutoscroll] = useState(true);
   const bottomRef = useRef<HTMLDivElement>(null);
-
-  // Sync with live simulation output
-  const lastOutputRef = useRef("");
-  useEffect(() => {
-    if (serialOutput && serialOutput !== lastOutputRef.current) {
-      const newChars = serialOutput.slice(lastOutputRef.current.length);
-      lastOutputRef.current = serialOutput;
-      
-      const now = new Date();
-      const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}.${String(now.getMilliseconds()).padStart(3, "0")}`;
-      
-      setMessages((m) => [...m, { time, type: "output", text: newChars }]);
-    }
-  }, [serialOutput]);
+  const baudMismatch = isRunning && sketchBaud !== null && sketchBaud !== monitorBaud;
 
   useEffect(() => {
     if (autoscroll) bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, autoscroll]);
+  }, [serialLog, autoscroll]);
 
   const sendMessage = () => {
-    if (!input.trim()) return;
-    const now = new Date();
-    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}.${String(now.getMilliseconds()).padStart(3, "0")}`;
-    setMessages((m) => [...m, { time, type: "sent", text: `> ${input}` }]);
+    if (!isRunning) return;
+    sendSerial(input, lineEnding);
     setInput("");
-  };
-
-  const TYPE_COLORS: Record<string, string> = {
-    info: "#75BEFF",
-    output: "#cccccc",
-    error: "#F44747",
-    sent: "#73C991",
   };
 
   return (
@@ -233,12 +232,12 @@ function SerialMonitorTab({ serialOutput }: { serialOutput?: string }) {
         <div className="flex items-center gap-1">
           <span style={{ fontSize: "11px", color: "#858585" }}>Baud:</span>
           <select
-            value={baud}
-            onChange={(e) => setBaud(e.target.value)}
+            value={monitorBaud}
+            onChange={(e) => setMonitorBaud(Number(e.target.value))}
             className="bg-transparent outline-none"
             style={{ fontSize: "11px", color: "#cccccc", border: "1px solid #555", background: "#3c3c3c", padding: "1px 4px" }}
           >
-            {["300", "1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200"].map((b) => (
+            {BAUD_RATES.map((b) => (
               <option key={b} value={b} style={{ background: "#252526" }}>
                 {b}
               </option>
@@ -254,9 +253,27 @@ function SerialMonitorTab({ serialOutput }: { serialOutput?: string }) {
           />
           <span style={{ fontSize: "11px", color: "#858585" }}>Autoscroll</span>
         </label>
+        <select
+          value={lineEnding}
+          onChange={(e) => setLineEnding(e.target.value)}
+          className="outline-none"
+          style={{ fontSize: "11px", color: "#cccccc", border: "1px solid #555", background: "#3c3c3c", padding: "1px 4px" }}
+          title="Added to the end of each message you send"
+        >
+          {LINE_ENDINGS.map((l) => (
+            <option key={l.label} value={l.value} style={{ background: "#252526" }}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+        {baudMismatch && (
+          <span style={{ fontSize: "11px", color: "#cca700" }}>
+            The sketch uses {sketchBaud} baud. Select it to read the output.
+          </span>
+        )}
         <div className="flex-1" />
         <button
-          onClick={() => setMessages([])}
+          onClick={clearSerial}
           className="flex items-center gap-1 px-2 py-0.5 hover:bg-[#3c3c3c] rounded"
           style={{ fontSize: "11px", color: "#858585" }}
           title="Clear"
@@ -274,10 +291,12 @@ function SerialMonitorTab({ serialOutput }: { serialOutput?: string }) {
           scrollbarColor: "#424242 transparent",
         }}
       >
-        {messages.map((msg, i) => (
-          <div key={i} className="flex gap-2" style={{ lineHeight: "20px" }}>
-            <span style={{ color: "#555", flexShrink: 0, minWidth: "90px" }}>{msg.time}</span>
-            <span style={{ color: TYPE_COLORS[msg.type] || "#cccccc" }}>{msg.text}</span>
+        {serialLog.map((entry) => (
+          <div key={entry.id} className="flex gap-2" style={{ lineHeight: "20px" }}>
+            <span style={{ color: "#555", flexShrink: 0, minWidth: "90px" }}>{formatTime(entry.time)}</span>
+            <span style={{ color: entry.type === "sent" ? "#73C991" : "#cccccc", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+              {entry.type === "sent" ? `> ${entry.text}` : printable(entry.text)}
+            </span>
           </div>
         ))}
         <div ref={bottomRef} />
@@ -291,7 +310,8 @@ function SerialMonitorTab({ serialOutput }: { serialOutput?: string }) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-          placeholder="Send message..."
+          disabled={!isRunning}
+          placeholder={isRunning ? "Send message..." : "Start the simulation to send messages"}
           className="flex-1 bg-transparent outline-none"
           style={{
             fontSize: "13px",
@@ -304,7 +324,8 @@ function SerialMonitorTab({ serialOutput }: { serialOutput?: string }) {
         />
         <button
           onClick={sendMessage}
-          className="flex items-center gap-1 px-3 py-1 rounded"
+          disabled={!isRunning}
+          className="flex items-center gap-1 px-3 py-1 rounded disabled:opacity-50"
           style={{ background: "#007acc", color: "white", fontSize: "12px" }}
         >
           <Send size={12} /> Send
@@ -321,15 +342,15 @@ export function BottomPanel({
   isCompiling,
   activeTab,
   onTabChange,
-  serialOutput,
   darkMode = true,
   circuitProblems = [],
 }: BottomPanelProps) {
   if (!isVisible) return null;
   const dm = darkMode;
+  const problemCount = circuitProblems.length + compileLogs.filter(isProblem).length;
 
   const tabs: { id: PanelTab; label: string }[] = [
-    { id: "problems", label: circuitProblems.length ? `Problems (${circuitProblems.length})` : "Problems" },
+    { id: "problems", label: problemCount ? `Problems (${problemCount})` : "Problems" },
     { id: "output", label: "Output" },
     { id: "terminal", label: "Terminal" },
     { id: "serial", label: "Serial Monitor" },
@@ -380,7 +401,7 @@ export function BottomPanel({
         {activeTab === "problems" && <ProblemsTab logs={compileLogs} circuit={circuitProblems} dm={dm} />}
         {activeTab === "output" && <OutputTab logs={compileLogs} isCompiling={isCompiling} />}
         {activeTab === "terminal" && <TerminalTab />}
-        {activeTab === "serial" && <SerialMonitorTab serialOutput={serialOutput} />}
+        {activeTab === "serial" && <SerialMonitorTab />}
       </div>
     </div>
   );

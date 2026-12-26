@@ -10,6 +10,8 @@ import { Editor } from './components/arduino-ide/Editor';
 import { BottomPanel } from './components/arduino-ide/BottomPanel';
 import { Sidebar } from './components/arduino-ide/Sidebar';
 import type { FileNode, OpenTab } from './components/arduino-ide/arduinoData';
+import { checkNewFile, isIno, newFileContent } from '../project/fileNames';
+import type { ExampleSketch } from '../project/examples';
 import ArduinoToolbar from '../components/arduino/ArduinoToolbar';
 import LoadDialog from '../components/layout/LoadDialog';
 import { useArduinoStore } from '../store/arduinoStore';
@@ -39,7 +41,6 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
-  const [bottomVisible, setBottomVisible] = useState(true);
   const [bottomTab, setBottomTab] = useState<BottomTab>('output');
   const [simError, setSimError] = useState<string | null>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -48,10 +49,12 @@ export default function App() {
   const files = useProjectStore((s) => s.files);
   const mainFileId = useProjectStore((s) => s.mainFileId);
   const partCount = useProjectStore((s) => s.parts.length);
+  const hasUno = useProjectStore((s) => s.parts.some((p) => p.type === 'arduino-uno'));
+  const bottomVisible = useArduinoStore((s) => s.consoleOpen);
+  const setBottomVisible = useArduinoStore((s) => s.setConsoleOpen);
   const outputLog = useArduinoStore((s) => s.outputLog);
   const busy = useArduinoStore((s) => s.compileStatus === 'running' || s.uploadStatus === 'running');
   const isSimulating = useSimulationStore((s) => s.isRunning);
-  const serialOutput = useSimulationStore((s) => s.serialOutput);
   const circuitProblems = useSimulationStore((s) => s.problems);
 
   useAutosave();
@@ -63,11 +66,12 @@ export default function App() {
   useEffect(() => {
     // Keep tabs in step with the files (e.g. after opening another project).
     const ids = new Set(files.map((f) => f.id));
-    setOpenFileIds((open) => {
-      const kept = open.filter((id) => ids.has(id));
-      return kept.length > 0 ? kept : [mainFileId];
-    });
-    setActiveFileId((id) => (id && ids.has(id) ? id : mainFileId));
+    // This runs on every keystroke, so only set what really changed.
+    const kept = openFileIds.filter((id) => ids.has(id));
+    if (kept.length === 0) setOpenFileIds([mainFileId]);
+    else if (kept.length < openFileIds.length) setOpenFileIds(kept);
+    if (!activeFileId || !ids.has(activeFileId)) setActiveFileId(mainFileId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- closing every tab must not reopen one
   }, [files, mainFileId]);
 
   const tabs: OpenTab[] = useMemo(() => openFileIds.flatMap((id) => {
@@ -97,18 +101,32 @@ export default function App() {
     });
   }, []);
 
-  const createFile = useCallback((name: string) => {
-    if (useProjectStore.getState().files.some((f) => f.name.toLowerCase() === name.toLowerCase())) {
-      setStatusMessage(`A file named ${name} already exists`);
-      return;
-    }
-    openFile(useProjectStore.getState().addFile(name).id);
+  /** Returns why the file can't be created, or null once it has been. */
+  const createFile = useCallback((typed: string): string | null => {
+    const project = useProjectStore.getState();
+    const checked = checkNewFile(typed, project.files);
+    if ('error' in checked) return checked.error;
+    openFile(project.addFile(checked.name, newFileContent(checked.name)).id);
+    return null;
   }, [openFile]);
+
+  const deleteFile = useCallback((id: string) => {
+    const file = useProjectStore.getState().files.find((f) => f.id === id);
+    if (!file || !window.confirm(`Delete ${file.name}? This can't be undone.`)) return;
+    closeTab(id);
+    useProjectStore.getState().deleteFile(id);
+    setStatusMessage(`Deleted ${file.name}`);
+  }, [closeTab]);
+  // The sketch can't build without its .ino, so the last one stays.
+  const canDeleteFile = useCallback((id: string) => {
+    const file = files.find((f) => f.id === id);
+    return !!file && files.length > 1 && (!isIno(file.name) || files.filter((f) => isIno(f.name)).length > 1);
+  }, [files]);
 
   // ── Actions ───────────────────────────────────────────────────────────────
   const report = setStatusMessage;
-  const showOutput = useCallback(() => { setBottomVisible(true); setBottomTab('output'); }, []);
-  const showProblems = useCallback(() => { setBottomVisible(true); setBottomTab('problems'); }, []);
+  const showOutput = useCallback(() => { setBottomVisible(true); setBottomTab('output'); }, [setBottomVisible]);
+  const showProblems = useCallback(() => { setBottomVisible(true); setBottomTab('problems'); }, [setBottomVisible]);
   const showError = useCallback((msg: string) => { setSimError(msg); setStatusMessage(`⚠ ${msg}`); }, []);
   const projectFiles = useProjectFiles(report);
   const build = useBuildActions({ report, showOutput, showProblems, showError });
@@ -134,8 +152,21 @@ export default function App() {
     showSerial: () => { setBottomVisible(true); setBottomTab('serial'); },
     files: projectFiles,
     build,
-  }), [report, activeView, cancelPlacing, projectFiles, build]);
+  }), [report, activeView, cancelPlacing, setBottomVisible, projectFiles, build]);
   const { handleMenuAction, handleKeyDown, undo, redo } = useMenuActions(menuDeps);
+
+  // Both replace work that the circuit's undo can't bring back, so ask first.
+  const newProjectFromEditor = useCallback(() => {
+    if (window.confirm('Start a new project? This replaces the current circuit and sketch.')) handleMenuAction('New Project');
+  }, [handleMenuAction]);
+  const loadExample = useCallback((example: ExampleSketch) => {
+    const project = useProjectStore.getState();
+    const main = project.files.find((f) => f.id === project.mainFileId);
+    if (!main || !window.confirm(`Replace the code in ${main.name} with the ${example.name} example?`)) return;
+    project.setFileContent(main.id, example.content);
+    openFile(main.id);
+    setStatusMessage(`Loaded the ${example.name} example: ${example.description}`);
+  }, [openFile]);
 
   const selectLibPart = useCallback((type: string) => {
     setPlaceType(type);
@@ -168,7 +199,6 @@ export default function App() {
       isCompiling={busy}
       activeTab={bottomTab}
       onTabChange={setBottomTab}
-      serialOutput={serialOutput}
       darkMode={darkMode}
       circuitProblems={circuitProblems}
     />
@@ -205,7 +235,7 @@ export default function App() {
         </div>
       </div>
 
-      <MenuBar projectName={projectName} darkMode={darkMode} activeView={activeView} onViewChange={setActiveView} onMenuAction={handleMenuAction} />
+      <MenuBar projectName={projectName} darkMode={darkMode} activeView={activeView} onViewChange={setActiveView} checkedItems={{ 'Show Grid': showGrid }} onMenuAction={handleMenuAction} />
 
       <MainToolbar
         activeTool={activeTool}
@@ -224,7 +254,7 @@ export default function App() {
         onSaveProject={() => projectFiles.save()}
         darkMode={darkMode}
         activeView={activeView}
-        boardName={useProjectStore.getState().parts.some((p) => p.type === 'arduino-uno') ? 'Arduino Uno' : ''}
+        boardName={hasUno ? 'Arduino Uno' : ''}
       />
 
       <div className="flex flex-1 overflow-hidden">
@@ -236,6 +266,8 @@ export default function App() {
             onOpenFile={(node) => node.type === 'file' && openFile(node.id)}
             fileTree={fileTree}
             onCreateFile={createFile}
+            onDeleteFile={deleteFile}
+            canDeleteFile={canDeleteFile}
             darkMode={darkMode}
           />
         ) : (
@@ -283,6 +315,7 @@ export default function App() {
                   onTabSelect={setActiveFileId}
                   onTabClose={closeTab}
                   onContentChange={(id, content) => useProjectStore.getState().setFileContent(id, content)}
+                  welcome={{ files, onNewProject: newProjectFromEditor, onOpenProject: projectFiles.open, onOpenFile: openFile, onLoadExample: loadExample }}
                   darkMode={darkMode}
                 />
               </div>

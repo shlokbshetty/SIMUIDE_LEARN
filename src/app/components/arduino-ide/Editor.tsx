@@ -1,7 +1,18 @@
-import React, { useState, useRef } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { X, ChevronDown } from "lucide-react";
 import { OpenTab } from "./arduinoData";
-import { SyntaxHighlight } from "./syntaxHighlighter";
+import { EXAMPLE_SKETCHES, type ExampleSketch } from "../../../project/examples";
+
+// Monaco is large, so it loads when the editor is first opened.
+const CodeEditor = lazy(() => import("./CodeEditor"));
+
+export interface WelcomeActions {
+  files: { id: string; name: string }[];
+  onNewProject: () => void;
+  onOpenProject: () => void;
+  onOpenFile: (id: string) => void;
+  onLoadExample: (example: ExampleSketch) => void;
+}
 
 interface EditorProps {
   tabs: OpenTab[];
@@ -9,6 +20,8 @@ interface EditorProps {
   onTabSelect: (id: string) => void;
   onTabClose: (id: string) => void;
   onContentChange: (id: string, content: string) => void;
+  /** What the screen shown when no file is open offers. */
+  welcome: WelcomeActions;
   darkMode?: boolean;
 }
 
@@ -21,195 +34,97 @@ const EXT_ICON_COLORS: Record<string, string> = {
   asm: "#C586C0",
 };
 
-const FONT = "'JetBrains Mono', 'Consolas', 'Courier New', monospace";
-
-function WelcomeScreen({ darkMode = true }: { darkMode?: boolean }) {
+function WelcomeScreen({ actions, darkMode = true }: { actions: WelcomeActions; darkMode?: boolean }) {
   const dm = darkMode;
-  return (
-    <div
-      className="flex flex-col items-center justify-center h-full select-none"
-      style={{ background: dm ? "#1e1e1e" : "#ffffff" }}
+  const [showExamples, setShowExamples] = useState(false);
+
+  const button = (label: string, detail: string, onClick: () => void) => (
+    <button
+      key={label}
+      onClick={onClick}
+      className={`text-left px-4 py-2 rounded transition-colors ${dm ? 'hover:bg-[#2a2d2e]' : 'hover:bg-[#e8ecf0]'}`}
+      style={{ border: dm ? "1px solid #333" : "1px solid #d0d0d0", minWidth: "180px" }}
     >
-      <div className="flex flex-col items-center gap-4">
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          {[
-            { label: "New Sketch", shortcut: "Ctrl+N" },
-            { label: "Open Sketch...", shortcut: "Ctrl+O" },
-            { label: "Recent Sketches", shortcut: "Ctrl+R" },
-            { label: "Open Examples", shortcut: "Ctrl+Shift+E" },
-          ].map((item) => (
-            <button
-              key={item.label}
-              className={`text-left px-4 py-2 rounded transition-colors ${dm ? 'hover:bg-[#2a2d2e]' : 'hover:bg-[#e8ecf0]'}`}
-              style={{ border: dm ? "1px solid #333" : "1px solid #d0d0d0", minWidth: "180px" }}
-            >
-              <div style={{ fontSize: "13px", color: dm ? "#cccccc" : "#333" }}>{item.label}</div>
-              <div style={{ fontSize: "11px", color: dm ? "#858585" : "#888" }}>{item.shortcut}</div>
-            </button>
-          ))}
-        </div>
-        <div className="mt-3" style={{ fontSize: "12px", color: dm ? "#858585" : "#888" }}>
-          Open a file from the Explorer to start editing
-        </div>
-      </div>
-    </div>
+      <div style={{ fontSize: "13px", color: dm ? "#cccccc" : "#333" }}>{label}</div>
+      <div style={{ fontSize: "11px", color: dm ? "#858585" : "#888" }}>{detail}</div>
+    </button>
   );
-}
-
-function LineNumbers({ lines, darkMode = true }: { lines: number; darkMode?: boolean }) {
-  const dm = darkMode;
-  return (
-    <div
-      className="select-none text-right pr-3 pt-3 flex-shrink-0"
-      style={{
-        minWidth: "48px",
-        background: dm ? "#1e1e1e" : "#f8f8f8",
-        color: dm ? "#858585" : "#999",
-        fontSize: "13px",
-        lineHeight: "20px",
-        fontFamily: FONT,
-        borderRight: dm ? "1px solid #2a2d2e" : "1px solid #e0e0e0",
-      }}
-    >
-      {Array.from({ length: lines }, (_, i) => (
-        <div key={i + 1} className={dm ? "hover:text-[#cccccc]" : "hover:text-[#333]"} style={{ height: "20px", cursor: "default" }}>
-          {i + 1}
-        </div>
-      ))}
-    </div>
+  const heading = (text: string) => (
+    <div className="mt-4 mb-2" style={{ fontSize: "12px", color: dm ? "#858585" : "#888" }}>{text}</div>
   );
-}
-
-function CodeEditor({
-  tab,
-  onContentChange,
-  darkMode = true,
-}: {
-  tab: OpenTab;
-  onContentChange: (id: string, content: string) => void;
-  darkMode?: boolean;
-}) {
-  const dm = darkMode;
-  const lines = tab.content.split("\n").length;
-  const [cursorLine, setCursorLine] = useState(1);
-  const [cursorCol, setCursorCol] = useState(1);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Tab key → insert 2 spaces
-    if (e.key === "Tab") {
-      e.preventDefault();
-      const ta = e.currentTarget;
-      const start = ta.selectionStart;
-      const end = ta.selectionEnd;
-      const newContent = tab.content.substring(0, start) + "  " + tab.content.substring(end);
-      onContentChange(tab.id, newContent);
-      requestAnimationFrame(() => {
-        ta.selectionStart = ta.selectionEnd = start + 2;
-      });
-    }
-  };
-
-  const handleCursorChange = (e: React.SyntheticEvent<HTMLTextAreaElement>) => {
-    const ta = e.currentTarget;
-    const pos = ta.selectionStart;
-    const before = tab.content.substring(0, pos);
-    const lineNum = before.split("\n").length;
-    const lastNL = before.lastIndexOf("\n");
-    const colNum = pos - (lastNL === -1 ? 0 : lastNL + 1) + 1;
-    setCursorLine(lineNum);
-    setCursorCol(colNum);
-  };
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden" style={{ background: dm ? "#1e1e1e" : "#ffffff" }}>
-      {/* Editor scroll area */}
-      <div className="flex flex-1 overflow-auto" style={{ scrollbarWidth: "thin", scrollbarColor: dm ? "#424242 transparent" : "#c0c0c0 transparent" }}>
-        <LineNumbers lines={lines} darkMode={darkMode} />
-        {/* Overlay + textarea approach */}
-        <div className="relative flex-1">
-          {/* Syntax highlighted overlay */}
-          <pre
-            className="absolute inset-0 pointer-events-none pt-3 pl-4 pr-4"
-            style={{
-              fontFamily: FONT,
-              fontSize: "13px",
-              lineHeight: "20px",
-              color: "#D4D4D4",
-              whiteSpace: "pre",
-              overflow: "hidden",
-              tabSize: 2,
-            }}
-          >
-            <SyntaxHighlight code={tab.content} />
-          </pre>
-          {/* Transparent textarea for editing */}
-          <textarea
-            ref={textareaRef}
-            value={tab.content}
-            onChange={(e) => onContentChange(tab.id, e.target.value)}
-            onKeyDown={handleKeyDown}
-            onClick={handleCursorChange}
-            onKeyUp={handleCursorChange}
-            className="absolute inset-0 w-full h-full resize-none outline-none bg-transparent pt-3 pl-4 pr-4"
-            style={{
-              fontFamily: FONT,
-              fontSize: "13px",
-              lineHeight: "20px",
-              color: "transparent",
-              caretColor: "#aeafad",
-              whiteSpace: "pre",
-              overflow: "auto",
-              scrollbarWidth: "none",
-              tabSize: 2,
-            }}
-            spellCheck={false}
-          />
+    <div className="h-full overflow-auto select-none" style={{ background: dm ? "#1e1e1e" : "#ffffff" }}>
+      <div className="flex flex-col items-center justify-center min-h-full p-4">
+        <div>
+          <div className="grid grid-cols-2 gap-3">
+            {button("New Project", "Empty circuit and sketch", actions.onNewProject)}
+            {button("Open Project...", "Ctrl+O", actions.onOpenProject)}
+          </div>
+          {heading("Files in this project")}
+          <div className="grid grid-cols-2 gap-3">
+            {actions.files.map((f) => (
+              <Fragment key={f.id}>{button(f.name, "Open", () => actions.onOpenFile(f.id))}</Fragment>
+            ))}
+            {button("Examples", showExamples ? "Hide" : "Show example sketches", () => setShowExamples((v) => !v))}
+          </div>
+          {showExamples && (
+            <>
+              {heading("Example sketches")}
+              <div className="grid grid-cols-2 gap-3">
+                {EXAMPLE_SKETCHES.map((ex) => button(ex.name, ex.description, () => actions.onLoadExample(ex)))}
+              </div>
+            </>
+          )}
         </div>
-      </div>
-      {/* Cursor position display */}
-      <div
-        className="flex items-center px-3 gap-2"
-        style={{ height: "20px", background: dm ? "#007acc" : "#1565c0", borderTop: dm ? "1px solid #005a9e" : "1px solid #1256a0" }}
-      >
-        <span style={{ fontSize: "11px", color: "white" }}>
-          Ln {cursorLine}, Col {cursorCol}
-        </span>
-        <span style={{ color: "rgba(255,255,255,0.5)", margin: "0 4px" }}>|</span>
-        <span style={{ fontSize: "11px", color: "white" }}>UTF-8</span>
-        <span style={{ color: "rgba(255,255,255,0.5)", margin: "0 4px" }}>|</span>
-        <span style={{ fontSize: "11px", color: "white" }}>C++/Arduino</span>
       </div>
     </div>
   );
 }
 
-export function Editor({ tabs, activeTabId, onTabSelect, onTabClose, onContentChange, darkMode = true }: EditorProps) {
+export function Editor({ tabs, activeTabId, onTabSelect, onTabClose, onContentChange, welcome, darkMode = true }: EditorProps) {
   const dm = darkMode;
   const activeTab = tabs.find((t) => t.id === activeTabId) || null;
+  const [tabListOpen, setTabListOpen] = useState(false);
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const activeTabRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!tabListOpen) return;
+    const close = (e: MouseEvent) => {
+      if (!tabListRef.current?.contains(e.target as Node)) setTabListOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [tabListOpen]);
+
+  useEffect(() => {
+    activeTabRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activeTabId]);
 
   if (tabs.length === 0) {
-    return <WelcomeScreen darkMode={darkMode} />;
+    return <WelcomeScreen actions={welcome} darkMode={darkMode} />;
   }
 
   return (
     <div className="flex flex-col h-full overflow-hidden" style={{ background: dm ? "#1e1e1e" : "#ffffff" }}>
       {/* Tab bar */}
       <div
-        className="flex items-end overflow-x-auto flex-shrink-0"
+        className="flex flex-shrink-0"
         style={{
           background: dm ? "#2d2d2d" : "#ececec",
           borderBottom: dm ? "1px solid #1e1e1e" : "1px solid #d0d0d0",
           height: "35px",
-          scrollbarWidth: "none",
         }}
       >
+        <div className="flex flex-1 items-end overflow-x-auto" style={{ scrollbarWidth: "none", minWidth: 0 }}>
         {tabs.map((tab) => {
           const isActive = tab.id === activeTabId;
           const color = EXT_ICON_COLORS[tab.extension] || "#858585";
           return (
             <div
               key={tab.id}
+              ref={isActive ? activeTabRef : undefined}
               className="flex items-center gap-1.5 px-3 h-full cursor-pointer select-none group flex-shrink-0"
               style={{
                 background: isActive ? (dm ? "#1e1e1e" : "#ffffff") : "transparent",
@@ -247,13 +162,35 @@ export function Editor({ tabs, activeTabId, onTabSelect, onTabClose, onContentCh
             </div>
           );
         })}
-        {/* Overflow button */}
-        <button
-          className={`flex items-center justify-center px-2 h-full flex-shrink-0 ${dm ? 'hover:bg-[#3c3c3c]' : 'hover:bg-[#d0d0d0]'}`}
-          style={{ color: dm ? "#858585" : "#888" }}
-        >
-          <ChevronDown size={13} />
-        </button>
+        </div>
+        {/* All open tabs, for when they don't fit */}
+        <div className="relative flex-shrink-0" ref={tabListRef}>
+          <button
+            onClick={() => setTabListOpen((v) => !v)}
+            className={`flex items-center justify-center px-2 h-full ${dm ? 'hover:bg-[#3c3c3c]' : 'hover:bg-[#d0d0d0]'}`}
+            style={{ color: dm ? "#858585" : "#888" }}
+            title="Show open files"
+          >
+            <ChevronDown size={13} />
+          </button>
+          {tabListOpen && (
+            <div
+              className="absolute right-0 top-full z-50 py-1 shadow-lg overflow-y-auto"
+              style={{ minWidth: "180px", maxHeight: "300px", background: dm ? "#252526" : "#ffffff", border: dm ? "1px solid #454545" : "1px solid #d0d0d0" }}
+            >
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => { onTabSelect(tab.id); setTabListOpen(false); }}
+                  className={`block w-full text-left px-3 py-1 ${dm ? 'hover:bg-[#2a2d2e]' : 'hover:bg-[#e8ecf0]'}`}
+                  style={{ fontSize: "13px", color: dm ? "#cccccc" : "#333", fontWeight: tab.id === activeTabId ? 600 : 400 }}
+                >
+                  {tab.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Breadcrumb */}
@@ -270,9 +207,11 @@ export function Editor({ tabs, activeTabId, onTabSelect, onTabClose, onContentCh
 
       {/* Code area */}
       {activeTab ? (
-        <CodeEditor tab={activeTab} onContentChange={onContentChange} darkMode={darkMode} />
+        <Suspense fallback={<div className="flex-1 p-3" style={{ fontSize: "13px", color: dm ? "#858585" : "#888" }}>Loading editor…</div>}>
+          <CodeEditor tab={activeTab} onContentChange={onContentChange} darkMode={darkMode} />
+        </Suspense>
       ) : (
-        <WelcomeScreen darkMode={darkMode} />
+        <WelcomeScreen actions={welcome} darkMode={darkMode} />
       )}
     </div>
   );

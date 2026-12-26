@@ -9,13 +9,13 @@ import {
   X,
   GitBranch,
   Plus,
-  RefreshCw,
   Download,
   Check,
   Puzzle,
   Cpu,
   BookOpen,
   Filter,
+  Trash2,
 } from "lucide-react";
 import { fileTree, FileNode, OpenTab } from "./arduinoData";
 import { LIBRARIES, BOARD_PACKAGES } from "./data";
@@ -28,7 +28,10 @@ interface SidebarProps {
   activeTabId: string | null;
   onOpenFile: (node: FileNode) => void;
   fileTree: FileNode[];
-  onCreateFile: (name: string) => void;
+  /** Returns why the file can't be created, or null if it was. */
+  onCreateFile: (name: string) => string | null;
+  onDeleteFile: (id: string) => void;
+  canDeleteFile: (id: string) => boolean;
   darkMode?: boolean;
 }
 
@@ -37,10 +40,14 @@ function FileTreeNode({
   node,
   depth,
   onOpen,
+  onDelete,
+  canDelete,
 }: {
   node: FileNode;
   depth: number;
   onOpen: (node: FileNode) => void;
+  onDelete: (id: string) => void;
+  canDelete: (id: string) => boolean;
 }) {
   const [expanded, setExpanded] = useState(depth === 0 || depth === 1);
 
@@ -71,7 +78,7 @@ function FileTreeNode({
         </button>
         {expanded &&
           node.children?.map((child) => (
-            <FileTreeNode key={child.id} node={child} depth={depth + 1} onOpen={onOpen} />
+            <FileTreeNode key={child.id} node={child} depth={depth + 1} onOpen={onOpen} onDelete={onDelete} canDelete={canDelete} />
           ))}
       </div>
     );
@@ -79,23 +86,35 @@ function FileTreeNode({
 
   const ext = node.extension || "";
   return (
-    <button
-      className="flex items-center w-full text-left hover:bg-[#2a2d2e] group"
-      style={{ paddingLeft: `${depth * 12 + 8}px`, height: "22px" }}
-      onClick={() => onOpen(node)}
-    >
-      <span style={{ marginRight: "5px", color: extColors[ext] || "#858585", flexShrink: 0 }}>
-        <File size={14} />
-      </span>
-      <span style={{ fontSize: "13px", color: "#cccccc" }}>{node.name}</span>
-      {ext === "ino" && (
-        <span
-          style={{ fontSize: "10px", color: "#00979D", marginLeft: "6px", opacity: 0.7 }}
-        >
-          ino
+    <div className="flex items-center hover:bg-[#2a2d2e] group">
+      <button
+        className="flex items-center flex-1 text-left"
+        style={{ paddingLeft: `${depth * 12 + 8}px`, height: "22px", minWidth: 0 }}
+        onClick={() => onOpen(node)}
+      >
+        <span style={{ marginRight: "5px", color: extColors[ext] || "#858585", flexShrink: 0 }}>
+          <File size={14} />
         </span>
+        <span style={{ fontSize: "13px", color: "#cccccc" }}>{node.name}</span>
+        {ext === "ino" && (
+          <span
+            style={{ fontSize: "10px", color: "#00979D", marginLeft: "6px", opacity: 0.7 }}
+          >
+            ino
+          </span>
+        )}
+      </button>
+      {canDelete(node.id) && (
+        <button
+          onClick={() => onDelete(node.id)}
+          className="px-2 flex-shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100"
+          style={{ color: "#858585" }}
+          title={`Delete ${node.name}`}
+        >
+          <Trash2 size={12} />
+        </button>
       )}
-    </button>
+    </div>
   );
 }
 
@@ -103,19 +122,29 @@ function ExplorerPanel({
   onOpen,
   fileTree,
   onCreateFile,
+  onDelete,
+  canDelete,
 }: {
   onOpen: (node: FileNode) => void;
   fileTree: FileNode[];
-  onCreateFile: (name: string) => void;
+  onCreateFile: (name: string) => string | null;
+  onDelete: (id: string) => void;
+  canDelete: (id: string) => boolean;
 }) {
   const [isCreatingFile, setIsCreatingFile] = useState(false);
   const [newFileName, setNewFileName] = useState("");
 
-  const handleCreateFile = () => {
-    const name = newFileName.trim();
-    if (name) onCreateFile(name.includes('.') ? name : `${name}.ino`);
+  const [error, setError] = useState<string | null>(null);
+
+  const closeInput = () => {
     setNewFileName("");
+    setError(null);
     setIsCreatingFile(false);
+  };
+  const handleCreateFile = () => {
+    const problem = newFileName.trim() ? onCreateFile(newFileName) : null;
+    if (problem) setError(problem);
+    else closeInput();
   };
 
   return (
@@ -136,13 +165,6 @@ function ExplorerPanel({
           >
             <Plus size={13} />
           </button>
-          <button
-            className="flex items-center justify-center rounded hover:bg-[#3c3c3c]"
-            style={{ width: "20px", height: "20px", color: "#858585" }}
-            title="Refresh"
-          >
-            <RefreshCw size={13} />
-          </button>
         </div>
       </div>
       <div className="overflow-y-auto flex-1" style={{ scrollbarWidth: "thin", scrollbarColor: "#424242 transparent" }}>
@@ -152,19 +174,24 @@ function ExplorerPanel({
             <input
               autoFocus
               value={newFileName}
-              onChange={(e) => setNewFileName(e.target.value)}
+              onChange={(e) => { setNewFileName(e.target.value); setError(null); }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleCreateFile();
-                if (e.key === "Escape") setIsCreatingFile(false);
+                if (e.key === "Escape") closeInput();
               }}
-              onBlur={handleCreateFile}
+              onBlur={() => { if (error) closeInput(); else handleCreateFile(); }}
               className="bg-transparent border-none outline-none text-[13px] text-[#cccccc] w-full"
-              placeholder="filename.ino"
+              placeholder="filename.h"
             />
           </div>
         )}
+        {error && (
+          <div className="px-3 py-1" role="alert" style={{ width: 0, minWidth: "100%", fontSize: "11px", color: "#F44747", background: "#2a2d2e" }}>
+            {error}
+          </div>
+        )}
         {fileTree.map((node) => (
-          <FileTreeNode key={node.id} node={node} depth={0} onOpen={onOpen} />
+          <FileTreeNode key={node.id} node={node} depth={0} onOpen={onOpen} onDelete={onDelete} canDelete={canDelete} />
         ))}
       </div>
     </div>
@@ -412,7 +439,7 @@ function BoardManagerPanel() {
   );
 }
 
-export function Sidebar({ panel, openTabs, activeTabId, onOpenFile, fileTree, onCreateFile, darkMode = true }: SidebarProps) {
+export function Sidebar({ panel, openTabs, activeTabId, onOpenFile, fileTree, onCreateFile, onDeleteFile, canDeleteFile, darkMode = true }: SidebarProps) {
   const dm = darkMode;
   return (
     <div
@@ -423,7 +450,7 @@ export function Sidebar({ panel, openTabs, activeTabId, onOpenFile, fileTree, on
         color: dm ? "#cccccc" : "#333333",
       }}
     >
-      {panel === "explorer" && <ExplorerPanel onOpen={onOpenFile} fileTree={fileTree} onCreateFile={onCreateFile} />}
+      {panel === "explorer" && <ExplorerPanel onOpen={onOpenFile} fileTree={fileTree} onCreateFile={onCreateFile} onDelete={onDeleteFile} canDelete={canDeleteFile} />}
       {panel === "search" && <SearchPanel />}
       {panel === "source-control" && <SourceControlPanel />}
       {panel === "extensions" && <LibrariesPanel />}

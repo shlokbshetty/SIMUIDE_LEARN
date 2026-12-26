@@ -3,6 +3,7 @@ import {
   portBConfig, portCConfig, portDConfig, timer0Config, timer1Config, timer2Config, usart0Config,
 } from 'avr8js';
 import type { McuPinMode } from './parts';
+import { receiveAtBaud } from './serial';
 
 export const CPU_HZ = 16e6;
 
@@ -52,6 +53,11 @@ export class Atmega328p {
   // Peripherals hook into the CPU when constructed; keep references so they stay alive.
   private readonly keep: unknown[];
 
+  /** Bytes on their way to the chip's RX pin. */
+  private rxQueue: number[] = [];
+
+  /** Speed of whatever is on the other end of Serial; null always matches the sketch. */
+  monitorBaud: number | null = null;
   onSerial?: (char: string) => void;
   onPinEdge?: PinEdgeListener;
 
@@ -70,7 +76,11 @@ export class Atmega328p {
       new AVRTimer(this.cpu, timer1Config),
       new AVRTimer(this.cpu, timer2Config),
     ];
-    this.usart.onByteTransmit = (byte) => this.onSerial?.(String.fromCharCode(byte));
+    this.usart.onByteTransmit = (byte) => {
+      const received = receiveAtBaud(byte, this.usart.baudRate, this.monitorBaud ?? this.usart.baudRate);
+      this.onSerial?.(String.fromCharCode(received));
+    };
+    this.keepUnreadBytes();
 
     for (const [pin, { port }] of Object.entries(UNO_PORT_MAP)) {
       let last = this.mode(pin);
@@ -87,6 +97,56 @@ export class Atmega328p {
 
   get cycles(): number {
     return this.cpu.cycles;
+  }
+
+  /** Speed set by Serial.begin(), or null while Serial is off. */
+  get serialBaud(): number | null {
+    return this.usart.txEnable || this.usart.rxEnable ? this.usart.baudRate : null;
+  }
+
+  /** Send bytes to the sketch's Serial. They arrive one at a time, at the serial speed. */
+  sendSerial(bytes: Iterable<number>): void {
+    this.rxQueue.push(...bytes);
+    this.sendNextByte();
+  }
+
+  /**
+   * avr8js drops a received byte the sketch has not read yet whenever the
+   * sketch writes UCSRB, which Serial.write() does all the time. Raise the
+   * "byte received" interrupt again when that happens.
+   */
+  private keepUnreadBytes(): void {
+    const { UCSRA, UCSRB, UDR, rxCompleteInterrupt } = usart0Config;
+    const RXC = {
+      address: rxCompleteInterrupt, flagRegister: UCSRA, flagMask: 0x80,
+      enableRegister: UCSRB, enableMask: 0x80, constant: true,
+    };
+    const RXEN = 0x10;
+    let unread = false;
+    this.usart.onRxComplete = () => {
+      unread = true;
+      this.sendNextByte();
+    };
+    const readUdr = this.cpu.readHooks[UDR];
+    this.cpu.readHooks[UDR] = (addr) => {
+      unread = false;
+      return readUdr(addr);
+    };
+    const writeUcsrb = this.cpu.writeHooks[UCSRB];
+    this.cpu.writeHooks[UCSRB] = (value, oldValue, addr, mask) => {
+      const handled = writeUcsrb(value, oldValue, addr, mask);
+      if (!(value & RXEN)) unread = false;
+      else if (unread) this.cpu.setInterruptFlag(RXC);
+      return handled;
+    };
+  }
+
+  private sendNextByte(): void {
+    if (this.rxQueue.length === 0 || this.usart.rxBusy) return;
+    // Nothing is listening before Serial.begin(), so the bytes are lost, as on a real board.
+    if (!this.usart.rxEnable) { this.rxQueue = []; return; }
+    const chipBaud = this.usart.baudRate;
+    this.usart.writeByte(receiveAtBaud(this.rxQueue.shift()!, this.monitorBaud ?? chipBaud, chipBaud));
   }
 
   /** Run the CPU until `cycles` more cycles have passed. */

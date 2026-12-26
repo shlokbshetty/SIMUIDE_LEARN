@@ -1,5 +1,5 @@
 import {
-  FolderOpen, Save, CheckCircle, Upload, Bug, MousePointer2,
+  FolderOpen, Save, CheckCircle, Upload, MousePointer2,
   Pencil, Hand, ZoomIn, ZoomOut, Undo2, Redo2, Trash2,
   Play, FilePlus, Maximize2
 } from 'lucide-react';
@@ -18,7 +18,6 @@ interface MainToolbarProps {
   isSimulating?: boolean;
   onVerify?: () => void;
   onUpload?: () => void;
-  onDebug?: () => void;
   onNewProject?: () => void;
   onOpenProject?: () => void;
   onSaveProject?: () => void;
@@ -75,7 +74,7 @@ function Separator({ darkMode = false }: { darkMode?: boolean }) {
   return <div className={`w-[1px] h-[18px] mx-1.5 shrink-0 ${darkMode ? 'bg-[#555]' : 'bg-[#d0d0d0]'}`} />;
 }
 
-export function MainToolbar({ activeTool, onToolChange, zoom, onZoomChange, onUndo, onRedo, onResetView, darkMode, boardName, activeView, onSimulate, isSimulating, onVerify, onUpload, onDebug, onNewProject, onOpenProject, onSaveProject }: MainToolbarProps) {
+export function MainToolbar({ activeTool, onToolChange, zoom, onZoomChange, onUndo, onRedo, onResetView, darkMode, boardName, activeView, onSimulate, isSimulating, onVerify, onUpload, onNewProject, onOpenProject, onSaveProject }: MainToolbarProps) {
   const dm = !!darkMode;
   const zoomIn = () => onZoomChange(Math.min(zoom + 10, 300));
   const zoomOut = () => onZoomChange(Math.max(zoom - 10, 25));
@@ -121,11 +120,6 @@ export function MainToolbar({ activeTool, onToolChange, zoom, onZoomChange, onUn
           <ToolButton title="Upload to Board (Ctrl+U)" onClick={() => onUpload?.()} darkMode={dm}>
             <Upload size={15} style={{ color: dm ? '#6cb4ee' : '#1565c0' }} />
             <span className="text-[12px] font-medium" style={{ color: dm ? '#6cb4ee' : '#1565c0' }}>Upload</span>
-          </ToolButton>
-
-          <ToolButton title="Debug Mode" onClick={() => onDebug?.()} darkMode={dm}>
-            <Bug size={15} style={{ color: dm ? '#e0a060' : '#b85c00' }} />
-            <span className="text-[12px] font-medium" style={{ color: dm ? '#e0a060' : '#b85c00' }}>Debug</span>
           </ToolButton>
 
           <ToolButton title={isSimulating ? "Stop Simulation (F6)" : "Run Simulation (F5)"} onClick={() => onSimulate?.()} darkMode={dm}>
@@ -215,8 +209,6 @@ export function MainToolbar({ activeTool, onToolChange, zoom, onZoomChange, onUn
           <ToolButton title="Zoom In (Ctrl++)" onClick={zoomIn} darkMode={dm}>
             <ZoomIn size={14} />
           </ToolButton>
-
-          <Separator darkMode={dm} />
 
           <Separator darkMode={dm} />
 

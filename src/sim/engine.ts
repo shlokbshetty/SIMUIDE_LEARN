@@ -94,6 +94,20 @@ export class SimEngine {
     this.refreshInputs();
   }
 
+  /** Speed the sketch set with Serial.begin(), or null while Serial is off. */
+  get serialBaud(): number | null {
+    return this.mcu?.serialBaud ?? null;
+  }
+
+  /** Speed the Serial Monitor listens and sends at. */
+  setMonitorBaud(baud: number): void {
+    if (this.mcu) this.mcu.monitorBaud = baud;
+  }
+
+  sendSerial(bytes: Iterable<number>): void {
+    this.mcu?.sendSerial(bytes);
+  }
+
   get diagnostics(): Diagnostic[] {
     return [...this.problems.values()];
   }

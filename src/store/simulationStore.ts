@@ -1,16 +1,21 @@
 import { create } from 'zustand';
 import { SimEngine, FRAME_CYCLES, type Diagnostic, type SimView } from '../sim/engine';
 import { CPU_HZ } from '../sim/avr';
+import { nearestBaud } from '../sim/serial';
 import { useProjectStore } from '../project/projectStore';
+import { appendOutput, appendSent, type SerialEntry } from './serialLog';
 
-const MAX_SERIAL_CHARS = 20_000;
 /** Most simulated time per tick, so a throttled or slow tab can't freeze the page. */
 const MAX_STEP_SECONDS = 0.25;
 const EMPTY_VIEW: SimView = { leds: {}, servos: {}, buzzers: {} };
 
 interface SimulationState {
   isRunning: boolean;
-  serialOutput: string;
+  serialLog: SerialEntry[];
+  /** Speed chosen in the Serial Monitor. */
+  monitorBaud: number;
+  /** Speed the running sketch uses, or null if it has not started Serial. */
+  sketchBaud: number | null;
   view: SimView;
   /** Problems from the last check and from the running circuit. */
   problems: Diagnostic[];
@@ -18,6 +23,9 @@ interface SimulationState {
   start: (hex: string) => void;
   stop: () => void;
   setInput: (partId: string, value: number) => void;
+  setMonitorBaud: (baud: number) => void;
+  sendSerial: (text: string, lineEnding: string) => void;
+  clearSerial: () => void;
 }
 
 let engine: SimEngine | null = null;
@@ -31,7 +39,9 @@ const mergeProblems = (a: Diagnostic[], b: Diagnostic[]) => {
 
 export const useSimulationStore = create<SimulationState>((set, get) => ({
   isRunning: false,
-  serialOutput: '',
+  serialLog: [],
+  monitorBaud: 9600,
+  sketchBaud: null,
   view: EMPTY_VIEW,
   problems: [],
 
@@ -42,8 +52,10 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
     const { parts, wires } = useProjectStore.getState();
     const e = new SimEngine(parts, wires, hex);
     engine = e;
-    let pending = '';
-    e.onSerial = (ch) => { pending += ch; };
+    e.setMonitorBaud(get().monitorBaud);
+    const decoder = new TextDecoder();
+    let pending: number[] = [];
+    e.onSerial = (ch) => { pending.push(ch.charCodeAt(0)); };
 
     // Edits while running take effect straight away.
     unsubscribeCircuit = useProjectStore.subscribe((s, prev) => {
@@ -60,10 +72,14 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       last = now;
       const view = e.step(Math.max(1, Math.round(seconds * CPU_HZ)) || FRAME_CYCLES);
       const update: Partial<SimulationState> = { view };
-      if (pending) {
-        update.serialOutput = (get().serialOutput + pending).slice(-MAX_SERIAL_CHARS);
-        pending = '';
+      if (pending.length > 0) {
+        // Streaming: a multi-byte character can be split between frames.
+        const text = decoder.decode(new Uint8Array(pending), { stream: true });
+        update.serialLog = appendOutput(get().serialLog, text);
+        pending = [];
       }
+      const sketchBaud = e.serialBaud === null ? null : nearestBaud(e.serialBaud);
+      if (sketchBaud !== get().sketchBaud) update.sketchBaud = sketchBaud;
       const diags = e.diagnostics;
       if (diags.length !== shown) {
         shown = diags.length;
@@ -72,7 +88,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       set(update);
       frame = requestAnimationFrame(tick);
     };
-    set({ isRunning: true, serialOutput: '', view: EMPTY_VIEW });
+    set({ isRunning: true, serialLog: [], sketchBaud: null, view: EMPTY_VIEW });
     frame = requestAnimationFrame(tick);
   },
 
@@ -86,4 +102,17 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   },
 
   setInput: (partId, value) => engine?.setInput(partId, value),
+
+  setMonitorBaud: (baud) => {
+    set({ monitorBaud: baud });
+    engine?.setMonitorBaud(baud);
+  },
+
+  sendSerial: (text, lineEnding) => {
+    if (!engine || !(text + lineEnding)) return;
+    engine.sendSerial(new TextEncoder().encode(text + lineEnding));
+    set((s) => ({ serialLog: appendSent(s.serialLog, text) }));
+  },
+
+  clearSerial: () => set({ serialLog: [] }),
 }));

@@ -47,10 +47,11 @@ src/
 │           ├── ActivityBar.tsx        # Left icon bar (explorer, search, etc.)
 │           ├── AIChat.tsx             # AI assistant for code suggestions
 │           ├── BottomPanel.tsx        # Output / Problems / Terminal / Serial
-│           ├── Editor.tsx             # Tab-based code editor with syntax highlighting
+│           ├── Editor.tsx             # Editor tabs and welcome screen
 │           ├── Sidebar.tsx            # File tree, search, libraries, boards
 │           ├── StatusBar.tsx          # Editor status bar
-│           ├── syntaxHighlighter.tsx  # Arduino C++ syntax tokenizer
+│           ├── CodeEditor.tsx         # Monaco editor for one file (lazy-loaded)
+│           ├── monaco.ts              # Bundled Monaco: features, Arduino language, themes
 │           ├── arduinoData.ts         # Arduino library/board data
 │           └── data.ts               # Static data for Arduino IDE panels
 ├── api/
@@ -132,7 +133,7 @@ src/
 
 | Component | File | Purpose |
 |-----------|------|---------|
-| **Editor** | `app/components/arduino-ide/Editor.tsx` | Tab-based code editor with line numbers and syntax highlighting via custom tokenizer. |
+| **Editor** | `app/components/arduino-ide/Editor.tsx` | File tabs and welcome screen around Monaco (`CodeEditor.tsx`), which is bundled and loaded on first use. |
 | **BottomPanel** | `app/components/arduino-ide/BottomPanel.tsx` | Tabbed output area — Output (compilation), Problems, Terminal, Serial Monitor. |
 | **ActivityBar** | `app/components/arduino-ide/ActivityBar.tsx` | Left-side icon bar for Explorer, Search, Source Control, Extensions, Boards, Libraries. |
 | **Sidebar** | `app/components/arduino-ide/Sidebar.tsx` | Context-dependent panel (file tree, search results, library/board browser). |
@@ -389,7 +390,8 @@ Defines **40+ electronic components** organized by category:
 | `react-dom` | 18.3.1 | DOM rendering |
 | `zustand` | 5.0.3 | State management |
 | `@xyflow/react` | 12.4.4 | Diagram canvas (nodes/edges) |
-| `@monaco-editor/react` | 4.7.0 | Monaco code editor (alternative) |
+| `@monaco-editor/react` | 4.7.0 | React wrapper for the Monaco code editor |
+| `monaco-editor` | 0.58.0 | Code editor, bundled so it works offline |
 | `lucide-react` | 0.577.0 | Icon library |
 | `@wokwi/elements` | 1.9.2 | Arduino circuit component web elements |
 | `avr8js` | 0.21.0 | AVR CPU simulator |
@@ -442,6 +444,5 @@ npm run lint
 ## Notes
 
 - The old layout components (`src/components/layout/`) still exist in the codebase but are no longer in the render tree.
-- The `@xyflow/react` and `@monaco-editor/react` packages remain installed and can be re-integrated if needed—the current UI uses the reference repo's custom canvas and editor instead.
 - Dark mode defaults to enabled and is toggleable via the View menu.
 
