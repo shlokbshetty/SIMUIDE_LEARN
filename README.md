@@ -73,3 +73,10 @@ docker run -p 3000:3000 simuide-web
 - Frontend: React, TypeScript, Vite, Zustand, Monaco, `@wokwi/elements`
 - Simulation: `avr8js`
 - Server: Node.js, Express; `arduino-cli` for builds
+
+## Documentation
+
+- [Project Structure](docs/project-structure.md)
+- [Architecture](docs/architecture.md)
+- [Frontend Guide](docs/frontend.md)
+- [Docker & Deployment](docs/docker.md)
