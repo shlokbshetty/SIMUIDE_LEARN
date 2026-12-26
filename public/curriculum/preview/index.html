@@ -258,6 +258,42 @@
     .btn:hover { background: var(--surface); border-color: rgba(17, 21, 28, 0.28); }
     .btn:active { transform: scale(0.98); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    /* SIGNATURE 3-BAR LEVEL MARK & TRACK PALETTE (from learn.html) */
+    .track-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; flex-shrink: 0; }
+    .track-bars i { display: block; width: 3px; border-radius: 1px; background: currentColor; height: 4px; }
+    .track-bars i:nth-child(2) { height: 7px; }
+    .track-bars i:nth-child(3) { height: 11px; }
+    .track-bars[data-level="1"] i:nth-child(2),
+    .track-bars[data-level="1"] i:nth-child(3) { opacity: 0.25; }
+    .track-bars[data-level="2"] i:nth-child(3) { opacity: 0.25; }
+
+    .meta-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 9px; border-radius: 999px;
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+      border: 1px solid #f1d6bf; background: #fff1e5; color: #a63d07;
+    }
+    .meta-pill[data-track="intermediate"] { border-color: #bfe0d9; background: #edf6f5; color: #14645d; }
+    .meta-pill[data-track="advanced"] { border-color: #cad3e8; background: #eef1f8; color: #435782; }
+    :root[data-theme="dark"] .meta-pill[data-track="beginner"] { border-color: rgba(246, 91, 23, 0.45); background: rgba(246, 91, 23, 0.16); color: #ff9c70; }
+    :root[data-theme="dark"] .meta-pill[data-track="intermediate"] { border-color: rgba(45, 212, 191, 0.35); background: rgba(20, 100, 93, 0.24); color: #5eead4; }
+    :root[data-theme="dark"] .meta-pill[data-track="advanced"] { border-color: rgba(147, 197, 253, 0.35); background: rgba(67, 87, 130, 0.26); color: #a5b4fc; }
+
+    .inline-code {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink);
+    }
+    @keyframes stepReveal {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .step-detail { animation: stepReveal 180ms var(--ease-out); }
     .btn-sm { height: 28px; padding: 0 8px; font-size: var(--fs-xs); }
 
     .btn-primary { background: var(--ink); border-color: var(--ink); color: #ffffff; }
@@ -877,6 +913,10 @@
       padding: 20px;
     }
     .modal-backdrop.is-open { display: flex; }
+    @keyframes modalRise {
+      from { opacity: 0; transform: translateY(8px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
     .course-modal {
       width: min(1000px, 100%);
       max-height: 88vh;
@@ -887,6 +927,7 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      animation: modalRise 220ms var(--ease-out);
     }
     .modal-head {
       display: flex;
@@ -972,6 +1013,8 @@
       overflow: hidden;
     }
     .module-banner {
+      position: relative;
+      isolation: isolate;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -980,9 +1023,18 @@
       padding: 14px 16px;
       border-bottom: 1px solid var(--border);
     }
-    .module-banner.track-basics { background: #fff7f2; }
-    .module-banner.track-io { background: #f3f9f8; }
-    .module-banner.track-sys { background: #f4f6fb; }
+    .module-banner::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: radial-gradient(rgba(66, 84, 88, 0.14) 1px, transparent 1.15px) center / 14px 14px;
+      mask-image: linear-gradient(95deg, transparent 22%, #000);
+      pointer-events: none;
+    }
+    .module-banner.track-basics { background: #fff1e5; }
+    .module-banner.track-io { background: #edf6f5; }
+    .module-banner.track-sys { background: #eef1f8; }
     .module-banner-left {
       display: flex;
       align-items: center;
@@ -1060,9 +1112,9 @@
       text-align: left;
       cursor: pointer;
       overflow: hidden;
-      transition: border-color 140ms ease, background 140ms ease;
+      transition: border-color 160ms var(--ease-out), background 160ms var(--ease-out), transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
     }
-    .lab-card:hover:not(:disabled) { border-color: var(--accent); background: #ffffff; }
+    .lab-card:hover:not(:disabled) { border-color: var(--accent); background: #ffffff; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(25, 30, 37, 0.08); }
     .lab-card.is-current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: #ffffff; }
     .lab-card.is-done { background: #f8fcf9; }
     .lab-card:disabled { opacity: 0.56; cursor: not-allowed; }
@@ -1955,13 +2007,28 @@
       };
 
       const COURSE_FILTERS = [
-        { id: "all", label: "All Modules", test: () => true },
-        { id: "basics", label: "M0–M1 Basics", test: (m) => m <= 1 },
-        { id: "io", label: "M2–M3 Input & PWM", test: (m) => m === 2 || m === 3 },
-        { id: "systems", label: "M4–M6 Sensors & Systems", test: (m) => m >= 4 && m <= 6 },
-        { id: "baremetal", label: "M7 Bare-Metal", test: (m) => m === 7 },
-        { id: "iot", label: "M8–M9 ESP32 IoT", test: (m) => m >= 8 }
+        { id: "all", label: "All (30)", test: () => true },
+        { id: "beginner", label: "Beginner · Circuit basics", test: (m) => m < 2 },
+        { id: "intermediate", label: "Intermediate · Arduino projects", test: (m, l) => m >= 2 && !(l?.wave > 1 || m >= 8) },
+        { id: "advanced", label: "Advanced · Sensors & IoT", test: (m, l) => (l?.wave > 1 || m >= 8) }
       ];
+
+      function getTrackInfo(lessonOrModule) {
+        const isObj = lessonOrModule && typeof lessonOrModule === "object";
+        const m = isObj ? Number(lessonOrModule.module) : Number(lessonOrModule);
+        const wave = isObj ? Number(lessonOrModule.wave || 1) : (m >= 6 ? 2 : 1);
+        if (m < 2) return { id: "beginner", label: "Beginner", level: 1, bannerClass: "basics" };
+        if (wave > 1 || m >= 8) return { id: "advanced", label: "Advanced", level: 3, bannerClass: "sys" };
+        return { id: "intermediate", label: "Intermediate", level: 2, bannerClass: "io" };
+      }
+
+      function renderBarsHtml(level) {
+        return `<span class="track-bars" data-level="${level}" aria-hidden="true"><i></i><i></i><i></i></span>`;
+      }
+
+      function formatInlineCode(str) {
+        return escapeHtml(str).replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+      }
 
       function createWokwiPartElement(part, previewMode = false) {
         const tagAlias = { "board-esp32-devkit-c-v4": "wokwi-esp32-devkit-v1", "board-ssd1306": "wokwi-ssd1306" };
@@ -2134,10 +2201,10 @@
         el.courseMapBody.innerHTML = "";
         const currentId = currentLesson().id;
         for (let m = 0; m <= 9; m++) {
-          if (!activeFilter.test(m)) continue;
-          const mLessons = data.lessons.filter((l) => l.module === m);
+          const mLessons = data.lessons.filter((l) => l.module === m && activeFilter.test(m, l));
           if (mLessons.length === 0) continue;
           const meta = COURSE_MAP_MODULES[m] || { title: `Module ${m}`, sub: "", track: "basics", label: "Module" };
+          const tInfo = getTrackInfo(mLessons[0]);
           const mDone = mLessons.filter((l) => SimuEngine.getLessonStatus(l, data.lessons, store) === "done").length;
           const mPct = Math.round((mDone / mLessons.length) * 100);
 
@@ -2148,7 +2215,7 @@
               <div class="module-banner-left">
                 <div class="module-thumb"></div>
                 <div class="module-copy">
-                  <span class="module-eyebrow">Module ${m} · ${escapeHtml(meta.label)}</span>
+                  <span class="module-eyebrow" style="display:inline-flex;align-items:center;gap:6px;">${renderBarsHtml(tInfo.level)} Module ${m} · ${escapeHtml(tInfo.label)}</span>
                   <h3 class="module-title">${escapeHtml(meta.title)}</h3>
                   <p class="module-sub">${escapeHtml(meta.sub)}</p>
                 </div>
@@ -2426,13 +2493,15 @@
       }
 
       function renderLeftHeaderAndStepper(lesson) {
-        el.moduleBadge.textContent = `Module ${lesson.module}`;
+        const track = getTrackInfo(lesson);
+        el.moduleBadge.setAttribute("data-track", track.id);
+        el.moduleBadge.innerHTML = `${renderBarsHtml(track.level)}<span>Module ${lesson.module} · ${track.label}</span>`;
         el.timeMeta.textContent = `${lesson.estimatedMinutes || 20} min`;
         el.boardMeta.textContent = ({
           "wokwi-arduino-uno": "Arduino Uno", "wokwi-esp32-devkit-v1": "ESP32"
         })[lesson.board] || lesson.board.replace(/^wokwi-/, "").replaceAll("-", " ");
         el.lessonTitle.textContent = lesson.title;
-        el.questionPrompt.textContent = lesson.leftPane.questionPrompt;
+        el.questionPrompt.innerHTML = formatInlineCode(lesson.leftPane.questionPrompt);
 
         el.stepper.innerHTML = "";
         STEP_DEFS.forEach((s, i) => {
@@ -2464,13 +2533,13 @@
           const cq = lesson.checkQuestion;
           const choicesHtml = cq ? `<div class="choice-list">${cq.choices.map((ch, ci) => {
             const cls = state.checkChoice === null ? "" : (ci === cq.correctIndex && state.checkChoice === ci ? " is-correct" : state.checkChoice === ci ? " is-wrong" : "");
-            return `<button class="choice-btn${cls}" data-choice="${ci}" type="button">${escapeHtml(ch)}</button>`;
+            return `<button class="choice-btn${cls}" data-choice="${ci}" type="button">${formatInlineCode(ch)}</button>`;
           }).join("")}</div>
-          ${state.checkChoice === cq.correctIndex ? `<div class="formula-bar" style="color:var(--ok);">${escapeHtml(cq.explanation)}</div>` : ""}` : "";
+          ${state.checkChoice === cq.correctIndex ? `<div class="formula-bar" style="color:var(--ok);">${formatInlineCode(cq.explanation)}</div>` : ""}` : "";
           html = `<h2 class="step-heading">Core concept</h2>
-            <p class="question-text">${escapeHtml(lesson.theory?.summary || s.summary)}</p>
-            <div class="formula-bar">${escapeHtml(lesson.theory?.formula || s.formula)}</div>
-            ${cq ? `<p class="question-text" style="margin-top:12px;">${escapeHtml(cq.prompt)}</p>${choicesHtml}` : ""}`;
+            <p class="question-text">${formatInlineCode(lesson.theory?.summary || s.summary)}</p>
+            <div class="formula-bar">${formatInlineCode(lesson.theory?.formula || s.formula)}</div>
+            ${cq ? `<p class="question-text" style="margin-top:12px;">${formatInlineCode(cq.prompt)}</p>${choicesHtml}` : ""}`;
         } else if (state.activeStep === "calculate") {
           const expected = lesson.calculate?.answer ?? s.expectedValue;
           const unit = lesson.calculate?.unit ?? s.unit;
