@@ -1,23 +1,25 @@
 :root{
-  color-scheme:light dark;
+  color-scheme:light;
   --surface:#fff;--hero:#fafbf9;--subtle:#f2f4f1;--border:#c8cdd0;
   --link:#ba410c;--success:#076352;--success-bg:#e4fbf2;--highlight:#ffecdc;
 }
 [hidden]{display:none!important}
-@media(prefers-color-scheme:dark){
-  :root{
-    --paper:#16191e;--surface:#20242a;--hero:#181b21;--subtle:#1b1e24;
-    --charcoal:#f6f6f5;--text:#c2c7cf;--line:#3b4149;--border:#59606c;
-    --orange:#ff874b;--link:#ff9c68;--success:#7ae0c9;--success-bg:#14312d;--highlight:#492b1e
-  }
-  .wordmark img{background:#eff0ef;border-radius:8px;padding:2px}
-  .hero:before{opacity:.38}
-  .track-grid .track:first-child{--stroke:#68422f;--tint:#37281f;--tone:#ffac77}
-  .track-grid .track:nth-child(2){--stroke:#355652;--tint:#1d302f;--tone:#85d1c5}
-  .track-grid .track:nth-child(3){--stroke:#414960;--tint:#262c3b;--tone:#a6bbf6}
-  .track-grid .track:before,#how #practice:before{background-image:radial-gradient(#f4f6fe3b 1px,transparent 1.15px)}
-  .scene .ground{background:radial-gradient(ellipse,#090c0f 0%,transparent 68%)}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#16191e;--surface:#20242a;--hero:#181b21;--subtle:#1b1e24;
+  --charcoal:#f6f6f5;--text:#c2c7cf;--line:#3b4149;--border:#59606c;
+  --orange:#ff874b;--link:#ff9c68;--success:#7ae0c9;--success-bg:#14312d;--highlight:#492b1e
 }
+:root[data-theme="dark"] .wordmark img{background:#eff0ef;border-radius:8px;padding:2px}
+:root[data-theme="dark"] .hero:before{opacity:.38}
+:root[data-theme="dark"] .track-grid .track:first-child{--stroke:#68422f;--tint:#37281f;--tone:#ffac77}
+:root[data-theme="dark"] .track-grid .track:nth-child(2){--stroke:#355652;--tint:#1d302f;--tone:#85d1c5}
+:root[data-theme="dark"] .track-grid .track:nth-child(3){--stroke:#414960;--tint:#262c3b;--tone:#a6bbf6}
+:root[data-theme="dark"] .track-grid .track:before,:root[data-theme="dark"] #how #practice:before{background-image:radial-gradient(#f4f6fe3b 1px,transparent 1.15px)}
+:root[data-theme="dark"] .scene .ground{background:radial-gradient(ellipse,#090c0f 0%,transparent 68%)}
+.head-actions{display:flex;align-items:center;gap:10px}
+.theme-toggle{gap:8px!important;padding:0 14px!important}
+.theme-toggle .icon{width:17px;height:17px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;color:var(--charcoal);background:var(--paper);font:16px/1.55 var(--body);-webkit-font-smoothing:antialiased}

@@ -9,6 +9,7 @@
   <link rel="preload" as="image" href="curriculum/preview/assets/pico.png">
   <link rel="stylesheet" href="curriculum/preview/shared.css">
   <link rel="stylesheet" href="curriculum/preview/home.css">
+  <script>document.documentElement.dataset.theme=localStorage.getItem("simuide.learn.theme")||"light";</script>
 </head>
 <body>
   <svg aria-hidden="true" class="library" xmlns="http://www.w3.org/2000/svg">
@@ -26,8 +27,11 @@
         <a href="./index.html">Free sandbox</a>
         <button data-meet>Meet Pico</button>
       </nav>
-      <a class="btn dark" id="openLab" href="curriculum/preview/index.html">Open lab <svg class="icon"><use href="#launch"/></svg></a>
-      <button id="hamburger" aria-controls="nav" aria-expanded="false" aria-label="Navigation menu"><svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <div class="head-actions">
+        <button class="btn secondary theme-toggle" id="themeToggle" type="button" aria-label="Toggle light or dark theme"></button>
+        <a class="btn dark" id="openLab" href="curriculum/preview/index.html">Open lab <svg class="icon"><use href="#launch"/></svg></a>
+        <button id="hamburger" aria-controls="nav" aria-expanded="false" aria-label="Navigation menu"><svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      </div>
     </div>
   </header>
   <main>
@@ -116,5 +120,25 @@
   <script src="curriculum/preview/pico.js"></script>
   <script src="curriculum/preview/tutor.js"></script>
   <script src="curriculum/preview/home.js"></script>
+  <script>
+    (function () {
+      const btn = document.getElementById("themeToggle");
+      const root = document.documentElement;
+      const sunSvg = '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+      const moonSvg = '<svg class="icon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+      function paint() {
+        const dark = root.dataset.theme === "dark";
+        btn.innerHTML = dark ? (sunSvg + "<span>Light</span>") : (moonSvg + "<span>Dark</span>");
+        btn.setAttribute("aria-pressed", String(dark));
+      }
+      paint();
+      btn.addEventListener("click", () => {
+        const next = root.dataset.theme === "dark" ? "light" : "dark";
+        root.dataset.theme = next;
+        localStorage.setItem("simuide.learn.theme", next);
+        paint();
+      });
+    })();
+  </script>
 </body>
 </html>
