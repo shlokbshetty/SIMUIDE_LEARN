@@ -12,6 +12,11 @@ interface MenuDeps {
   cancelPlacing: () => void;
   setZoom: React.Dispatch<React.SetStateAction<number>>;
   toggleGrid: () => void;
+  toggleSnap: () => void;
+  toggleComponentPanel: () => void;
+  findComponent: () => void;
+  showExamples: () => void;
+  showAbout: () => void;
   toggleDarkMode: () => void;
   openSettings: () => void;
   openCloudDialog: () => void;
@@ -24,7 +29,7 @@ interface MenuDeps {
     exportBom: () => void;
     saveToCloud: () => void;
   };
-  build: { verify: () => void; upload: () => void; simulate: () => void; stopSimulation: () => void };
+  build: { verify: () => void; upload: () => void; simulate: () => void; stopSimulation: () => void; checkWiring: () => void };
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -76,6 +81,8 @@ export function useMenuActions(d: MenuDeps) {
     switch (action) {
       case 'New Project':
       case 'Close Project':
+        // Undo can't bring the old project back, so ask first.
+        if (!window.confirm('Start a new project? This replaces the current circuit and sketch.')) break;
         store().newProject();
         report('New project');
         break;
@@ -99,6 +106,12 @@ export function useMenuActions(d: MenuDeps) {
       case 'Zoom Out': d.setZoom((z) => Math.max(z - 10, 25)); break;
       case 'Fit to Window': window.dispatchEvent(new CustomEvent('simuide-reset-view')); break;
       case 'Show Grid': d.toggleGrid(); break;
+      case 'Snap to Grid': d.toggleSnap(); break;
+      case 'Component Panel': d.toggleComponentPanel(); break;
+      case 'Find Component...': d.findComponent(); break;
+      case 'Check Circuit': d.build.checkWiring(); break;
+      case 'Example Sketches...': d.showExamples(); break;
+      case 'About SimuIDE': d.showAbout(); break;
       case 'Serial Monitor': d.showSerial(); break;
       case 'Wire': startWire(); break;
       case 'Run Simulation': d.build.simulate(); break;
@@ -136,6 +149,7 @@ export function useMenuActions(d: MenuDeps) {
       if (key === 'g' && !typing) { e.preventDefault(); d.toggleGrid(); return; }
       if (!onCanvas) return; // the code editor has its own undo and clipboard
       if (key === 'h' && e.shiftKey) { e.preventDefault(); window.dispatchEvent(new CustomEvent('simuide-reset-view')); }
+      else if (key === 'f') { e.preventDefault(); d.findComponent(); }
       else if (key === '+' || key === '=') { e.preventDefault(); d.setZoom((z) => Math.min(z + 10, 300)); }
       else if (key === '-' || key === '_') { e.preventDefault(); d.setZoom((z) => Math.max(z - 10, 25)); }
       else if (key === 'z') { e.preventDefault(); undo(); }

@@ -571,7 +571,42 @@
       z-index: 8;
       filter: drop-shadow(0 8px 16px rgba(17, 21, 28, 0.18));
     }
+    .part-node.is-selected { outline: 2px dashed var(--accent); outline-offset: 4px; }
     .part-node.wire-mode { pointer-events: none; }
+    .part-rot-inner { display: flex; line-height: 0; transform-origin: center center; }
+    .part-inspector {
+      position: absolute;
+      z-index: 35;
+      width: 236px;
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      box-shadow: 0 10px 28px rgba(17, 21, 28, 0.16);
+      font-size: 12px;
+      overflow: hidden;
+    }
+    .part-inspector-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 11px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+    .part-inspector-body { padding: 10px 11px; display: flex; flex-direction: column; gap: 8px; }
+    .part-inspector-pins { display: flex; flex-wrap: wrap; gap: 4px; }
+    .part-inspector-pin {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
     .part-caption {
       position: absolute;
       left: 0;
@@ -1289,6 +1324,7 @@
       </div>
 
       <div class="topbar-actions">
+        <a class="btn" href="../../index.html" title="Open Free Sandbox">Sandbox</a>
         <button class="btn" id="themeToggle" type="button" aria-label="Toggle light or dark theme" style="width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;"></button>
         <span class="state-pill" id="execStatePill">Ready</span>
         <span class="meta-mono" id="simSpeedMeta">Idle</span>
@@ -1366,8 +1402,10 @@
             </div>
             <button class="btn btn-sm" id="undoBtn" type="button" title="Undo (Ctrl+Z)">Undo</button>
             <button class="btn btn-sm" id="redoBtn" type="button" title="Redo (Ctrl+Y)">Redo</button>
+            <button class="btn btn-sm" id="rotatePartBtn" type="button" title="Rotate selected part 90° (R)">Rotate</button>
             <button class="btn btn-sm" id="zoomOutBtn" type="button" title="Zoom out">-</button>
             <button class="btn btn-sm" id="zoomInBtn" type="button" title="Zoom in">+</button>
+            <button class="btn btn-sm" id="exportSvgBtn" type="button" title="Export wired schematic as SVG">Export SVG</button>
             <button class="btn btn-sm btn-tutorial" id="startTutorialBtn" type="button">Tutorial</button>
             <button class="btn btn-sm" id="resetLayoutBtn" type="button">Reset</button>
             <button class="btn btn-sm btn-warn" id="faultToggleBtn" type="button">Fault</button>
@@ -1580,7 +1618,11 @@
         canvasTool: "move",
         activeLang: "arduino-cpp",
         partPositions: {},
+        partRotations: {},
         partAttrOverrides: {},
+        selectedPartId: null,
+        inspectedPartId: null,
+        inspectedPos: null,
         userWires: {},
         undoStack: [],
         redoStack: [],
@@ -1684,8 +1726,10 @@
         toolProbeBtn: document.getElementById("toolProbeBtn"),
         undoBtn: document.getElementById("undoBtn"),
         redoBtn: document.getElementById("redoBtn"),
+        rotatePartBtn: document.getElementById("rotatePartBtn"),
         zoomOutBtn: document.getElementById("zoomOutBtn"),
         zoomInBtn: document.getElementById("zoomInBtn"),
+        exportSvgBtn: document.getElementById("exportSvgBtn"),
         startTutorialBtn: document.getElementById("startTutorialBtn"),
         resetLayoutBtn: document.getElementById("resetLayoutBtn"),
         canvasStage: document.getElementById("canvasStage"),
@@ -2055,7 +2099,8 @@
         const lesson = currentLesson();
         state.undoStack.push({
           wires: JSON.parse(JSON.stringify(state.userWires[lesson.id] || [])),
-          positions: JSON.parse(JSON.stringify(state.partPositions[lesson.id] || {}))
+          positions: JSON.parse(JSON.stringify(state.partPositions[lesson.id] || {})),
+          rotations: JSON.parse(JSON.stringify(state.partRotations[lesson.id] || {}))
         });
         if (state.undoStack.length > 40) state.undoStack.shift();
         state.redoStack = [];
@@ -2066,11 +2111,13 @@
         const lesson = currentLesson();
         state.redoStack.push({
           wires: JSON.parse(JSON.stringify(state.userWires[lesson.id] || [])),
-          positions: JSON.parse(JSON.stringify(state.partPositions[lesson.id] || {}))
+          positions: JSON.parse(JSON.stringify(state.partPositions[lesson.id] || {})),
+          rotations: JSON.parse(JSON.stringify(state.partRotations[lesson.id] || {}))
         });
         const prev = state.undoStack.pop();
         state.userWires[lesson.id] = prev.wires;
         state.partPositions[lesson.id] = prev.positions;
+        state.partRotations[lesson.id] = prev.rotations || {};
         state.selectedWireIdx = null;
         renderCanvas();
       }
@@ -2080,13 +2127,42 @@
         const lesson = currentLesson();
         state.undoStack.push({
           wires: JSON.parse(JSON.stringify(state.userWires[lesson.id] || [])),
-          positions: JSON.parse(JSON.stringify(state.partPositions[lesson.id] || {}))
+          positions: JSON.parse(JSON.stringify(state.partPositions[lesson.id] || {})),
+          rotations: JSON.parse(JSON.stringify(state.partRotations[lesson.id] || {}))
         });
         const next = state.redoStack.pop();
         state.userWires[lesson.id] = next.wires;
         state.partPositions[lesson.id] = next.positions;
+        state.partRotations[lesson.id] = next.rotations || {};
         state.selectedWireIdx = null;
         renderCanvas();
+      }
+
+      function rotateSelectedPart() {
+        const lesson = currentLesson();
+        const targetId = state.selectedPartId;
+        if (!targetId) {
+          addTutorMessage("tutor", "Click a component in Move mode first, then press Rotate (or R).");
+          return;
+        }
+        pushUndoSnapshot();
+        if (!state.partRotations[lesson.id]) state.partRotations[lesson.id] = {};
+        const cur = state.partRotations[lesson.id][targetId] || 0;
+        state.partRotations[lesson.id][targetId] = (cur + 90) % 360;
+        renderCanvas();
+      }
+
+      function rotatePinPoint(px, py, rotWrap, deg) {
+        const d = ((deg % 360) + 360) % 360;
+        if (!d || !rotWrap) return { x: px, y: py };
+        const w = rotWrap.offsetWidth || 0;
+        const h = rotWrap.offsetHeight || 0;
+        const cx = w / 2, cy = h / 2;
+        const dx = px - cx, dy = py - cy;
+        if (d === 90) return { x: cx - dy, y: cy + dx };
+        if (d === 180) return { x: cx - dx, y: cy - dy };
+        if (d === 270) return { x: cx + dy, y: cy - dx };
+        return { x: px, y: py };
       }
 
       function loadLesson(idx) {
@@ -2611,17 +2687,20 @@
       }
 
       function getAllPins() {
+        const lesson = currentLesson();
         const pins = [];
-        mountedNodes.forEach(({ part, compEl, wrap }) => {
+        mountedNodes.forEach(({ part, compEl, wrap, rotWrap }) => {
           const left = parseFloat(wrap.style.left || "0");
           const top = parseFloat(wrap.style.top || "0");
+          const rot = state.partRotations[lesson.id]?.[part.id] || 0;
           (compEl.pinInfo || []).forEach((p) => {
+            const rp = rotatePinPoint(p.x, p.y, rotWrap, rot);
             pins.push({
               componentId: part.id,
               partType: part.type,
               pinName: checkLessonWiring.lessonPin(part.type, p.name),
-              x: left + p.x,
-              y: top + p.y
+              x: left + rp.x,
+              y: top + rp.y
             });
           });
         });
@@ -2646,6 +2725,10 @@
           if (state.canvasTool !== "move" || state.tutorial.active) return;
           if (e.button !== 0) return;
           e.stopPropagation();
+          state.selectedPartId = part.id;
+          state.inspectedPartId = null;
+          document.querySelectorAll(".part-node.is-selected").forEach((n) => n.classList.remove("is-selected"));
+          wrap.classList.add("is-selected");
           pushUndoSnapshot();
           dragState = {
             lessonId,
@@ -2659,6 +2742,16 @@
           };
           wrap.classList.add("is-dragging");
           try { wrap.setPointerCapture?.(e.pointerId); } catch {}
+        });
+        wrap.addEventListener("contextmenu", (e) => {
+          if (state.tutorial.active) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const rect = el.canvasBoard.getBoundingClientRect();
+          state.selectedPartId = part.id;
+          state.inspectedPartId = part.id;
+          state.inspectedPos = { x: Math.min(rect.width - 250, Math.max(12, e.clientX - rect.left)), y: Math.min(rect.height - 180, Math.max(12, e.clientY - rect.top)) };
+          renderPartInspector();
         });
       }
 
@@ -3038,20 +3131,27 @@
 
         parts.forEach((part) => {
           const wrap = document.createElement("div");
-          wrap.className = "part-node" + ((state.canvasTool === "wire" || state.canvasTool === "probe") ? " wire-mode" : "");
+          wrap.className = "part-node"
+            + ((state.canvasTool === "wire" || state.canvasTool === "probe") ? " wire-mode" : "")
+            + (state.selectedPartId === part.id ? " is-selected" : "");
           wrap.style.display = "flex";
           wrap.style.touchAction = "none";
           wrap.style.lineHeight = "0";
           wrap.dataset.part = part.id;
           const pos = getPartPos(lesson.id, part);
+          const rot = state.partRotations[lesson.id]?.[part.id] || 0;
           wrap.style.left = `${pos.x}px`;
           wrap.style.top = `${pos.y}px`;
 
           const cap = document.createElement("div");
           cap.className = "part-caption";
           cap.style.lineHeight = "1.2";
-          cap.textContent = part.id;
+          cap.textContent = rot ? `${part.id} · ${rot}°` : part.id;
           wrap.appendChild(cap);
+
+          const rotWrap = document.createElement("div");
+          rotWrap.className = "part-rot-inner";
+          if (rot) rotWrap.style.transform = `rotate(${rot}deg)`;
 
           let compEl;
           if (part.type === "wokwi-breadboard-half") compEl = createCustomBreadboardSvg();
@@ -3102,10 +3202,12 @@
           }
 
           attachDraggable(wrap, part, lesson.id);
-          wrap.appendChild(compEl);
+          rotWrap.appendChild(compEl);
+          wrap.appendChild(rotWrap);
           el.partsLayer.appendChild(wrap);
-          mountedNodes.set(part.id, { part, compEl, wrap });
+          mountedNodes.set(part.id, { part, compEl, wrap, rotWrap });
         });
+        renderPartInspector();
 
         const syncDraw = () => {
           drawWires();
@@ -3142,9 +3244,63 @@
         const pins = entry.compEl.pinInfo || [];
         let found = pins.find((p) => p.name === pinName);
         if (!found) return null;
+        const lesson = currentLesson();
+        const rot = state.partRotations[lesson.id]?.[partId] || 0;
+        const rp = rotatePinPoint(found.x, found.y, entry.rotWrap, rot);
         const left = parseFloat(entry.wrap.style.left || "0");
         const top = parseFloat(entry.wrap.style.top || "0");
-        return { x: left + found.x, y: top + found.y, rect: getNodeRect(entry), partId };
+        return { x: left + rp.x, y: top + rp.y, rect: getNodeRect(entry), partId };
+      }
+
+      function renderPartInspector() {
+        const existing = document.getElementById("partInspectorPopover");
+        if (existing) existing.remove();
+        const lesson = currentLesson();
+        if (!state.inspectedPartId || !state.inspectedPos) return;
+        const entry = mountedNodes.get(state.inspectedPartId);
+        if (!entry) return;
+        const part = entry.part;
+        const pinNames = (entry.compEl?.pinInfo || []).map((p) => checkLessonWiring.lessonPin(part.type, p.name));
+        const box = document.createElement("div");
+        box.id = "partInspectorPopover";
+        box.className = "part-inspector";
+        box.style.left = `${state.inspectedPos.x}px`;
+        box.style.top = `${state.inspectedPos.y}px`;
+        const isRes = part.type === "wokwi-resistor";
+        const curVal = part.attrs?.value || "220";
+        box.innerHTML = `
+          <div class="part-inspector-head">
+            <span>${escapeHtml(part.id)} · ${escapeHtml(part.type.replace("wokwi-", ""))}</span>
+            <button type="button" id="closeInspectorBtn" style="border:0;background:none;cursor:pointer;color:inherit;font-size:15px;">×</button>
+          </div>
+          <div class="part-inspector-body">
+            ${pinNames.length ? `<div><div class="meta-mono" style="margin-bottom:4px;">Pins</div><div class="part-inspector-pins">${pinNames.map((n) => `<span class="part-inspector-pin">${escapeHtml(n)}</span>`).join("")}</div></div>` : ""}
+            ${isRes ? `<div><div class="meta-mono" style="margin-bottom:4px;">Resistance (Ω)</div><div style="display:flex;gap:4px;"><input id="inspectResInput" type="number" min="1" step="10" value="${escapeHtml(curVal)}" style="width:92px;padding:4px 6px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);font-family:var(--font-mono);" /><button id="applyInspectResBtn" type="button" class="btn btn-sm btn-primary">Set</button></div></div>` : ""}
+            <div style="display:flex;gap:6px;justify-content:space-between;padding-top:2px;">
+              <button type="button" id="inspectRotateBtn" class="btn btn-sm">Rotate 90°</button>
+              <button type="button" id="inspectRemoveBtn" class="btn btn-sm" style="color:var(--danger);">Unwire part</button>
+            </div>
+          </div>
+        `;
+        box.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+        el.canvasBoard.appendChild(box);
+        document.getElementById("closeInspectorBtn")?.addEventListener("click", () => { state.inspectedPartId = null; renderPartInspector(); });
+        document.getElementById("inspectRotateBtn")?.addEventListener("click", () => { rotateSelectedPart(); });
+        document.getElementById("inspectRemoveBtn")?.addEventListener("click", () => {
+          pushUndoSnapshot();
+          const prefix = part.id + ":";
+          state.userWires[lesson.id] = (state.userWires[lesson.id] || []).filter(([a, b]) => !a.startsWith(prefix) && !b.startsWith(prefix));
+          state.inspectedPartId = null;
+          renderCanvas();
+        });
+        document.getElementById("applyInspectResBtn")?.addEventListener("click", () => {
+          const val = Number(document.getElementById("inspectResInput")?.value);
+          if (Number.isFinite(val) && val > 0) {
+            if (!state.partAttrOverrides[lesson.id]) state.partAttrOverrides[lesson.id] = {};
+            state.partAttrOverrides[lesson.id][part.id] = { value: String(Math.round(val)) };
+            renderCanvas();
+          }
+        });
       }
 
       function drawWires() {
@@ -3920,8 +4076,29 @@
       el.toolProbeBtn.addEventListener("click", () => setCanvasTool("probe"));
       el.undoBtn.addEventListener("click", undoCanvas);
       el.redoBtn.addEventListener("click", redoCanvas);
+      el.rotatePartBtn?.addEventListener("click", rotateSelectedPart);
       el.zoomOutBtn.addEventListener("click", () => { state.manualZoom = Math.max(0.7, Number((state.manualZoom - 0.15).toFixed(2))); updateStageTransform(); });
       el.zoomInBtn.addEventListener("click", () => { state.manualZoom = Math.min(2.2, Number((state.manualZoom + 0.15).toFixed(2))); updateStageTransform(); });
+      el.exportSvgBtn?.addEventListener("click", () => {
+        const lesson = currentLesson();
+        const wiresMarkup = el.wiresOverlay.innerHTML;
+        const boxes = [];
+        mountedNodes.forEach(({ part, wrap }) => {
+          const x = parseFloat(wrap.style.left || "0");
+          const y = parseFloat(wrap.style.top || "0");
+          const w = wrap.offsetWidth || 60;
+          const h = wrap.offsetHeight || 40;
+          boxes.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#f8fafc" stroke="#191e25" stroke-width="1.2"/><text x="${x + 6}" y="${y + 14}" font-family="monospace" font-size="10" fill="#191e25">${escapeHtml(part.id)} (${escapeHtml(part.type)})</text>`);
+        });
+        const svgDoc = `<svg xmlns="http://www.w3.org/2000/svg" width="680" height="450" viewBox="0 0 680 450"><rect width="680" height="450" fill="#fcfcfa"/>${boxes.join("")}${wiresMarkup}</svg>`;
+        const blob = new Blob([svgDoc], { type: "image/svg+xml" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${lesson.id || "simuide-circuit"}.svg`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        addTutorMessage("tutor", `Exported ${lesson.id}.svg schematic.`);
+      });
 
       el.startTutorialBtn.addEventListener("click", () => { if (state.tutorial.active) stopTutorial(true); else startTutorial(); });
       el.coachExitBtn.addEventListener("click", () => stopTutorial(true));
@@ -3942,7 +4119,11 @@
         pushUndoSnapshot();
         const lesson = currentLesson();
         delete state.partPositions[lesson.id];
+        delete state.partRotations[lesson.id];
+        delete state.partAttrOverrides[lesson.id];
         delete state.userWires[lesson.id];
+        state.selectedPartId = null;
+        state.inspectedPartId = null;
         state.faultPlanted = false;
         initLessonWires(lesson);
         state.panX = 0; state.panY = 0; state.manualZoom = 1;
@@ -4191,7 +4372,14 @@
           renderCanvas();
           return;
         }
+        if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey &&
+            document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
+          rotateSelectedPart();
+          return;
+        }
         if (e.key === "Escape") {
+          state.inspectedPartId = null;
+          renderPartInspector();
           if (el.courseMapModal.classList.contains("is-open")) {
             el.courseMapModal.classList.remove("is-open");
           } else if (state.tutorial.active) stopTutorial(true);

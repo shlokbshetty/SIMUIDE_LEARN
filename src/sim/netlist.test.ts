@@ -39,8 +39,8 @@ describe('netlist', () => {
 
   it('ignores parts it does not support', () => {
     const uno = part('arduino-uno');
-    const lcd = part('lcd-16x2');
-    const nl = new Netlist([uno, lcd], [wire(uno, '5V', lcd, 'VCC')]);
-    expect(nl.net(lcd.id, 'VCC')).toBe(-1);
+    const esp = part('esp32');
+    const nl = new Netlist([uno, esp], [wire(uno, '5V', esp, 'VIN')]);
+    expect(nl.net(esp.id, 'VIN')).toBe(-1);
   });
 });

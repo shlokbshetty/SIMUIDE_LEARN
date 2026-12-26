@@ -499,12 +499,13 @@ function ComponentIcon({ type }: { type: string }) {
 }
 
 interface ComponentPanelProps {
+  searchRef?: React.Ref<HTMLInputElement>;
   selectedComponent: string | null;
   onSelectComponent: (type: string) => void;
   darkMode?: boolean;
 }
 
-export function ComponentPanel({ selectedComponent, onSelectComponent, darkMode }: ComponentPanelProps) {
+export function ComponentPanel({ selectedComponent, onSelectComponent, searchRef, darkMode }: ComponentPanelProps) {
   const dm = darkMode;
   const [search, setSearch] = useState('');
   const [openCategories, setOpenCategories] = useState<Set<string>>(new Set(['basic', 'ics']));
@@ -547,6 +548,9 @@ export function ComponentPanel({ selectedComponent, onSelectComponent, darkMode 
       return next;
     });
   };
+
+  // Show every match while searching, even in a collapsed category.
+  const isOpen = (id: string) => openCategories.has(id) || search !== '';
 
   const filteredCategories = categories.map(cat => ({
     ...cat,
@@ -594,6 +598,7 @@ export function ComponentPanel({ selectedComponent, onSelectComponent, darkMode 
         <div className={`flex items-center gap-2 h-[30px] border rounded-md px-2.5 focus-within:border-[#c84b14] transition-all duration-150 ${dm ? 'bg-[#252a32] border-white/10' : 'bg-white border-[#e1e3e2]'}`}>
           <Search size={12} className={`shrink-0 ${dm ? 'text-[#777]' : 'text-[#999]'}`} />
           <input
+            ref={searchRef}
             type="text"
             placeholder="Search components..."
             value={search}
@@ -618,14 +623,14 @@ export function ComponentPanel({ selectedComponent, onSelectComponent, darkMode 
               style={{ color: cat.accent, borderLeft: `3px solid ${cat.accent}` }}
               onClick={() => toggleCategory(cat.id)}
             >
-              {openCategories.has(cat.id) ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+              {isOpen(cat.id) ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
               <span className={dm ? 'text-[#999]' : 'text-[#555]'}>{cat.icon}</span>
               <span>{cat.label}</span>
               <span className={`ml-auto text-[10px] font-normal px-1.5 rounded ${dm ? 'text-[#777] bg-[#333]' : 'text-[#aaa] bg-white'}`}>{cat.items.length}</span>
             </button>
 
             {/* Component Items */}
-            {openCategories.has(cat.id) && (
+            {isOpen(cat.id) && (
               <div className={`py-1 ${dm ? 'bg-[#1e1e1e]' : 'bg-white'}`}>
                 {cat.items.map(item => (
                   <div

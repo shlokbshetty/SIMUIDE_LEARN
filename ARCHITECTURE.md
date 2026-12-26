@@ -32,7 +32,9 @@ flowchart LR
 
 1. **Single Project Model (`src/project/`):** `useProjectStore` holds parts (including `x`, `y`, `rotation`, `attrs`), wires, sketch files, clipboard, and undo/redo history. `.simuide.json` serialization (`src/project/serialize.ts`) also imports legacy canvas and cloud JSON formats.
 2. **Browser Simulation Engine (`src/sim/`):** Pure TypeScript with no DOM dependency (tested with Vitest):
-   - `parts.ts`: Electrical models for 12 supported part types (`arduino-uno`, `resistor`, `led`, `led-green`, `led-blue`, `led-yellow`, `pushbutton`, `potentiometer`, `buzzer`, `servo`, `breadboard`, `breadboard-half`).
+   - `parts.ts`: Electrical models for the 35 supported part types (`arduino-uno`, `resistor`, `led`, `led-green`, `led-blue`, `led-yellow`, `pushbutton`, `potentiometer`, `buzzer`, `servo`, `breadboard`, `breadboard-half`, `slide-switch`, `dip-switch-8`, `rgb-led`, `7seg`, `led-bar-graph`, `analog-joystick`, `rotary-encoder`, `membrane-keypad`, `photoresistor-sensor`, `ntc-sensor`, `gas-sensor`, `flame-sensor`, `sound-sensor`, `pir`, `hcsr04`, `dht22`, `neopixel`, `neopixel-matrix`, `lcd-16x2`, `lcd-20x4`, `ssd1306`, `ds1307`, `mpu6050`).
+   - `peripherals.ts`: Parts that react within a frame: pulse sensors, keypad scanning, the encoder, NeoPixels, the parallel LCD and the I²C bus.
+   - `devices.ts`: Register-level models of the HD44780, SSD1306, DS1307 and MPU6050.
    - `netlist.ts`: Groups connected pins across wires, breadboard strips/rails, and internal part links.
    - `solver.ts`: Nodal DC solver handling resistances, voltage sources, and piecewise LEDs.
    - `avr.ts`: `Atmega328p` wrapper around `avr8js` (GPIO, Timer0/1/2, ADC, USART0).

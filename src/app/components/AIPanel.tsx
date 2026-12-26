@@ -1,4 +1,8 @@
-import { Code2, PanelRightClose, Send, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Code2, PanelRightClose, Play, Send } from 'lucide-react';
+import { useProjectStore } from '../../project/projectStore';
+import { useSimulationStore } from '../../store/simulationStore';
+import { checkCircuit } from '../../sim/engine';
 
 interface AIPanelProps {
   onBuild?: () => void;
@@ -7,26 +11,116 @@ interface AIPanelProps {
   darkMode?: boolean;
 }
 
-/**
- * The AI assistant is switched off while the simulator underneath it is
- * rebuilt. The panel keeps its place and look so it can be turned back on.
- */
-export function AIPanel({ onBuild, collapsed, onToggleCollapse, darkMode }: AIPanelProps) {
+interface ChatMsg {
+  role: 'assistant' | 'user';
+  text: string;
+  code?: string;
+}
+
+function extractCppBlock(text: string): string | undefined {
+  const m = text.match(/```(?:cpp|c\+\+|arduino|ino)?\s*([\s\S]*?)```/i);
+  return m?.[1]?.trim() || undefined;
+}
+
+export function AIPanel({ onBuild, collapsed, onToggleCollapse, darkMode = false }: AIPanelProps) {
   const dm = darkMode;
+  const [geminiOnline, setGeminiOnline] = useState(false);
+  const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const [messages, setMessages] = useState<ChatMsg[]>([
+    { role: 'assistant', text: 'Ask about your sandbox circuit, pin wiring, or sketch code.' },
+  ]);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    fetch('/api/learn/health')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (mounted && d) setGeminiOnline(Boolean(d.geminiConfigured)); })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const sendPrompt = async (overrideText?: string) => {
+    const q = (overrideText ?? input).trim();
+    if (!q || sending) return;
+    setInput('');
+    setMessages((prev) => [...prev, { role: 'user', text: q }]);
+    setSending(true);
+
+    const store = useProjectStore.getState();
+    const main = store.files.find((f) => f.id === store.mainFileId);
+    const problems = checkCircuit(store.parts, store.wires);
+    const simProblems = useSimulationStore.getState().problems;
+    const allProblems = [...problems, ...simProblems];
+
+    if (geminiOnline) {
+      try {
+        const resp = await fetch('/api/tutor', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            question: q,
+            lesson: {
+              id: 'sandbox',
+              title: store.name || 'Free Sandbox',
+              board: store.parts.some((p) => p.type === 'esp32') ? 'ESP32' : 'Arduino Uno',
+              goal: 'Open sandbox circuit simulation',
+            },
+            context: {
+              parts: store.parts.map((p) => `${p.label} (${p.type})`),
+              wires: store.wires.map((w) => `${w.from.partId}:${w.from.pin} -> ${w.to.partId}:${w.to.pin}`),
+              code: main?.content || '',
+              problems: allProblems.map((p) => p.message),
+            },
+          }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data?.answer) {
+          setMessages((prev) => [...prev, { role: 'assistant', text: data.answer, code: extractCppBlock(data.answer) }]);
+          setSending(false);
+          return;
+        }
+      } catch {
+        // Fall through to honest deterministic local helper
+      }
+    }
+
+    // Honest local circuit summary when Gemini API key is not configured
+    const summary = store.parts.length === 0
+      ? 'No parts on canvas yet. Select or drag Arduino Uno, an LED, and a resistor from Components on the left.'
+      : allProblems.length > 0
+        ? `Circuit notes (${allProblems.length}): ${allProblems.map((p) => p.message).join(' ')}`
+        : `${store.parts.length} part(s) and ${store.wires.length} wire(s) on canvas. No wiring faults detected in static checks.${geminiOnline ? '' : ' Connect GEMINI_API_KEY in server/.env for natural-language tutoring.'}`;
+    setMessages((prev) => [...prev, { role: 'assistant', text: summary }]);
+    setSending(false);
+  };
+
+  const applyCodeToMain = (code: string) => {
+    const store = useProjectStore.getState();
+    const main = store.files.find((f) => f.id === store.mainFileId);
+    if (!main) return;
+    store.setFileContent(main.id, code);
+    setMessages((prev) => [...prev, { role: 'assistant', text: `Updated ${main.name} in the editor.` }]);
+  };
 
   if (collapsed) {
     return (
-      <div className={`shrink-0 flex flex-col items-center border-l w-[44px] transition-all duration-300 ${dm ? 'bg-[#0f0f10] border-[#222]' : 'bg-[#f8f9fa] border-[#e0e0e0]'}`}>
+      <div className={`shrink-0 flex flex-col items-center border-l w-[44px] transition-colors ${dm ? 'bg-[#1f232a] border-white/10' : 'bg-[#fcfcfa] border-[#e1e3e2]'}`}>
         <button
           onClick={onToggleCollapse}
-          className={`mt-4 w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-300 group relative ${dm ? 'hover:bg-[#222]' : 'hover:bg-[#eee]'}`}
-          title="Open AI assistant"
+          className={`mt-3 w-8 h-8 rounded-lg flex items-center justify-center transition-colors border ${dm ? 'border-white/10 hover:bg-white/10' : 'border-[#e1e3e2] bg-white hover:border-[#c84b14]'}`}
+          title="Open Pico assistant"
         >
-          <Sparkles size={20} className="text-blue-500 opacity-60 group-hover:scale-110 transition-transform" />
+          <img src="/curriculum/preview/assets/pico.png" alt="Pico" width="20" height="20" />
         </button>
         <div className="flex-1 flex items-center justify-center pt-4">
-          <p className={`text-[10px] font-bold tracking-[0.2em] whitespace-nowrap ${dm ? 'text-[#333]' : 'text-[#ccc]'}`} style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
-            AI ASSISTANT
+          <p className={`text-[10px] font-bold font-mono tracking-[0.2em] whitespace-nowrap ${dm ? 'text-[#64748b]' : 'text-[#94a3b8]'}`} style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
+            PICO TUTOR
           </p>
         </div>
       </div>
@@ -35,19 +129,20 @@ export function AIPanel({ onBuild, collapsed, onToggleCollapse, darkMode }: AIPa
 
   return (
     <div
-      className={`w-[320px] shrink-0 flex flex-col overflow-hidden shadow-2xl transition-all duration-300 ${dm ? 'bg-[#0f0f10] border-l border-[#222]' : 'bg-[#ffffff] border-l border-[#e5e7eb]'}`}
-      style={{ fontFamily: 'Outfit, Inter, system-ui, sans-serif' }}
+      className={`w-[310px] shrink-0 flex flex-col overflow-hidden border-l ${dm ? 'bg-[#1f232a] border-white/10 text-[#e2e8f0]' : 'bg-[#fcfcfa] border-[#e1e3e2] text-[#191e25]'}`}
     >
-      <div className={`flex items-center justify-between h-[56px] px-4 shrink-0 border-b ${dm ? 'border-[#222]' : 'border-[#f1f1f1]'}`}>
-        <div className="flex items-center gap-2.5">
-          <Sparkles size={20} className="text-blue-500 opacity-60" />
-          <div className="flex flex-col">
-            <span className={`text-[13px] font-bold tracking-tight ${dm ? 'text-white' : 'text-[#1a1a1b]'}`}>AI assistant</span>
-            <span className={`text-[9px] font-medium uppercase tracking-widest ${dm ? 'text-[#666]' : 'text-[#999]'}`}>Off</span>
+      <div className={`flex items-center justify-between h-[48px] px-3.5 shrink-0 border-b ${dm ? 'border-white/10 bg-[#181b20]' : 'border-[#e1e3e2] bg-white'}`}>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img src="/curriculum/preview/assets/pico.png" alt="" width="24" height="24" />
+          <div className="flex flex-col min-w-0">
+            <span className="text-[13px] font-bold tracking-tight" style={{ fontFamily: "'Manrope', 'DM Sans', sans-serif" }}>Pico Sandbox</span>
+            <span className={`text-[10px] font-mono truncate ${dm ? 'text-[#94a3b8]' : 'text-[#64748b]'}`}>
+              {geminiOnline ? 'Gemini connected' : 'Local check mode'}
+            </span>
           </div>
         </div>
         <button
-          className={`p-2 rounded-lg transition-all duration-200 ${dm ? 'hover:bg-[#222] text-[#888] hover:text-white' : 'hover:bg-[#f3f4f6] text-[#666] hover:text-[#111]'}`}
+          className={`p-1.5 rounded-md transition-colors ${dm ? 'hover:bg-white/10 text-[#94a3b8] hover:text-white' : 'hover:bg-[#eef0ef] text-[#64748b] hover:text-[#191e25]'}`}
           onClick={onToggleCollapse}
           title="Collapse"
         >
@@ -55,35 +150,67 @@ export function AIPanel({ onBuild, collapsed, onToggleCollapse, darkMode }: AIPa
         </button>
       </div>
 
-      <div className="flex-1 flex items-center justify-center px-6">
-        <p className={`text-[13px] leading-[1.6] text-center ${dm ? 'text-[#9ca3af]' : 'text-[#4b5563]'}`}>
-          The AI assistant is off while the simulator is rebuilt.
-        </p>
+      <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
+        {messages.map((m, i) => (
+          <div key={i} className={`rounded-lg px-3 py-2 text-[12px] leading-relaxed border ${
+            m.role === 'user'
+              ? (dm ? 'bg-[#252a32] border-white/10 ml-5' : 'bg-[#fff1ea] border-[#f3c4ae] ml-5 text-[#191e25]')
+              : (dm ? 'bg-[#181b20] border-white/10 mr-3' : 'bg-white border-[#e1e3e2] mr-3 text-[#191e25]')
+          }`}>
+            <p className="whitespace-pre-wrap">{m.text}</p>
+            {m.code && (
+              <button
+                onClick={() => applyCodeToMain(m.code!)}
+                className="mt-2 inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold bg-[#c84b14] text-white hover:bg-[#ae3f0f]"
+              >
+                <Play size={11} /> Apply code to sketch
+              </button>
+            )}
+          </div>
+        ))}
+        <div ref={endRef} />
       </div>
 
-      <div className={`p-4 mt-auto border-t space-y-4 ${dm ? 'border-[#222] bg-[#0f0f10]' : 'border-gray-100 bg-white'}`}>
-        <div className={`relative p-1 rounded-2xl opacity-60 ${dm ? 'bg-[#1a1a1c] ring-1 ring-white/5' : 'bg-gray-50 ring-1 ring-black/[0.05]'}`}>
-          <textarea
-            rows={1}
-            disabled
-            aria-disabled="true"
-            className={`w-full bg-transparent px-4 pt-3 pb-12 outline-none text-[13px] leading-relaxed resize-none cursor-not-allowed ${dm ? 'placeholder-gray-600' : 'placeholder-gray-400'}`}
-            placeholder="The AI assistant is off"
-            style={{ minHeight: '44px' }}
+      <div className={`p-3 border-t space-y-2.5 ${dm ? 'border-white/10 bg-[#181b20]' : 'border-[#e1e3e2] bg-white'}`}>
+        <div className="flex flex-wrap gap-1.5">
+          {['Check wiring', 'Explain circuit'].map((q) => (
+            <button
+              key={q}
+              onClick={() => sendPrompt(q)}
+              className={`text-[11px] px-2 py-1 rounded-md border font-medium transition-colors ${dm ? 'border-white/10 bg-[#252a32] text-[#cbd5e1] hover:border-[#f65b17]' : 'border-[#e1e3e2] bg-[#fcfcfa] text-[#475569] hover:border-[#c84b14] hover:text-[#191e25]'}`}
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+        <form
+          onSubmit={(e) => { e.preventDefault(); sendPrompt(); }}
+          className="flex items-center gap-1.5"
+        >
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask about wiring or code..."
+            className={`flex-1 rounded-md px-2.5 py-1.5 text-[12px] border outline-none focus:border-[#c84b14] ${dm ? 'bg-[#252a32] border-white/10 text-white placeholder-[#64748b]' : 'bg-[#fcfcfa] border-[#d0d5d3] text-[#191e25] placeholder-[#94a3b8]'}`}
           />
-          <button disabled className={`absolute bottom-3 right-3 p-2.5 rounded-xl ${dm ? 'bg-[#222] text-[#444]' : 'bg-gray-200 text-gray-400'}`}>
-            <Send size={16} />
-          </button>
-        </div>
-        <div className="flex gap-2 pb-2">
           <button
-            onClick={onBuild}
-            className={`flex-1 h-[38px] flex items-center justify-center gap-2 rounded-xl text-[12px] font-bold transition-all duration-300 ${dm ? 'bg-[#161618] border border-white/5 text-gray-400 hover:text-white hover:bg-[#222]' : 'bg-white border border-gray-200 text-gray-600 hover:text-blue-600 hover:border-blue-100 shadow-sm hover:shadow-md'}`}
+            type="submit"
+            disabled={sending || !input.trim()}
+            className="p-2 rounded-md bg-[#c84b14] text-white hover:bg-[#ae3f0f] disabled:opacity-45 transition-colors"
+            title="Send"
           >
-            <Code2 size={14} />
-            Build Project
+            <Send size={13} />
           </button>
-        </div>
+        </form>
+        <button
+          onClick={onBuild}
+          className={`w-full h-[32px] flex items-center justify-center gap-1.5 rounded-md border text-[12px] font-semibold transition-colors ${
+            dm ? 'bg-[#252a32] border-white/15 text-[#f1f4f9] hover:bg-white/10' : 'bg-[#fcfcfa] border-[#d0d5d3] text-[#191e25] hover:bg-[#eef0ef]'
+          }`}
+        >
+          <Code2 size={13} />
+          Verify Build
+        </button>
       </div>
     </div>
   );

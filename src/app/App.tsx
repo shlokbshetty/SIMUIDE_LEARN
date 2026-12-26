@@ -5,17 +5,20 @@ import { MainToolbar } from './components/MainToolbar';
 import { ComponentPanel } from './components/ComponentPanel';
 import { CircuitCanvas } from './components/CircuitCanvas';
 import { AIPanel } from './components/AIPanel';
+import { AboutDialog, ExamplesDialog } from './components/HelpDialogs';
 import { StatusBar } from './components/StatusBar';
 import { Editor } from './components/arduino-ide/Editor';
 import { BottomPanel } from './components/arduino-ide/BottomPanel';
 import { Sidebar } from './components/arduino-ide/Sidebar';
 import type { FileNode, OpenTab } from './components/arduino-ide/arduinoData';
+import { checkNewFile, checkRename, isIno, newFileContent } from '../project/fileNames';
+import type { ExampleSketch } from '../project/examples';
 import ArduinoToolbar from '../components/arduino/ArduinoToolbar';
 import LoadDialog from '../components/layout/LoadDialog';
 import { useArduinoStore } from '../store/arduinoStore';
 import { useSimulationStore } from '../store/simulationStore';
 import { useProjectStore } from '../project/projectStore';
-import { restoreAutosave, useAutosave, useProjectFiles } from './actions/useProjectFiles';
+import { restoreAutosave, restoreCloudLink, useAutosave, useProjectFiles } from './actions/useProjectFiles';
 import { useBuildActions } from './actions/useBuildActions';
 import { useMenuActions, type ActiveView } from './actions/useMenuActions';
 
@@ -23,7 +26,10 @@ type BottomTab = 'problems' | 'output' | 'serial';
 
 // Pick up where the last session left off.
 const restored = restoreAutosave();
-if (restored) useProjectStore.getState().loadProject(restored.project);
+if (restored) {
+  useProjectStore.getState().loadProject(restored.project);
+  useProjectStore.getState().setCloud(restoreCloudLink());
+}
 
 const extensionOf = (name: string) => name.split('.').pop()?.toLowerCase() ?? '';
 
@@ -36,6 +42,10 @@ export default function App() {
   const [coordinates, setCoordinates] = useState({ x: 0, y: 0 });
   const [aiPanelCollapsed, setAiPanelCollapsed] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
+  const [snapToGrid, setSnapToGrid] = useState(true);
+  const [partsPanelOpen, setPartsPanelOpen] = useState(true);
+  const [helpDialog, setHelpDialog] = useState<'examples' | 'about' | null>(null);
+  const partSearchRef = useRef<HTMLInputElement>(null);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('simuide-theme') === 'dark');
   const toggleDarkMode = useCallback(() => {
     setDarkMode((prev) => {
@@ -46,7 +56,6 @@ export default function App() {
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
-  const [bottomVisible, setBottomVisible] = useState(true);
   const [bottomTab, setBottomTab] = useState<BottomTab>('output');
   const [simError, setSimError] = useState<string | null>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -55,10 +64,12 @@ export default function App() {
   const files = useProjectStore((s) => s.files);
   const mainFileId = useProjectStore((s) => s.mainFileId);
   const partCount = useProjectStore((s) => s.parts.length);
+  const hasUno = useProjectStore((s) => s.parts.some((p) => p.type === 'arduino-uno'));
+  const bottomVisible = useArduinoStore((s) => s.consoleOpen);
+  const setBottomVisible = useArduinoStore((s) => s.setConsoleOpen);
   const outputLog = useArduinoStore((s) => s.outputLog);
   const busy = useArduinoStore((s) => s.compileStatus === 'running' || s.uploadStatus === 'running');
   const isSimulating = useSimulationStore((s) => s.isRunning);
-  const serialOutput = useSimulationStore((s) => s.serialOutput);
   const circuitProblems = useSimulationStore((s) => s.problems);
 
   useAutosave();
@@ -70,11 +81,12 @@ export default function App() {
   useEffect(() => {
     // Keep tabs in step with the files (e.g. after opening another project).
     const ids = new Set(files.map((f) => f.id));
-    setOpenFileIds((open) => {
-      const kept = open.filter((id) => ids.has(id));
-      return kept.length > 0 ? kept : [mainFileId];
-    });
-    setActiveFileId((id) => (id && ids.has(id) ? id : mainFileId));
+    // This runs on every keystroke, so only set what really changed.
+    const kept = openFileIds.filter((id) => ids.has(id));
+    if (kept.length === 0) setOpenFileIds([mainFileId]);
+    else if (kept.length < openFileIds.length) setOpenFileIds(kept);
+    if (!activeFileId || !ids.has(activeFileId)) setActiveFileId(mainFileId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- closing every tab must not reopen one
   }, [files, mainFileId]);
 
   const tabs: OpenTab[] = useMemo(() => openFileIds.flatMap((id) => {
@@ -104,18 +116,45 @@ export default function App() {
     });
   }, []);
 
-  const createFile = useCallback((name: string) => {
-    if (useProjectStore.getState().files.some((f) => f.name.toLowerCase() === name.toLowerCase())) {
-      setStatusMessage(`A file named ${name} already exists`);
-      return;
-    }
-    openFile(useProjectStore.getState().addFile(name).id);
+  /** Returns why the file can't be created, or null once it has been. */
+  const createFile = useCallback((typed: string): string | null => {
+    const project = useProjectStore.getState();
+    const checked = checkNewFile(typed, project.files);
+    if ('error' in checked) return checked.error;
+    openFile(project.addFile(checked.name, newFileContent(checked.name)).id);
+    return null;
   }, [openFile]);
+
+  const deleteFile = useCallback((id: string) => {
+    const file = useProjectStore.getState().files.find((f) => f.id === id);
+    if (!file || !window.confirm(`Delete ${file.name}? This can't be undone.`)) return;
+    closeTab(id);
+    useProjectStore.getState().deleteFile(id);
+    setStatusMessage(`Deleted ${file.name}`);
+  }, [closeTab]);
+  /** Returns why the file can't have that name, or null once it has it. */
+  const renameFile = useCallback((id: string, typed: string): string | null => {
+    const project = useProjectStore.getState();
+    const file = project.files.find((f) => f.id === id);
+    if (!file) return null;
+    const checked = checkRename(typed, file, project.files);
+    if ('error' in checked) return checked.error;
+    if (checked.name === file.name) return null;
+    project.renameFile(id, checked.name);
+    const used = project.files.some((f) => f.content.includes(`"${file.name}"`));
+    setStatusMessage(`Renamed ${file.name} to ${checked.name}${used ? '. Update the #include lines that use the old name' : ''}`);
+    return null;
+  }, []);
+  // The sketch can't build without its .ino, so the last one stays.
+  const canDeleteFile = useCallback((id: string) => {
+    const file = files.find((f) => f.id === id);
+    return !!file && files.length > 1 && (!isIno(file.name) || files.filter((f) => isIno(f.name)).length > 1);
+  }, [files]);
 
   // ── Actions ───────────────────────────────────────────────────────────────
   const report = setStatusMessage;
-  const showOutput = useCallback(() => { setBottomVisible(true); setBottomTab('output'); }, []);
-  const showProblems = useCallback(() => { setBottomVisible(true); setBottomTab('problems'); }, []);
+  const showOutput = useCallback(() => { setBottomVisible(true); setBottomTab('output'); }, [setBottomVisible]);
+  const showProblems = useCallback(() => { setBottomVisible(true); setBottomTab('problems'); }, [setBottomVisible]);
   const showError = useCallback((msg: string) => { setSimError(msg); setStatusMessage(`⚠ ${msg}`); }, []);
   const projectFiles = useProjectFiles(report);
   const build = useBuildActions({ report, showOutput, showProblems, showError });
@@ -135,14 +174,38 @@ export default function App() {
     cancelPlacing,
     setZoom,
     toggleGrid: () => setShowGrid((g) => !g),
-    toggleDarkMode: () => setDarkMode((d) => !d),
+    toggleSnap: () => setSnapToGrid((s) => !s),
+    toggleComponentPanel: () => {
+      // The panel belongs to the circuit view, so from the editor this always shows it.
+      if (activeView === 'simulation') setPartsPanelOpen((o) => !o);
+      else { setActiveView('simulation'); setPartsPanelOpen(true); }
+    },
+    findComponent: () => {
+      setActiveView('simulation');
+      setPartsPanelOpen(true);
+      setTimeout(() => partSearchRef.current?.select(), 0);
+    },
+    showExamples: () => setHelpDialog('examples'),
+    showAbout: () => setHelpDialog('about'),
+    toggleDarkMode,
     openSettings: () => setSettingsOpen(true),
     openCloudDialog: () => setLoadDialogOpen(true),
     showSerial: () => { setBottomVisible(true); setBottomTab('serial'); },
     files: projectFiles,
     build,
-  }), [report, activeView, cancelPlacing, projectFiles, build]);
+  }), [report, activeView, cancelPlacing, setBottomVisible, projectFiles, build, toggleDarkMode]);
   const { handleMenuAction, undo, redo, rotateSelection } = useMenuActions(menuDeps);
+
+  const loadExample = useCallback((example: ExampleSketch) => {
+    const project = useProjectStore.getState();
+    const main = project.files.find((f) => f.id === project.mainFileId);
+    if (!main || !window.confirm(`Replace the code in ${main.name} with the ${example.name} example?`)) return;
+    project.setFileContent(main.id, example.content);
+    openFile(main.id);
+    setActiveView('code-editor');
+    setHelpDialog(null);
+    setStatusMessage(`Loaded the ${example.name} example: ${example.description}`);
+  }, [openFile]);
 
   const selectLibPart = useCallback((type: string) => {
     setPlaceType(type);
@@ -175,7 +238,6 @@ export default function App() {
       isCompiling={busy}
       activeTab={bottomTab}
       onTabChange={setBottomTab}
-      serialOutput={serialOutput}
       darkMode={darkMode}
       circuitProblems={circuitProblems}
     />
@@ -212,13 +274,13 @@ export default function App() {
             <Settings size={14} />
           </button>
           {settingsOpen && (
-            <div className={`absolute right-0 top-full mt-1 w-[200px] rounded-lg shadow-xl z-[100] py-1 ${dm ? 'bg-[#2d2d30] border border-[#3c3c3c]' : 'bg-white border border-[#c0c0c0]'}`}>
+            <div className={`absolute right-0 top-full mt-1 w-[200px] rounded-xl shadow-xl z-[100] py-1.5 ${dm ? 'bg-[#1f232a] border border-white/15' : 'bg-white border border-[#e1e3e2]'}`}>
               <button onClick={() => setShowGrid((g) => !g)} className={menuItemClass}>
-                <Grid3X3 size={14} className={showGrid ? 'text-[#c84b14]' : dm ? 'text-[#666]' : 'text-[#888]'} />
+                <Grid3X3 size={14} className={showGrid ? 'text-[#c84b14]' : dm ? 'text-[#64748b]' : 'text-[#94a3b8]'} />
                 <span>{showGrid ? 'Hide Grid' : 'Show Grid'}</span>
               </button>
               <button onClick={toggleDarkMode} className={menuItemClass}>
-                {dm ? <Sun size={14} className="text-[#f59e0b]" /> : <Moon size={14} className="text-[#555]" />}
+                {dm ? <Sun size={14} className="text-[#f59e0b]" /> : <Moon size={14} className="text-[#475569]" />}
                 <span>{dm ? 'Light Mode' : 'Dark Mode'}</span>
               </button>
             </div>
@@ -226,7 +288,7 @@ export default function App() {
         </div>
       </div>
 
-      <MenuBar projectName={projectName} darkMode={darkMode} activeView={activeView} onViewChange={setActiveView} onMenuAction={handleMenuAction} />
+      <MenuBar projectName={projectName} darkMode={darkMode} activeView={activeView} onViewChange={setActiveView} checkedItems={{ 'Show Grid': showGrid, 'Snap to Grid': snapToGrid, 'Component Panel': partsPanelOpen }} onMenuAction={handleMenuAction} />
 
       <MainToolbar
         activeTool={activeTool}
@@ -246,7 +308,7 @@ export default function App() {
         onSaveProject={() => projectFiles.save()}
         darkMode={darkMode}
         activeView={activeView}
-        boardName={useProjectStore.getState().parts.some((p) => p.type === 'arduino-uno') ? 'Arduino Uno' : ''}
+        boardName={hasUno ? 'Arduino Uno' : ''}
       />
 
       <div className="flex flex-1 overflow-hidden">
@@ -255,10 +317,13 @@ export default function App() {
             onOpenFile={(node) => node.type === 'file' && openFile(node.id)}
             fileTree={fileTree}
             onCreateFile={createFile}
+            onDeleteFile={deleteFile}
+            canDeleteFile={canDeleteFile}
+            onRenameFile={renameFile}
             darkMode={darkMode}
           />
-        ) : (
-          <ComponentPanel selectedComponent={placeType} onSelectComponent={selectLibPart} darkMode={darkMode} />
+        ) : partsPanelOpen && (
+          <ComponentPanel selectedComponent={placeType} onSelectComponent={selectLibPart} searchRef={partSearchRef} darkMode={darkMode} />
         )}
 
         <div className="flex flex-col flex-1 overflow-hidden">
@@ -269,6 +334,7 @@ export default function App() {
                 zoom={zoom}
                 placeType={placeType}
                 showGrid={showGrid}
+                snapToGrid={snapToGrid}
                 darkMode={darkMode}
                 onZoomChange={setZoom}
                 onStatusChange={setStatusMessage}
@@ -294,7 +360,7 @@ export default function App() {
             </div>
           ) : (
             <>
-              <ArduinoToolbar />
+              <ArduinoToolbar darkMode={darkMode} />
               <div className="flex-1 overflow-hidden">
                 <Editor
                   tabs={tabs}
@@ -302,6 +368,7 @@ export default function App() {
                   onTabSelect={setActiveFileId}
                   onTabClose={closeTab}
                   onContentChange={(id, content) => useProjectStore.getState().setFileContent(id, content)}
+                  welcome={{ files, onNewProject: () => handleMenuAction('New Project'), onOpenProject: projectFiles.open, onOpenFile: openFile, onLoadExample: loadExample }}
                   darkMode={darkMode}
                 />
               </div>
@@ -313,10 +380,14 @@ export default function App() {
         <AIPanel onBuild={build.verify} collapsed={aiPanelCollapsed} onToggleCollapse={() => setAiPanelCollapsed((c) => !c)} darkMode={darkMode} />
       </div>
 
+      {helpDialog === 'examples' && <ExamplesDialog onPick={loadExample} onClose={() => setHelpDialog(null)} darkMode={darkMode} />}
+      {helpDialog === 'about' && <AboutDialog onClose={() => setHelpDialog(null)} darkMode={darkMode} />}
+
       <LoadDialog
         open={loadDialogOpen}
         onClose={() => setLoadDialogOpen(false)}
         onLoad={(id) => projectFiles.openFromCloud(id)}
+        darkMode={darkMode}
       />
 
       <StatusBar statusMessage={statusMessage} zoom={zoom} coordinates={coordinates} componentCount={partCount} darkMode={darkMode} />

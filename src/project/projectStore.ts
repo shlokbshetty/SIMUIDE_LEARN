@@ -11,7 +11,15 @@ export interface Clipboard {
   wires: Wire[];
 }
 
+/** The cloud copy this project was last saved to or opened from. */
+export interface CloudLink {
+  id: string;
+  name: string;
+}
+
 export interface ProjectState extends Project {
+  /** Not part of the project file: a file opened from disk has no cloud copy. */
+  cloud: CloudLink | null;
   /** Selected part ids. UI state: not saved and not part of undo history. */
   selectedIds: string[];
   past: CircuitSnapshot[];
@@ -50,6 +58,7 @@ export interface ProjectState extends Project {
   loadProject: (project: Project) => void;
   newProject: () => void;
   setName: (name: string) => void;
+  setCloud: (cloud: CloudLink | null) => void;
   getProject: () => Project;
 }
 
@@ -79,6 +88,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
   return {
     ...projectFields(starterProject()),
+    cloud: null,
     selectedIds: [],
     past: [],
     future: [],
@@ -252,9 +262,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       return true;
     },
 
-    loadProject: (project) => set({ ...projectFields(project), selectedIds: [], past: [], future: [] }),
+    loadProject: (project) => set({ ...projectFields(project), cloud: null, selectedIds: [], past: [], future: [] }),
     newProject: () => get().loadProject(emptyProject()),
     setName: (name) => set({ name }),
+    setCloud: (cloud) => set({ cloud }),
     getProject: () => projectFields(get()),
   };
 });

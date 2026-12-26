@@ -6,6 +6,8 @@ import {
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
+import { useSimulationStore } from "../../../store/simulationStore";
+import { BAUD_RATES } from "../../../sim/serial";
 
 type PanelTab = "problems" | "output" | "serial";
 
@@ -16,7 +18,6 @@ interface BottomPanelProps {
   isCompiling: boolean;
   activeTab: PanelTab;
   onTabChange: (tab: PanelTab) => void;
-  serialOutput?: string;
   darkMode?: boolean;
   /** Circuit problems from the wiring engine. */
   circuitProblems?: { level: "error" | "warning" | "info"; message: string; key: string }[];
@@ -24,10 +25,12 @@ interface BottomPanelProps {
 
 const LEVEL_COLOR = { error: "#F44747", warning: "#cca700", info: "#3794ff" } as const;
 
+const isProblem = (log: { type: string }) => log.type === 'error' || log.type === 'warning';
+
 function ProblemsTab({ logs, circuit, dm }: { logs: { type: string; text: string }[]; circuit: NonNullable<BottomPanelProps["circuitProblems"]>; dm: boolean }) {
   const problems = [
     ...circuit.map((c) => ({ level: c.level, text: c.message, key: c.key })),
-    ...logs.filter(l => l.type === 'error' || l.type === 'warning').map((l, i) => ({ level: l.type as "error" | "warning", text: l.text, key: `log-${i}` })),
+    ...logs.filter(isProblem).map((l, i) => ({ level: l.type as "error" | "warning", text: l.text, key: `log-${i}` })),
   ];
 
   if (problems.length === 0) {
@@ -60,37 +63,37 @@ function ProblemsTab({ logs, circuit, dm }: { logs: { type: string; text: string
 function OutputTab({
   logs,
   isCompiling,
+  dm,
 }: {
   logs: { type: string; text: string }[];
   isCompiling: boolean;
+  dm: boolean;
 }) {
   const bottomRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [logs]);
 
-  const COLOR: Record<string, string> = {
-    info: "#9CDCFE",
-    success: "#4EC9B0",
-    error: "#F44747",
-  };
+  const COLOR: Record<string, string> = dm
+    ? { info: "#7dd3fc", success: "#4ade80", warning: "#facc15", error: "#f87171", stderr: "#f87171" }
+    : { info: "#0369a1", success: "#15803d", warning: "#b45309", error: "#b91c1c", stderr: "#b91c1c" };
 
   return (
     <div
-      className="flex-1 overflow-y-auto p-2"
-      style={{ fontFamily: "'Consolas','Courier New',monospace", fontSize: "13px", scrollbarWidth: "thin", scrollbarColor: "#424242 transparent" }}
+      className="flex-1 overflow-y-auto p-2.5"
+      style={{ fontFamily: "'JetBrains Mono', 'Cascadia Code', Consolas, monospace", fontSize: "12.5px" }}
     >
       {logs.map((log, i) => (
-        <div key={i} style={{ color: COLOR[log.type] || "#cccccc", lineHeight: "20px" }}>
+        <div key={i} style={{ color: COLOR[log.type] || (dm ? "#e2e8f0" : "#191e25"), lineHeight: "20px" }}>
           {log.type === "success" && (
-            <span style={{ color: "#4EC9B0", marginRight: "6px" }}>✓</span>
+            <span style={{ color: COLOR.success, marginRight: "6px" }}>✓</span>
           )}
           {log.text}
         </div>
       ))}
       {isCompiling && (
-        <div style={{ color: "#9CDCFE" }} className="animate-pulse">
-          ▶ Compiling...
+        <div style={{ color: COLOR.info }}>
+          Compiling...
         </div>
       )}
       <div ref={bottomRef} />
@@ -98,63 +101,142 @@ function OutputTab({
   );
 }
 
-function SerialMonitorTab({ serialOutput }: { serialOutput?: string }) {
-  const [messages, setMessages] = useState<{ time: string; type: string; text: string }[]>([]);
+function TerminalTab() {
+  const [history, setHistory] = useState([
+    { type: "prompt", text: "$ " },
+    { type: "output", text: "Arduino IDE Terminal v2.3.2" },
+    { type: "output", text: "Type 'help' for available commands." },
+    { type: "prompt", text: "$ " },
+  ]);
   const [input, setInput] = useState("");
-  const [baud, setBaud] = useState("9600");
-  const [autoscroll, setAutoscroll] = useState(true);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  // Sync with live simulation output
-  const lastOutputRef = useRef("");
   useEffect(() => {
-    if (serialOutput && serialOutput !== lastOutputRef.current) {
-      const newChars = serialOutput.slice(lastOutputRef.current.length);
-      lastOutputRef.current = serialOutput;
-      
-      const now = new Date();
-      const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}.${String(now.getMilliseconds()).padStart(3, "0")}`;
-      
-      setMessages((m) => [...m, { time, type: "output", text: newChars }]);
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [history]);
+
+  const handleCommand = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" && input.trim()) {
+      const cmd = input.trim();
+      const responses: Record<string, string[]> = {
+        help: ["Available commands: help, clear, version, list-boards, list-ports"],
+        version: ["Arduino IDE v2.3.2 (VS Code Edition)"],
+        "list-boards": ["Arduino Uno", "Arduino Nano", "Arduino Mega 2560", "ESP32 Dev Module"],
+        "list-ports": ["COM3 (Arduino Uno)", "COM4", "/dev/ttyUSB0"],
+        clear: [],
+      };
+
+      if (cmd === "clear") {
+        setHistory([{ type: "prompt", text: "$ " }]);
+      } else {
+        const response = responses[cmd] || [`Command not found: ${cmd}`];
+        setHistory((h) => [
+          ...h,
+          { type: "input", text: cmd },
+          ...response.map((r) => ({ type: "output", text: r })),
+          { type: "prompt", text: "$ " },
+        ]);
+      }
+      setInput("");
     }
-  }, [serialOutput]);
+  };
+
+  return (
+    <div
+      className="flex-1 overflow-y-auto p-2 flex flex-col"
+      style={{
+        fontFamily: "'Consolas','Courier New',monospace",
+        fontSize: "13px",
+        scrollbarWidth: "thin",
+        scrollbarColor: "#424242 transparent",
+      }}
+    >
+      {history.map((h, i) => {
+        if (h.type === "prompt" && i === history.length - 1) {
+          return (
+            <div key={i} className="flex items-center">
+              <span style={{ color: "#73C991" }}>$ </span>
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleCommand}
+                className="flex-1 bg-transparent outline-none"
+                style={{ color: "#cccccc", fontSize: "13px", fontFamily: "inherit", caretColor: "#aeafad" }}
+                autoFocus
+              />
+            </div>
+          );
+        }
+        return (
+          <div key={i} style={{ color: h.type === "input" ? "#cccccc" : h.type === "prompt" ? "#73C991" : "#858585", lineHeight: "20px" }}>
+            {h.type === "prompt" && <span style={{ color: "#73C991" }}>$ </span>}
+            {h.text}
+          </div>
+        );
+      })}
+      <div ref={bottomRef} />
+    </div>
+  );
+}
+
+const LINE_ENDINGS = [
+  { label: "No line ending", value: "" },
+  { label: "New line", value: "\n" },
+  { label: "Carriage return", value: "\r" },
+  { label: "Both NL & CR", value: "\r\n" },
+];
+
+function formatTime(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number, width = 2) => String(n).padStart(width, "0");
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+}
+
+/** Drop the line ending and make other control characters visible. */
+const printable = (text: string) => text.replace(/\r?\n$/, "").replace(/[^\P{Cc}\t\n]/gu, "\ufffd");
+
+function SerialMonitorTab({ dm }: { dm: boolean }) {
+  const { isRunning, serialLog, monitorBaud, sketchBaud, setMonitorBaud, sendSerial, clearSerial } = useSimulationStore();
+  const [input, setInput] = useState("");
+  const [lineEnding, setLineEnding] = useState("\n");
+  const [autoscroll, setAutoscroll] = useState(true);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const baudMismatch = isRunning && sketchBaud !== null && sketchBaud !== monitorBaud;
 
   useEffect(() => {
     if (autoscroll) bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, autoscroll]);
+  }, [serialLog, autoscroll]);
 
   const sendMessage = () => {
-    if (!input.trim()) return;
-    const now = new Date();
-    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}.${String(now.getMilliseconds()).padStart(3, "0")}`;
-    setMessages((m) => [...m, { time, type: "sent", text: `> ${input}` }]);
+    if (!isRunning) return;
+    sendSerial(input, lineEnding);
     setInput("");
   };
 
-  const TYPE_COLORS: Record<string, string> = {
-    info: "#75BEFF",
-    output: "#cccccc",
-    error: "#F44747",
-    sent: "#73C991",
-  };
+  const controlBg = dm ? "#1f232a" : "#fcfcfa";
+  const borderCol = dm ? "rgba(255,255,255,0.1)" : "#e1e3e2";
+  const selectBg = dm ? "#252a32" : "#ffffff";
+  const selectBorder = dm ? "1px solid rgba(255,255,255,0.15)" : "1px solid #d0d5d3";
+  const textCol = dm ? "#e2e8f0" : "#191e25";
+  const mutedCol = dm ? "#94a3b8" : "#64748b";
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
       {/* Controls */}
       <div
-        className="flex items-center gap-2 px-2 py-1 flex-shrink-0"
-        style={{ borderBottom: "1px solid #1e1e1e", background: "#252526" }}
+        className="flex items-center gap-2 px-3 py-1.5 flex-shrink-0"
+        style={{ borderBottom: `1px solid ${borderCol}`, background: controlBg }}
       >
         <div className="flex items-center gap-1">
-          <span style={{ fontSize: "11px", color: "#858585" }}>Baud:</span>
+          <span style={{ fontSize: "11px", color: mutedCol }}>Baud:</span>
           <select
-            value={baud}
-            onChange={(e) => setBaud(e.target.value)}
-            className="bg-transparent outline-none"
-            style={{ fontSize: "11px", color: "#cccccc", border: "1px solid #555", background: "#3c3c3c", padding: "1px 4px" }}
+            value={monitorBaud}
+            onChange={(e) => setMonitorBaud(Number(e.target.value))}
+            className="outline-none rounded"
+            style={{ fontSize: "11px", color: textCol, border: selectBorder, background: selectBg, padding: "2px 6px" }}
           >
-            {["300", "1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200"].map((b) => (
-              <option key={b} value={b} style={{ background: "#252526" }}>
+            {BAUD_RATES.map((b) => (
+              <option key={b} value={b} style={{ background: selectBg }}>
                 {b}
               </option>
             ))}
@@ -165,15 +247,33 @@ function SerialMonitorTab({ serialOutput }: { serialOutput?: string }) {
             type="checkbox"
             checked={autoscroll}
             onChange={(e) => setAutoscroll(e.target.checked)}
-            style={{ accentColor: "#007acc" }}
+            style={{ accentColor: "#c84b14" }}
           />
-          <span style={{ fontSize: "11px", color: "#858585" }}>Autoscroll</span>
+          <span style={{ fontSize: "11px", color: mutedCol }}>Autoscroll</span>
         </label>
+        <select
+          value={lineEnding}
+          onChange={(e) => setLineEnding(e.target.value)}
+          className="outline-none rounded"
+          style={{ fontSize: "11px", color: textCol, border: selectBorder, background: selectBg, padding: "2px 6px" }}
+          title="Added to the end of each message you send"
+        >
+          {LINE_ENDINGS.map((l) => (
+            <option key={l.label} value={l.value} style={{ background: selectBg }}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+        {baudMismatch && (
+          <span style={{ fontSize: "11px", color: dm ? "#facc15" : "#b45309", fontWeight: 500 }}>
+            The sketch uses {sketchBaud} baud. Select it to read the output.
+          </span>
+        )}
         <div className="flex-1" />
         <button
-          onClick={() => setMessages([])}
-          className="flex items-center gap-1 px-2 py-0.5 hover:bg-[#3c3c3c] rounded"
-          style={{ fontSize: "11px", color: "#858585" }}
+          onClick={clearSerial}
+          className={`flex items-center gap-1 px-2 py-0.5 rounded ${dm ? "hover:bg-white/10" : "hover:bg-[#eef0ef]"}`}
+          style={{ fontSize: "11px", color: mutedCol }}
           title="Clear"
         >
           <Trash2 size={12} /> Clear
@@ -181,46 +281,48 @@ function SerialMonitorTab({ serialOutput }: { serialOutput?: string }) {
       </div>
       {/* Messages */}
       <div
-        className="flex-1 overflow-y-auto px-2 py-1"
+        className="flex-1 overflow-y-auto px-3 py-1.5"
         style={{
-          fontFamily: "'Consolas','Courier New',monospace",
-          fontSize: "13px",
-          scrollbarWidth: "thin",
-          scrollbarColor: "#424242 transparent",
+          fontFamily: "'JetBrains Mono', 'Cascadia Code', Consolas, monospace",
+          fontSize: "12.5px",
         }}
       >
-        {messages.map((msg, i) => (
-          <div key={i} className="flex gap-2" style={{ lineHeight: "20px" }}>
-            <span style={{ color: "#555", flexShrink: 0, minWidth: "90px" }}>{msg.time}</span>
-            <span style={{ color: TYPE_COLORS[msg.type] || "#cccccc" }}>{msg.text}</span>
+        {serialLog.map((entry) => (
+          <div key={entry.id} className="flex gap-2" style={{ lineHeight: "20px" }}>
+            <span style={{ color: mutedCol, flexShrink: 0, minWidth: "90px" }}>{formatTime(entry.time)}</span>
+            <span style={{ color: entry.type === "sent" ? (dm ? "#4ade80" : "#15803d") : textCol, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+              {entry.type === "sent" ? `> ${entry.text}` : printable(entry.text)}
+            </span>
           </div>
         ))}
         <div ref={bottomRef} />
       </div>
       {/* Input */}
       <div
-        className="flex items-center gap-2 px-2 py-1 flex-shrink-0"
-        style={{ borderTop: "1px solid #1e1e1e", background: "#252526" }}
+        className="flex items-center gap-2 px-3 py-1.5 flex-shrink-0"
+        style={{ borderTop: `1px solid ${borderCol}`, background: controlBg }}
       >
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-          placeholder="Send message..."
-          className="flex-1 bg-transparent outline-none"
+          disabled={!isRunning}
+          placeholder={isRunning ? "Send message..." : "Start the simulation to send messages"}
+          className="flex-1 outline-none rounded-md"
           style={{
-            fontSize: "13px",
-            color: "#cccccc",
-            fontFamily: "'Consolas','Courier New',monospace",
-            border: "1px solid #555",
-            background: "#3c3c3c",
-            padding: "2px 8px",
+            fontSize: "12.5px",
+            color: textCol,
+            fontFamily: "'JetBrains Mono', 'Cascadia Code', Consolas, monospace",
+            border: selectBorder,
+            background: selectBg,
+            padding: "4px 10px",
           }}
         />
         <button
           onClick={sendMessage}
-          className="flex items-center gap-1 px-3 py-1 rounded"
-          style={{ background: "#007acc", color: "white", fontSize: "12px" }}
+          disabled={!isRunning}
+          className="flex items-center gap-1 px-3 py-1 rounded-md disabled:opacity-45 font-semibold"
+          style={{ background: "#c84b14", color: "white", fontSize: "12px" }}
         >
           <Send size={12} /> Send
         </button>
@@ -236,15 +338,15 @@ export function BottomPanel({
   isCompiling,
   activeTab,
   onTabChange,
-  serialOutput,
-  darkMode = true,
+  darkMode = false,
   circuitProblems = [],
 }: BottomPanelProps) {
   if (!isVisible) return null;
   const dm = darkMode;
+  const problemCount = circuitProblems.length + compileLogs.filter(isProblem).length;
 
   const tabs: { id: PanelTab; label: string }[] = [
-    { id: "problems", label: circuitProblems.length ? `Problems (${circuitProblems.length})` : "Problems" },
+    { id: "problems", label: problemCount ? `Problems (${problemCount})` : "Problems" },
     { id: "output", label: "Output" },
     { id: "serial", label: "Serial Monitor" },
   ];
@@ -252,24 +354,24 @@ export function BottomPanel({
   return (
     <div
       className="flex flex-col"
-      style={{ background: dm ? "#1e1e1e" : "#ffffff", borderTop: dm ? "1px solid #333" : "1px solid #d0d0d0" }}
+      style={{ background: dm ? "#181b20" : "#ffffff", borderTop: dm ? "1px solid rgba(255,255,255,0.1)" : "1px solid #e1e3e2" }}
     >
       {/* Panel Header */}
       <div
         className="flex items-center flex-shrink-0"
-        style={{ background: dm ? "#252526" : "#f0f0f0", borderBottom: dm ? "1px solid #1e1e1e" : "1px solid #d0d0d0", height: "35px" }}
+        style={{ background: dm ? "#1f232a" : "#fcfcfa", borderBottom: dm ? "1px solid rgba(255,255,255,0.1)" : "1px solid #e1e3e2", height: "36px" }}
       >
         <div className="flex items-end h-full">
           {tabs.map((t) => (
             <button
               key={t.id}
               onClick={() => onTabChange(t.id)}
-              className="px-4 h-full text-sm transition-colors relative"
+              className="px-4 h-full text-sm transition-colors relative font-medium"
               style={{
                 fontSize: "12px",
-                color: activeTab === t.id ? (dm ? "#cccccc" : "#333") : (dm ? "#858585" : "#888"),
-                borderBottom: activeTab === t.id ? "1px solid #007acc" : "1px solid transparent",
-                background: activeTab === t.id ? (dm ? "#1e1e1e" : "#ffffff") : "transparent",
+                color: activeTab === t.id ? (dm ? "#f1f4f9" : "#191e25") : (dm ? "#94a3b8" : "#64748b"),
+                borderBottom: activeTab === t.id ? "2px solid #c84b14" : "2px solid transparent",
+                background: activeTab === t.id ? (dm ? "#181b20" : "#ffffff") : "transparent",
               }}
             >
               {t.label}
@@ -280,8 +382,8 @@ export function BottomPanel({
         <div className="flex items-center px-2 gap-1">
           <button
             onClick={onClose}
-            className={`flex items-center justify-center rounded ${dm ? 'hover:bg-[#3c3c3c]' : 'hover:bg-[#e0e0e0]'}`}
-            style={{ width: "20px", height: "20px", color: dm ? "#858585" : "#888" }}
+            className={`flex items-center justify-center rounded ${dm ? 'hover:bg-white/10' : 'hover:bg-[#eef0ef]'}`}
+            style={{ width: "22px", height: "22px", color: dm ? "#94a3b8" : "#64748b" }}
             title="Close Panel"
           >
             <X size={14} />
@@ -292,8 +394,8 @@ export function BottomPanel({
       {/* Panel Content */}
       <div className="flex flex-col overflow-hidden" style={{ height: "200px" }}>
         {activeTab === "problems" && <ProblemsTab logs={compileLogs} circuit={circuitProblems} dm={dm} />}
-        {activeTab === "output" && <OutputTab logs={compileLogs} isCompiling={isCompiling} />}
-        {activeTab === "serial" && <SerialMonitorTab serialOutput={serialOutput} />}
+        {activeTab === "output" && <OutputTab logs={compileLogs} isCompiling={isCompiling} dm={dm} />}
+        {activeTab === "serial" && <SerialMonitorTab dm={dm} />}
       </div>
     </div>
   );

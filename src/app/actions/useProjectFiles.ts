@@ -1,11 +1,12 @@
 import { useCallback, useEffect } from 'react';
 import JSZip from 'jszip';
-import { useProjectStore } from '../../project/projectStore';
+import { useProjectStore, type CloudLink } from '../../project/projectStore';
 import { fromJSON, parseProject, PROJECT_FILE_EXTENSION, stringifyProject, toJSON, type LoadResult } from '../../project/serialize';
 import { loadCircuit, saveCircuit } from '../../api/circuits';
 import { downloadBlob, downloadText, fileNameFor, pickTextFile } from './browserFiles';
 
 const AUTOSAVE_KEY = 'simuide-project';
+const CLOUD_LINK_KEY = 'simuide-cloud-link';
 const AUTOSAVE_DELAY_MS = 500;
 
 /** Restore the last session's project from local storage, if there is one. */
@@ -18,16 +19,30 @@ export function restoreAutosave(): LoadResult | null {
   }
 }
 
+/** The cloud copy the restored project belongs to, so saving again updates it. */
+export function restoreCloudLink(): CloudLink | null {
+  try {
+    const link = JSON.parse(localStorage.getItem(CLOUD_LINK_KEY) ?? 'null');
+    return typeof link?.id === 'string' && typeof link.name === 'string' ? { id: link.id, name: link.name } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Keeps a copy of the project in local storage as it changes. */
 export function useAutosave(): void {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = useProjectStore.subscribe((s, prev) => {
-      if (s.parts === prev.parts && s.wires === prev.wires && s.files === prev.files && s.name === prev.name) return;
+      if (s.parts === prev.parts && s.wires === prev.wires && s.files === prev.files && s.name === prev.name
+        && s.cloud === prev.cloud) return;
       clearTimeout(timer);
       timer = setTimeout(() => {
         try {
-          localStorage.setItem(AUTOSAVE_KEY, stringifyProject(useProjectStore.getState().getProject()));
+          const store = useProjectStore.getState();
+          localStorage.setItem(AUTOSAVE_KEY, stringifyProject(store.getProject()));
+          if (store.cloud) localStorage.setItem(CLOUD_LINK_KEY, JSON.stringify(store.cloud));
+          else localStorage.removeItem(CLOUD_LINK_KEY);
         } catch {
           // Storage full or blocked: the project still lives in memory.
         }
@@ -35,6 +50,18 @@ export function useAutosave(): void {
     });
     return () => { clearTimeout(timer); unsubscribe(); };
   }, []);
+}
+
+/** The same name updates the project's cloud copy; a new name makes a separate one, like Save As. */
+export async function saveProjectToCloud(name: string): Promise<'updated' | 'created'> {
+  const before = useProjectStore.getState();
+  before.setName(name);
+  const existing = before.cloud?.name === name ? before.cloud : null;
+  const { id } = await saveCircuit({ _id: existing?.id, projectName: name, project: toJSON(useProjectStore.getState().getProject()) });
+  // Another project may have been opened while this one was being saved.
+  const now = useProjectStore.getState();
+  if (now.mainFileId === before.mainFileId && now.cloud === before.cloud) now.setCloud({ id, name });
+  return id === existing?.id ? 'updated' : 'created';
 }
 
 /** Save, open and export actions. All of them go through serialize.ts. */
@@ -95,10 +122,8 @@ export function useProjectFiles(report: (msg: string) => void) {
     const store = useProjectStore.getState();
     const name = window.prompt('Project name:', store.name);
     if (!name) return;
-    store.setName(name);
     try {
-      await saveCircuit({ projectName: name, project: toJSON(useProjectStore.getState().getProject()) });
-      report('Project saved to the cloud');
+      report(await saveProjectToCloud(name) === 'updated' ? 'Cloud copy updated' : 'Project saved to the cloud');
     } catch (err) {
       report(`Cloud save failed: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -108,6 +133,7 @@ export function useProjectFiles(report: (msg: string) => void) {
     try {
       const { circuit } = await loadCircuit(id);
       apply(fromJSON(circuit), `"${circuit.projectName}"`);
+      useProjectStore.getState().setCloud({ id, name: circuit.projectName });
     } catch (err) {
       report(`Could not open the cloud project: ${err instanceof Error ? err.message : String(err)}`);
     }

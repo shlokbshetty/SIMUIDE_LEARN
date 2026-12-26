@@ -8,7 +8,7 @@ import type { Part } from '../project/types';
 /** An electrical element between this part's pins. */
 export type Element =
   | { kind: 'R'; a: string; b: string; ohms: number }
-  | { kind: 'LED'; anode: string; cathode: string; vf: number }
+  | { kind: 'LED'; anode: string; cathode: string; vf: number; /** Which LED of a part that has several. */ segment?: string }
   /** A fixed voltage behind a series resistance (a supply pin or a driven output). */
   | { kind: 'V'; pin: string; volts: number; ohms: number; source: SourceTag };
 
@@ -20,8 +20,10 @@ export type McuPinMode = 'low' | 'high' | 'input' | 'pullup';
 
 export interface PartContext {
   part: Part;
-  /** Runtime input: button pressed (1/0) or potentiometer position (0–1). */
+  /** Main runtime input: button pressed (1/0), potentiometer position (0–1) or switch bits. */
   input: number;
+  /** Another runtime input of the part, e.g. a joystick's "x", or `fallback` until it is set. */
+  channel: (name: string, fallback?: number) => number;
   /** Uno only: the mode of each digital/analog pin. */
   mcuPin: (name: string) => McuPinMode;
 }
@@ -59,6 +61,12 @@ const LED_COLOR_BY_TYPE: Record<string, string> = { led: 'red', 'led-green': 'gr
 
 export function ledColor(part: Part): string {
   return part.attrs.color ?? LED_COLOR_BY_TYPE[part.type] ?? 'red';
+}
+
+/** A numeric part setting such as a sensor's temperature. */
+export function numberAttr(part: Part, attr: string, fallback: number): number {
+  const n = parseFloat(part.attrs[attr] ?? '');
+  return Number.isFinite(n) ? n : fallback;
 }
 
 // ── Definitions ────────────────────────────────────────────────────────────
@@ -154,10 +162,209 @@ function breadboard(type: string, cols: number): PartDef {
   return { type, pins, links, elements: () => [] };
 }
 
+const SWITCH_OHMS = 0.01;
+const closed = (a: string, b: string): Element => ({ kind: 'R', a, b, ohms: SWITCH_OHMS });
+
+const slideSwitch: PartDef = {
+  type: 'slide-switch',
+  pins: ['1', '2', '3'],
+  links: [],
+  // The middle pin is the common one; the handle joins it to the side it is on.
+  elements: ({ input }) => [closed('2', input ? '3' : '1')],
+};
+
+const EIGHT = [1, 2, 3, 4, 5, 6, 7, 8];
+const dipSwitch: PartDef = {
+  type: 'dip-switch-8',
+  pins: EIGHT.flatMap((n) => [`${n}a`, `${n}b`]),
+  links: [],
+  // `input` has one bit per switch.
+  elements: ({ input }) => EIGHT.filter((n) => input & (1 << (n - 1))).map((n) => closed(`${n}a`, `${n}b`)),
+};
+
+const rgbLed: PartDef = {
+  type: 'rgb-led',
+  pins: ['R', 'G', 'B', 'COM'],
+  links: [],
+  elements: () => [
+    { kind: 'LED', anode: 'R', cathode: 'COM', vf: LED_VF.red, segment: 'R' },
+    { kind: 'LED', anode: 'G', cathode: 'COM', vf: LED_VF.green, segment: 'G' },
+    { kind: 'LED', anode: 'B', cathode: 'COM', vf: LED_VF.blue, segment: 'B' },
+  ],
+};
+
+/** In the order the display element takes them. */
+export const SEVEN_SEGMENTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'DP'];
+const sevenSegment: PartDef = {
+  type: '7seg',
+  pins: [...SEVEN_SEGMENTS, 'COM.1', 'COM.2'],
+  links: [['COM.1', 'COM.2']],
+  elements: () => SEVEN_SEGMENTS.map((s) => ({ kind: 'LED', anode: s, cathode: 'COM.1', vf: LED_VF.red, segment: s })),
+};
+
+export const BAR_SEGMENTS = Array.from({ length: 10 }, (_, i) => String(i + 1));
+const barGraph: PartDef = {
+  type: 'led-bar-graph',
+  pins: BAR_SEGMENTS.flatMap((n) => [`A${n}`, `C${n}`]),
+  links: [],
+  elements: () => BAR_SEGMENTS.map((n) => ({ kind: 'LED', anode: `A${n}`, cathode: `C${n}`, vf: LED_VF.red, segment: n })),
+};
+
+/** A voltage divider that puts `pin` at `fraction` of the way from `low` to `high`. */
+const divider = (high: string, pin: string, low: string, fraction: number, total = 10_000): Element[] => [
+  { kind: 'R', a: high, b: pin, ohms: Math.max(1, (1 - fraction) * total) },
+  { kind: 'R', a: pin, b: low, ohms: Math.max(1, fraction * total) },
+];
+/** A logic output that pulls its pin to one supply rail or the other. */
+const logicOut = (pin: string, high: boolean, vcc = 'VCC', gnd = 'GND'): Element => ({ kind: 'R', a: pin, b: high ? vcc : gnd, ohms: 100 });
+/** What a powered module draws. */
+const load = (vcc = 'VCC', gnd = 'GND', ohms = 2000): Element => ({ kind: 'R', a: vcc, b: gnd, ohms });
+
+const joystick: PartDef = {
+  type: 'analog-joystick',
+  pins: ['VCC', 'VERT', 'HORZ', 'SEL', 'GND'],
+  links: [],
+  elements: ({ channel }) => [
+    ...divider('VCC', 'HORZ', 'GND', channel('x', 0.5)),
+    ...divider('VCC', 'VERT', 'GND', channel('y', 0.5)),
+    ...(channel('sel') ? [closed('SEL', 'GND')] : []),
+  ],
+};
+
+/** Photoresistor: 50 kΩ at 10 lux, falling as the light rises (GL5528). */
+const LDR_OHMS_10_LUX = 50_000;
+const LDR_GAMMA = 0.7;
+const LDR_PULLUP_OHMS = 2000;
+const NTC_BETA = 3950;
+const NTC_OHMS_25C = 10_000;
+/** MQ-2 LPG curve: ppm = 574.25 · (Rs/R0)^-2.222. */
+const MQ2 = { r0: 10_000, load: 5000, a: 574.25, b: -2.222 };
+
+/** Where each sensor's analog output sits between GND (0) and VCC (1). */
+const ANALOG_FRACTION: Record<string, (part: Part) => number> = {
+  'photoresistor-sensor': (p) => {
+    const ldr = LDR_OHMS_10_LUX * Math.pow(10 / Math.max(0.1, numberAttr(p, 'lux', 500)), LDR_GAMMA);
+    return ldr / (ldr + LDR_PULLUP_OHMS);
+  },
+  'ntc-sensor': (p) => {
+    const ntc = NTC_OHMS_25C * Math.exp(NTC_BETA * (1 / (numberAttr(p, 'temperature', 24) + 273.15) - 1 / 298.15));
+    return ntc / (ntc + NTC_OHMS_25C);
+  },
+  'gas-sensor': (p) => {
+    const rs = MQ2.r0 * Math.pow(Math.max(1, numberAttr(p, 'ppm', 100)) / MQ2.a, 1 / MQ2.b);
+    return MQ2.load / (MQ2.load + rs);
+  },
+  // Infrared from a flame pulls the output down.
+  'flame-sensor': (p) => 1 - 0.95 * (numberAttr(p, 'flame', 0) / 100),
+  'sound-sensor': (p) => numberAttr(p, 'level', 5) / 100,
+};
+
+/** Sensors whose digital output is HIGH while the analog one is above half. The gas sensor's is the other way round. */
+const digitalHigh = (part: Part) => {
+  const above = ANALOG_FRACTION[part.type](part) > 0.5;
+  return part.type === 'gas-sensor' ? !above : above;
+};
+
+/** Whether an analog sensor is detecting something, i.e. its signal LED is lit. */
+export const sensorActive = (part: Part) =>
+  part.type in ANALOG_FRACTION && (part.type === 'sound-sensor' ? digitalHigh(part) : !digitalHigh(part));
+
+const analogSensor = (type: string, analog: string, digital?: string): PartDef => ({
+  type,
+  pins: ['VCC', 'GND', analog, ...(digital ? [digital] : [])],
+  links: [],
+  elements: ({ part }) => [
+    ...divider('VCC', analog, 'GND', ANALOG_FRACTION[type](part)),
+    ...(digital ? [logicOut(digital, digitalHigh(part)), load()] : []),
+  ],
+});
+
+const pir: PartDef = {
+  type: 'pir',
+  pins: ['VCC', 'OUT', 'GND'],
+  links: [],
+  elements: ({ channel }) => [logicOut('OUT', channel('motion') > 0), load()],
+};
+
+// ── Parts whose timing or protocol lives in peripherals.ts ─────────────────
+
+const KEYPAD_LINES = [1, 2, 3, 4];
+export const keypadChannel = (row: number, column: number) => `R${row + 1}C${column + 1}`;
+const keypad: PartDef = {
+  type: 'membrane-keypad',
+  pins: KEYPAD_LINES.flatMap((n) => [`R${n}`, `C${n}`]),
+  links: [],
+  elements: ({ channel }) => KEYPAD_LINES.flatMap((r) => KEYPAD_LINES
+    .filter((c) => channel(keypadChannel(r - 1, c - 1)))
+    .map((c): Element => ({ kind: 'R', a: `R${r}`, b: `C${c}`, ohms: 100 }))),
+};
+
+const encoder: PartDef = {
+  type: 'rotary-encoder',
+  pins: ['CLK', 'DT', 'SW', 'VCC', 'GND'],
+  links: [],
+  // The module has a pull-up on each contact; the contacts close to GND.
+  elements: ({ channel }) => ['CLK', 'DT', 'SW'].flatMap((pin): Element[] => [
+    { kind: 'R', a: 'VCC', b: pin, ohms: 10_000 },
+    ...(channel(pin) ? [closed(pin, 'GND')] : []),
+  ]),
+};
+
+const ultrasonic: PartDef = {
+  type: 'hcsr04',
+  pins: ['VCC', 'TRIG', 'ECHO', 'GND'],
+  links: [],
+  elements: ({ channel }) => [logicOut('ECHO', channel('echo') > 0), load()],
+};
+
+const dht22: PartDef = {
+  type: 'dht22',
+  pins: ['VCC', 'SDA', 'GND'],
+  links: [],
+  // Open-drain: it only ever pulls the data line low.
+  elements: ({ channel }) => [load(), ...(channel('low') ? [{ kind: 'R', a: 'SDA', b: 'GND', ohms: 50 } as Element] : [])],
+};
+
+/** A part that only draws power as far as the circuit is concerned. */
+const powered = (type: string, vcc: string, gnd: string, others: string[]): PartDef => ({
+  type, pins: [vcc, gnd, ...others], links: [], elements: () => [load(vcc, gnd)],
+});
+const LCD_PINS = ['V0', 'RS', 'RW', 'E', 'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'A', 'K'];
+
+/** Supply pins of the parts that only work when powered, and the least they run on. */
+export const POWER_PINS: Record<string, { vcc: string[]; gnd: string; volts: number }> = {
+  'photoresistor-sensor': { vcc: ['VCC'], gnd: 'GND', volts: 3 },
+  'gas-sensor': { vcc: ['VCC'], gnd: 'GND', volts: 3 },
+  'flame-sensor': { vcc: ['VCC'], gnd: 'GND', volts: 3 },
+  'sound-sensor': { vcc: ['VCC'], gnd: 'GND', volts: 3 },
+  hcsr04: { vcc: ['VCC'], gnd: 'GND', volts: 4.5 },
+  dht22: { vcc: ['VCC'], gnd: 'GND', volts: 3 },
+  neopixel: { vcc: ['VDD'], gnd: 'VSS', volts: 3 },
+  'neopixel-matrix': { vcc: ['VCC'], gnd: 'GND', volts: 3 },
+  'lcd-16x2': { vcc: ['VDD'], gnd: 'VSS', volts: 4.5 },
+  'lcd-20x4': { vcc: ['VDD'], gnd: 'VSS', volts: 4.5 },
+  ssd1306: { vcc: ['VIN', '3V3'], gnd: 'GND', volts: 3 },
+  ds1307: { vcc: ['5V'], gnd: 'GND', volts: 4.5 },
+  mpu6050: { vcc: ['VCC'], gnd: 'GND', volts: 3 },
+};
+
 const DEFS: PartDef[] = [
   uno,
   led('led'), led('led-green'), led('led-blue'), led('led-yellow'),
   resistor, pushbutton, potentiometer, buzzer, servo,
+  slideSwitch, dipSwitch, rgbLed, sevenSegment, barGraph, joystick, pir, keypad, encoder, ultrasonic, dht22,
+  analogSensor('photoresistor-sensor', 'AO', 'DO'),
+  analogSensor('ntc-sensor', 'OUT'),
+  analogSensor('gas-sensor', 'AOUT', 'DOUT'),
+  analogSensor('flame-sensor', 'AOUT', 'DOUT'),
+  analogSensor('sound-sensor', 'AOUT', 'DOUT'),
+  powered('neopixel', 'VDD', 'VSS', ['DIN', 'DOUT']),
+  powered('neopixel-matrix', 'VCC', 'GND', ['DIN', 'DOUT']),
+  powered('lcd-16x2', 'VDD', 'VSS', LCD_PINS),
+  powered('lcd-20x4', 'VDD', 'VSS', LCD_PINS),
+  powered('ssd1306', 'VIN', 'GND', ['DATA', 'CLK', 'DC', 'RST', 'CS', '3V3']),
+  powered('ds1307', '5V', 'GND', ['SDA', 'SCL', 'SQW']),
+  powered('mpu6050', 'VCC', 'GND', ['INT', 'AD0', 'XCL', 'XDA', 'SDA', 'SCL']),
   breadboard('breadboard', 63), breadboard('breadboard-half', 30),
 ];
 

@@ -1,50 +1,24 @@
 import { useEffect, useRef } from 'react';
 import type { Part } from '../../project/types';
 import { useSimulationStore } from '../../store/simulationStore';
-import { isLed } from '../../sim/parts';
-
-type WokwiEl = HTMLElement & {
-  value?: number | boolean;
-  brightness?: number;
-  angle?: number;
-  hasSignal?: boolean;
-  led13?: boolean;
-  ledPower?: boolean;
-  ledTX?: boolean;
-  ledRX?: boolean;
-};
-
-const POT_MAX = 1023;
+import { bindInputs, showOutputs } from './partIo';
 
 /**
  * Connects the Wokwi elements on the canvas to the running simulation:
- * button and knob events go in, LED/servo/buzzer state comes out. Elements are
+ * switch and knob events go in, lights, displays and movement come out. Elements are
  * updated directly, without re-rendering React.
  */
 export function useSimBinding(elements: React.MutableRefObject<Map<string, HTMLElement>>, parts: Part[], soundOn: boolean) {
   const isRunning = useSimulationStore((s) => s.isRunning);
 
-  // Inputs: buttons and potentiometers.
+  // Inputs: buttons, knobs and switches.
   useEffect(() => {
     if (!isRunning) return;
     const { setInput } = useSimulationStore.getState();
-    const cleanups: (() => void)[] = [];
-    for (const part of parts) {
-      const el = elements.current.get(part.id) as WokwiEl | undefined;
-      if (!el) continue;
-      if (part.type === 'pushbutton') {
-        const press = () => setInput(part.id, 1);
-        const release = () => setInput(part.id, 0);
-        el.addEventListener('button-press', press);
-        el.addEventListener('button-release', release);
-        cleanups.push(() => { el.removeEventListener('button-press', press); el.removeEventListener('button-release', release); });
-      } else if (part.type === 'potentiometer') {
-        const knob = () => setInput(part.id, Number(el.value ?? 0) / POT_MAX);
-        knob();
-        el.addEventListener('input', knob);
-        cleanups.push(() => el.removeEventListener('input', knob));
-      }
-    }
+    const cleanups = parts.flatMap((part) => {
+      const el = elements.current.get(part.id);
+      return el ? [bindInputs(part, el, setInput)] : [];
+    });
     return () => cleanups.forEach((c) => c());
   }, [isRunning, parts, elements]);
 
@@ -53,23 +27,8 @@ export function useSimBinding(elements: React.MutableRefObject<Map<string, HTMLE
     const apply = () => {
       const { view } = useSimulationStore.getState();
       for (const part of parts) {
-        const el = elements.current.get(part.id) as WokwiEl | undefined;
-        if (!el) continue;
-        if (isLed(part.type)) {
-          const b = view.leds[part.id] ?? 0;
-          el.value = b > 0;
-          el.brightness = b > 0 ? Math.max(0.15, b) : 0;
-        } else if (part.type === 'servo' && view.servos[part.id] !== undefined) {
-          el.angle = view.servos[part.id];
-        } else if (part.type === 'buzzer') {
-          el.hasSignal = (view.buzzers[part.id] ?? 0) > 0;
-        } else if (part.type === 'arduino-uno') {
-          const u = view.unos[part.id];
-          el.ledPower = Boolean(u?.power);
-          el.led13 = Boolean(u?.l);
-          el.ledTX = Boolean(u?.tx);
-          el.ledRX = Boolean(u?.rx);
-        }
+        const el = elements.current.get(part.id);
+        if (el) showOutputs(part, el, view);
       }
     };
     apply();

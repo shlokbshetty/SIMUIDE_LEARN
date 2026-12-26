@@ -71,16 +71,16 @@ export function ValueEditor({ part, x, y, darkMode = false, onApply, onClose }: 
   return (
     <div className="absolute z-50" style={{ left: x, top: y }} onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
       <div
-        className={`rounded-lg shadow-xl min-w-[220px] border ${dm ? 'bg-[#252526] border-[#444]' : 'bg-[#f8f8f8] border-[#c0c0c0]'}`}
-        style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}
+        className={`rounded-xl shadow-xl min-w-[228px] border ${dm ? 'bg-[#1f232a] border-white/15' : 'bg-white border-[#e1e3e2]'}`}
+        style={{ fontFamily: "'DM Sans', system-ui, sans-serif" }}
       >
         <div
-          className={`flex items-center justify-between px-3 py-2 border-b rounded-t-lg ${dm ? 'bg-[#2d2d30] border-[#444]' : 'bg-gradient-to-b from-[#e8e8ea] to-[#dcdcde] border-[#d0d0d0]'}`}
+          className={`flex items-center justify-between px-3 py-2 border-b rounded-t-xl ${dm ? 'bg-[#252a32] border-white/10' : 'bg-[#fcfcfa] border-[#e1e3e2]'}`}
         >
-          <span className={`text-[11px] font-semibold ${dm ? 'text-[#ccc]' : 'text-[#333]'}`}>{part.label} — {part.type}</span>
+          <span className={`text-[11.5px] font-semibold font-mono ${dm ? 'text-[#f1f4f9]' : 'text-[#191e25]'}`}>{part.label} · {part.type}</span>
         </div>
         <div className="px-3 py-3">
-          <label className={`text-[11px] mb-1.5 block font-medium ${dm ? 'text-[#999]' : 'text-[#666]'}`}>{info.label}</label>
+          <label className={`text-[11px] mb-1.5 block font-medium ${dm ? 'text-[#94a3b8]' : 'text-[#64748b]'}`}>{info.label}</label>
           <div className="flex items-center gap-1.5">
             <input
               type="text"
@@ -91,27 +91,27 @@ export function ValueEditor({ part, x, y, darkMode = false, onApply, onClose }: 
                 if (e.key === 'Escape') onClose();
                 e.stopPropagation();
               }}
-              className={`border rounded px-2 py-1 text-[12px] w-[90px] focus:outline-none focus:border-[#0078d7] focus:ring-1 focus:ring-[#0078d7]/30 ${dm ? 'bg-[#3c3c3c] border-[#555] text-[#eee]' : 'bg-white border-[#c0c0c0] text-[#1a1a1a]'}`}
+              className={`border rounded-md px-2 py-1 text-[12px] w-[92px] font-mono focus:outline-none focus:border-[#c84b14] ${dm ? 'bg-[#252a32] border-white/15 text-[#f1f4f9]' : 'bg-[#fcfcfa] border-[#d0d5d3] text-[#191e25]'}`}
               autoFocus
             />
             <select
               value={unit}
               onChange={(e) => setUnit(Number(e.target.value))}
               onKeyDown={(e) => e.stopPropagation()}
-              className={`border rounded px-1.5 py-1 text-[12px] focus:outline-none focus:border-[#0078d7] font-mono cursor-pointer ${dm ? 'bg-[#3c3c3c] border-[#555] text-[#eee]' : 'bg-white border-[#c0c0c0] text-[#1a1a1a]'}`}
+              className={`border rounded-md px-1.5 py-1 text-[12px] focus:outline-none focus:border-[#c84b14] font-mono cursor-pointer ${dm ? 'bg-[#252a32] border-white/15 text-[#f1f4f9]' : 'bg-[#fcfcfa] border-[#d0d5d3] text-[#191e25]'}`}
             >
               {info.units.map((u, i) => <option key={u.symbol} value={i}>{u.symbol}</option>)}
             </select>
           </div>
         </div>
-        <div className={`flex justify-end gap-1.5 px-3 py-2 border-t rounded-b-lg ${dm ? 'bg-[#1e1e1e] border-[#444]' : 'bg-[#f0f0f0] border-[#e0e0e0]'}`}>
+        <div className={`flex justify-end gap-1.5 px-3 py-2 border-t rounded-b-xl ${dm ? 'bg-[#181b20] border-white/10' : 'bg-[#fcfcfa] border-[#e1e3e2]'}`}>
           <button
             onClick={onClose}
-            className={`text-[11px] px-3 py-1 rounded border transition-colors ${dm ? 'border-[#555] bg-[#3c3c3c] hover:bg-[#4a4a4a] text-[#ccc]' : 'border-[#c0c0c0] bg-white hover:bg-[#f0f0f0] text-[#555]'}`}
+            className={`text-[11.5px] px-3 py-1 rounded-md border font-medium transition-colors ${dm ? 'border-white/15 bg-[#252a32] hover:bg-white/10 text-[#cbd5e1]' : 'border-[#d0d5d3] bg-white hover:bg-[#eef0ef] text-[#475569]'}`}
           >
             Cancel
           </button>
-          <button onClick={apply} className="text-[11px] px-3 py-1 rounded bg-[#0078d7] text-white hover:bg-[#006abc] transition-colors">Apply</button>
+          <button onClick={apply} className="text-[11.5px] px-3 py-1 rounded-md font-semibold bg-[#c84b14] text-white hover:bg-[#ae3f0f] transition-colors">Apply</button>
         </div>
       </div>
     </div>

@@ -5,6 +5,10 @@ const PREFIX: Record<string, string> = {
   resistor: 'R', potentiometer: 'RV', capacitor: 'C',
   led: 'D', 'led-green': 'D', 'led-blue': 'D', 'led-yellow': 'D', 'rgb-led': 'D',
   pushbutton: 'SW', 'slide-switch': 'SW', buzzer: 'BZ', servo: 'SRV',
+  'dip-switch-8': 'SW', 'membrane-keypad': 'KP', 'analog-joystick': 'JS', 'rotary-encoder': 'ENC',
+  '7seg': 'DS', 'led-bar-graph': 'DS', 'lcd-16x2': 'DS', 'lcd-20x4': 'DS', ssd1306: 'DS', neopixel: 'NP', 'neopixel-matrix': 'NP',
+  'photoresistor-sensor': 'S', 'ntc-sensor': 'S', 'gas-sensor': 'S', 'flame-sensor': 'S', 'sound-sensor': 'S', pir: 'S',
+  hcsr04: 'S', dht22: 'S', mpu6050: 'S', ds1307: 'RTC',
   breadboard: 'BB', 'breadboard-half': 'BB',
 };
 

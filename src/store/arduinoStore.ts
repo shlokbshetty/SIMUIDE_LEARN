@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { ArduinoPort, ArduinoBoard, BuildStatus, OutputLine } from "../types/arduino";
 import { ensureArduinoServerReachable, fetchPorts, compileSketch, uploadSketch, KNOWN_BOARDS } from "../api/arduino";
+import { classifyStderr } from "./buildLog";
 
 let lineIdCounter = 0;
 function makeLines(text: string, type: OutputLine["type"]): OutputLine[] {
@@ -29,6 +30,7 @@ interface ArduinoStore {
 
     // Output log
     outputLog: OutputLine[];
+    /** Whether the bottom panel is showing. */
     consoleOpen: boolean;
 
     // Last compiled hex for simulation
@@ -42,6 +44,7 @@ interface ArduinoStore {
     upload: (files: string | { name: string; content: string }[]) => Promise<boolean>;
     clearLog: () => void;
     addLog: (text: string, type: OutputLine["type"]) => void;
+    setConsoleOpen: (open: boolean) => void;
     toggleConsole: () => void;
 }
 
@@ -56,13 +59,14 @@ export const useArduinoStore = create<ArduinoStore>((set, get) => ({
     uploadStatus: "idle",
     portsLoading: false,
     outputLog: [],
-    consoleOpen: false,
+    consoleOpen: true,
 
     lastCompiledHex: null,
 
     setSelectedBoard: (board) => set({ selectedBoard: board }),
     setSelectedPort: (port) => set({ selectedPort: port }),
 
+    setConsoleOpen: (open) => set({ consoleOpen: open }),
     toggleConsole: () => set((s) => ({ consoleOpen: !s.consoleOpen })),
 
     clearLog: () => set({ outputLog: [] }),
@@ -118,20 +122,21 @@ export const useArduinoStore = create<ArduinoStore>((set, get) => ({
             await ensureArduinoServerReachable();
             const res = await compileSketch(files, selectedBoard.fqbn);
             if (res.output) addLines(res.output, "stdout");
-            if (res.error) addLines(res.error, "stderr");
+            const errorEntries = classifyStderr(res.error ?? "", res.success);
+            errorEntries.forEach((e) => addLines(e.text, e.type));
 
             if (res.success) {
                 addLines("✓ Compiled successfully.", "success");
                 set({ compileStatus: "success", lastCompiledHex: res.hex || null });
                 return true;
             } else {
-                addLines("✗ Compilation failed.", "stderr");
+                addLines("✗ Compilation failed.", errorEntries.length ? "stderr" : "error");
                 set({ compileStatus: "error", lastCompiledHex: null });
                 return false;
             }
         } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
-            addLines(`✗ Server error: ${msg}`, "stderr");
+            addLines(`✗ Server error: ${msg}`, "error");
             set({ compileStatus: "error" });
             return false;
         }
@@ -145,7 +150,7 @@ export const useArduinoStore = create<ArduinoStore>((set, get) => ({
             set((s) => ({ outputLog: [...s.outputLog, ...makeLines(text, type)] }));
 
         if (!selectedPort) {
-            addLines("✗ No port selected. Please select a port and try again.", "stderr");
+            addLines("✗ No port selected. Please select a port and try again.", "error");
             set({ uploadStatus: "error" });
             return false;
         }
@@ -159,20 +164,21 @@ export const useArduinoStore = create<ArduinoStore>((set, get) => ({
             await ensureArduinoServerReachable();
             const res = await uploadSketch(files, selectedBoard.fqbn, selectedPort);
             if (res.output) addLines(res.output, "stdout");
-            if (res.error) addLines(res.error, "stderr");
+            const errorEntries = classifyStderr(res.error ?? "", res.success);
+            errorEntries.forEach((e) => addLines(e.text, e.type));
 
             if (res.success) {
                 addLines("✓ Upload complete! Your sketch is running.", "success");
                 set({ uploadStatus: "success" });
                 return true;
             } else {
-                addLines("✗ Upload failed.", "stderr");
+                addLines("✗ Upload failed.", errorEntries.length ? "stderr" : "error");
                 set({ uploadStatus: "error" });
                 return false;
             }
         } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
-            addLines(`✗ Server error: ${msg}`, "stderr");
+            addLines(`✗ Server error: ${msg}`, "error");
             set({ uploadStatus: "error" });
             return false;
         }

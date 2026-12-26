@@ -154,7 +154,7 @@ export function findNearestPin(pos: { x: number; y: number }, pins: CanvasPin[])
 /** Wokwi-style wire colour from the pins it joins. */
 export function wireColorFor(a: string, b: string): string {
   const names = [a.toUpperCase(), b.toUpperCase()];
-  if (names.some((n) => n === 'GND' || n.startsWith('GND.') || n.startsWith('TN') || n.startsWith('BN'))) return '#000000';
-  if (names.some((n) => ['VCC', '5V', '3.3V', 'VIN', 'V+'].includes(n))) return '#ff0000';
+  if (names.some((n) => n === 'GND' || n === 'VSS' || n.startsWith('GND.') || n.startsWith('TN') || n.startsWith('BN'))) return '#000000';
+  if (names.some((n) => ['VCC', 'VDD', '5V', '3.3V', '3V3', 'VIN', 'V+'].includes(n))) return '#ff0000';
   return '#1b9e1b';
 }
