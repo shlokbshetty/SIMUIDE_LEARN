@@ -1,26 +1,28 @@
 version: '3.8'
 
 services:
-  # Development web application with hot reload
+  # Development stack: Vite dev server (5173) + Express API with arduino-cli (3000)
   web-dev:
     build:
       context: .
       dockerfile: Dockerfile.dev
-    container_name: gemini-hackathon-dev
+    container_name: simuide-dev
     ports:
       - "5173:5173"
+      - "3000:3000"
     volumes:
       - .:/app
       - /app/node_modules
+      - /app/server/node_modules
     environment:
       NODE_ENV: development
       VITE_HOST: 0.0.0.0
     restart: unless-stopped
     networks:
-      - gemini-network-dev
+      - simuide-network-dev
     stdin_open: true
     tty: true
 
 networks:
-  gemini-network-dev:
+  simuide-network-dev:
     driver: bridge
