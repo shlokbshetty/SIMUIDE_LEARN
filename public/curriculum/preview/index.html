@@ -1472,6 +1472,7 @@
             </div>
           </div>
 
+          <div class="lab-footer">
           <div class="spotlight-coach" id="spotlightCoach" aria-live="polite">
             <div class="coach-progress-track">
               <div class="coach-progress-fill" id="coachProgressFill" style="transform: scaleX(0.15);"></div>
@@ -1486,17 +1487,23 @@
                 <div class="coach-top-controls">
                   <button class="coach-btn" id="coachPrevBtn" type="button">Back</button>
                   <button class="coach-btn" id="coachZoomBtn" type="button">Macro 1.9x</button>
-                  <button class="coach-btn coach-btn-primary" id="coachExitBtn" type="button">Exit (Esc)</button>
+                  <button class="coach-btn coach-btn-primary" id="coachExitBtn" type="button" title="Exit guide (Esc)">Exit</button>
                 </div>
-              </div>
-              <div class="coach-why-row">
-                <p class="coach-why" id="coachWhy">Wire reason.</p>
-                <span class="coach-feedback" id="coachFeedback"></span>
               </div>
             </div>
           </div>
 
-          <div class="canvas-interactive-bar">
+          <button class="btn" id="readingsToggle" type="button" aria-expanded="false" aria-controls="labReadings">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>
+            <span>Readings &amp; controls</span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+          </button>
+          </div>
+          <div class="canvas-interactive-bar" id="labReadings" hidden>
+            <div class="coach-why-row">
+              <p class="coach-why" id="coachWhy"></p>
+              <span class="coach-feedback" id="coachFeedback"></span>
+            </div>
             <div class="meter-strip" id="meterStrip"></div>
             <div id="interactiveControls" style="display:flex;align-items:center;gap:8px;"></div>
           </div>
@@ -1820,6 +1827,12 @@
       const compact = matchMedia("(max-width: 879px)");
       const moreTools = document.querySelector(".more-tools");
       const coach = PicoCoach.mount();
+      const readings = document.getElementById("labReadings");
+      const readingsToggle = document.getElementById("readingsToggle");
+      readingsToggle.addEventListener("click", () => {
+        readings.hidden = !readings.hidden;
+        readingsToggle.setAttribute("aria-expanded", String(!readings.hidden));
+      });
 
       function showSection(key) {
         rail.dataset.section = key;
@@ -3729,8 +3742,9 @@
         const ringColor = step.color === "black" ? "#38bdf8" : rawColor;
 
         el.coachSwatch.style.background = rawColor;
-        el.coachStepLabel.textContent = `Wire ${state.tutorial.stepIndex + 1} / ${steps.length} · ${isFromSub ? "Start pin" : "Target pin"}`;
-        el.coachTitle.textContent = isFromSub ? step.fromPrompt : step.toPrompt;
+        el.coachStepLabel.textContent = `Wire ${state.tutorial.stepIndex + 1} of ${steps.length}`;
+        el.coachTitle.textContent = isFromSub ? step.from : step.to;
+        el.coachTitle.title = isFromSub ? step.fromPrompt : step.toPrompt;
         // Project the pin positions at the end of the camera tween. This lets
         // Pico travel with the camera without chasing intermediate SVG frames.
         const centerX = el.canvasBoard.clientWidth / 2, centerY = el.canvasBoard.clientHeight / 2;
@@ -3746,7 +3760,7 @@
         });
         el.coachWhy.textContent = step.why;
         el.coachFeedback.textContent = state.tutorial.feedback;
-        el.coachZoomBtn.textContent = state.tutorial.zoomEnabled ? `Macro ${zoom.toFixed(1)}x` : "Full view";
+        el.coachZoomBtn.textContent = state.tutorial.zoomEnabled ? `Zoom ${zoom.toFixed(1)}×` : "Full view";
         const frac = (state.tutorial.stepIndex + (isFromSub ? 0.5 : 1)) / steps.length;
         el.coachProgressFill.style.transform = `scaleX(${Math.min(1, Math.max(0.05, frac)).toFixed(3)})`;
         el.coachProgressFill.style.backgroundColor = ringColor;

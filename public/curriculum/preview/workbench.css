@@ -288,3 +288,26 @@
 .companion:not(.following) #picoWhy { display:none; }
 #picoVoiceState { white-space:nowrap; }
 .following .pico-controls { gap:5px; }
+
+/* A clipped board cannot scroll its absolute spotlight away from the pins. */
+.canvas-board { overflow:clip; }
+.lab-footer { display:flex; align-items:center; border-top:1px solid var(--border); flex:none; }
+.lab-footer .spotlight-coach { flex:1; min-width:0; border:0; }
+.lab-footer .coach-inner { padding:6px 12px; }
+.lab-footer .coach-step-tag { font:600 12px var(--body); color:var(--ink); }
+.lab-footer .coach-step-meta { flex-wrap:nowrap; white-space:nowrap; }
+#coachTitle { font:12px var(--font-mono); color:var(--muted); }
+#readingsToggle { display:flex; align-items:center; gap:7px; border:0; background:none; color:var(--ink-2); margin:3px 8px 3px auto; font-size:12px; }
+#readingsToggle:hover,#readingsToggle[aria-expanded=true] { background:var(--surface); color:var(--accent); }
+#readingsToggle[aria-expanded=true] svg:last-child { transform:rotate(180deg); }
+#labReadings[hidden],.canvas-stage:not(:has(.spotlight-coach.is-open)) .coach-why-row { display:none; }
+#labReadings { max-height:25dvh; overflow:auto; }
+#labReadings .coach-why-row { flex-basis:100%; }
+#interactiveControls { flex-wrap:wrap; }
+@container bench (max-width:650px) {
+  .spotlight-coach.is-open + #readingsToggle span { display:none; }
+  #readingsToggle { padding:0 5px; margin-inline:2px; }
+  .lab-footer .coach-inner { padding:6px; }
+  .lab-footer .coach-top,.lab-footer .coach-top-controls { gap:4px; }
+  .lab-footer .coach-btn { padding:0 6px; }
+}
