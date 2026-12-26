@@ -6,7 +6,7 @@ import { useProjectStore } from '../project/projectStore';
 const MAX_SERIAL_CHARS = 20_000;
 /** Most simulated time per tick, so a throttled or slow tab can't freeze the page. */
 const MAX_STEP_SECONDS = 0.25;
-const EMPTY_VIEW: SimView = { leds: {}, servos: {}, buzzers: {} };
+const EMPTY_VIEW: SimView = { leds: {}, servos: {}, buzzers: {}, unos: {} };
 
 interface SimulationState {
   isRunning: boolean;

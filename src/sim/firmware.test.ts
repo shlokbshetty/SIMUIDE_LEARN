@@ -100,4 +100,22 @@ describe('firmware', () => {
     expect(b).toBeGreaterThan(0.2);
     expect(b).toBeLessThan(0.3);
   });
+
+  it('drives onboard Uno power, L (pin 13), and TX LEDs', () => {
+    const c = ledOn('13');
+    const engine = new SimEngine(c.parts, c.wires, blinkHex);
+    const seenL = new Set<boolean>();
+    let sawPower = false;
+    let sawTx = false;
+    for (let i = 0; i < 30; i++) {
+      const u = engine.step(FRAME_CYCLES).unos[c.uno.id];
+      expect(u).toBeDefined();
+      sawPower = sawPower || u.power;
+      sawTx = sawTx || u.tx;
+      seenL.add(u.l);
+    }
+    expect(sawPower).toBe(true);
+    expect(sawTx).toBe(true);
+    expect(seenL).toEqual(new Set([false, true]));
+  });
 });
