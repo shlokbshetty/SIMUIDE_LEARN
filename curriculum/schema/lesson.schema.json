@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://simuide.local/schema/lesson.schema.json",
+  "title": "SimuIDE IoT Lab Lesson",
+  "type": "object",
+  "required": ["id", "wave", "module", "order", "title", "board", "fqbn", "supportedLanguages", "leftPane", "rightPane", "checkerRules"],
+  "properties": {
+    "id": { "type": "string", "minLength": 3 },
+    "wave": { "type": "integer", "enum": [1, 2, 3] },
+    "module": { "type": "integer", "minimum": 0, "maximum": 9 },
+    "order": { "type": "integer", "minimum": 1 },
+    "title": { "type": "string", "minLength": 3 },
+    "level": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+    "estimatedMinutes": { "type": "integer", "minimum": 5 },
+    "board": { "type": "string" },
+    "fqbn": { "type": "string" },
+    "runtime": { "type": "string", "enum": ["avr8js", "none", "scripted"] },
+    "objectives": { "type": "array", "items": { "type": "string" } },
+    "prerequisites": { "type": "array", "items": { "type": "string" } },
+    "parts": { "type": "array" },
+    "initialLayout": { "type": "object" },
+    "theory": { "type": "object" },
+    "checkQuestion": {
+      "type": "object",
+      "required": ["prompt", "choices", "correctIndex", "explanation"]
+    },
+    "calculate": {
+      "type": "object",
+      "required": ["question", "answer", "unit", "tolerance", "working"]
+    },
+    "wiringSteps": { "type": "array" },
+    "starterCode": { "type": "string" },
+    "solutionCode": { "type": "string" },
+    "measure": { "type": "object" },
+    "explain": { "type": "object" },
+    "faultDiagram": { "type": "object" },
+    "challenge": { "type": "object" },
+    "hints": { "type": "array", "minItems": 4, "maxItems": 4 },
+    "commonMistakes": { "type": "array", "items": { "type": "string" } },
+    "supportedLanguages": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" }
+    },
+    "leftPane": {
+      "type": "object",
+      "required": ["questionPrompt", "terminalCards", "steps", "hints", "aiTutorContext"],
+      "properties": {
+        "questionPrompt": { "type": "string" },
+        "terminalCards": { "type": "array", "minItems": 1 },
+        "steps": {
+          "type": "object",
+          "required": ["theory", "calculate", "build", "measure", "explain", "fixFault", "challenge"]
+        },
+        "hints": { "type": "array", "minItems": 4, "maxItems": 4 },
+        "aiTutorContext": {
+          "type": "object",
+          "required": ["persona", "maxAutoHintLevel", "commonMistakes"]
+        }
+      }
+    },
+    "rightPane": {
+      "type": "object",
+      "required": ["defaultMode", "toggleModes", "canvas", "code"],
+      "properties": {
+        "defaultMode": { "type": "string", "enum": ["canvas", "code"] },
+        "toggleModes": { "type": "array", "minItems": 2 },
+        "canvas": {
+          "type": "object",
+          "required": ["allowedParts", "starterDiagram", "targetConnections", "faultDiagram"],
+          "properties": {
+            "wiringSteps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["from", "to", "color", "fromPrompt", "toPrompt", "why"]
+              }
+            }
+          }
+        },
+        "code": {
+          "type": "object",
+          "required": ["defaultLanguage", "variants"]
+        }
+      }
+    },
+    "checkerRules": {
+      "type": "object",
+      "required": ["requireCompleteCircuit", "forbidDirectLedShort", "expectedPinStates"]
+    }
+  }
+}

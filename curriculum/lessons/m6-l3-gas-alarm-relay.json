@@ -1,0 +1,221 @@
+{
+  "id": "m6-l3-gas-alarm-relay",
+  "wave": 2,
+  "module": 6,
+  "order": 3,
+  "title": "Gas Alarm & Relay Isolation",
+  "level": "intermediate",
+  "estimatedMinutes": 25,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Use an electromechanical relay (`COM`, `NO`, `NC`) controlled by low-power GPIO (`D7`) to switch an isolated indicator load safely (no mains AC wiring in this educational lab; never deploy hobby kits as life-safety alarms).",
+    "Apply hysteresis on gas sensor `AOUT` (`A0`): trigger alarm above `400`, clear below `350`.",
+    "Distinguish Normally Open (`NO`, closed when energized) from Normally Closed (`NC`, closed when idle)."
+  ],
+  "prerequisites": ["m6-l2-keypad-door-lock"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "gas1", "type": "wokwi-gas-sensor", "label": "Gas Sensor (AOUT)" },
+    { "id": "relay1", "type": "wokwi-relay-module", "label": "5V Relay Module" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "Warning Beacon LED", "attrs": { "color": "red" } },
+    { "id": "bz1", "type": "wokwi-buzzer", "label": "Alarm Buzzer" }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "gas1", "type": "wokwi-gas-sensor", "top": 12, "left": 310, "attrs": {} },
+      { "id": "relay1", "type": "wokwi-relay-module", "top": 135, "left": 300, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 160, "left": 480, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 140, "left": 580, "attrs": { "color": "red" } },
+      { "id": "bz1", "type": "wokwi-buzzer", "top": 245, "left": 480, "attrs": {} }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "A relay uses a tiny coil switched by Arduino D7 (`IN`) to move an electrically isolated mechanical switch between Common (`COM`), Normally Open (`NO`), and Normally Closed (`NC`). Wire alarm loads to `NO` so they stay OFF when safe. Safety notice: this course uses 5 V only — never wire mains AC or rely on DIY builds for real gas safety.",
+    "formula": "I_led = (5.0 - 2.0) / 220 = 13.6 mA",
+    "terms": [
+      { "term": "COM / NO / NC", "definition": "NO connects to COM only when coil is energized; NC connects when coil is OFF." },
+      { "term": "Isolation & safety", "definition": "Relays keep control logic separated from heavier loads; stay strictly at 5 V DC here." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Why does wiring the warning LED to relay terminal `NC` instead of `NO` make the LED light up while the room air is clean?",
+    "choices": [
+      "`NC` (Normally Closed) connects to `COM` whenever the relay coil is unpowered",
+      "`NC` reverses the gas sensor AOUT voltage",
+      "`NC` automatically triggers the buzzer too"
+    ],
+    "correctIndex": 0,
+    "explanation": "Normally Closed rests connected when `IN` is LOW and opens when energized — the exact opposite of an active alarm beacon."
+  },
+  "calculate": {
+    "question": "Calculate the current (in mA) through the red warning LED (Vf = 2.0 V) and 220 Ω resistor when the 5 V NO relay contact closes.",
+    "answer": 13.6,
+    "unit": "mA",
+    "tolerance": 0.68,
+    "working": "I = (5.0 V - 2.0 V) / 220 Ω = 3.0 / 220 = 13.6 mA."
+  },
+  "wiringSteps": [
+    { "from": "gas1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click Gas VCC", "toPrompt": "Click Uno 5V", "why": "Powers gas sensor heater and bridge." },
+    { "from": "gas1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Gas GND", "toPrompt": "Click Uno GND.1", "why": "Grounds gas sensor." },
+    { "from": "gas1:AOUT", "to": "uno:A0", "color": "blue", "fromPrompt": "Click Gas AOUT", "toPrompt": "Click Uno A0", "why": "Reads gas concentration voltage on A0." },
+    { "from": "relay1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click Relay VCC", "toPrompt": "Click Uno 5V", "why": "Powers 5 V relay coil driver." },
+    { "from": "relay1:GND", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click Relay GND", "toPrompt": "Click Uno GND.2", "why": "Returns relay coil ground." },
+    { "from": "uno:7", "to": "relay1:IN", "color": "green", "fromPrompt": "Click Uno D7", "toPrompt": "Click Relay IN", "why": "Controls relay energize state." },
+    { "from": "uno:5V", "to": "relay1:COM", "color": "red", "fromPrompt": "Click Uno 5V", "toPrompt": "Click Relay COM", "why": "Feeds 5 V into the isolated relay common switch." },
+    { "from": "relay1:NO", "to": "r1:1", "color": "orange", "fromPrompt": "Click Relay NO (Normally Open)", "toPrompt": "Click r1:1", "why": "Closes switched 5 V power only during alarm." },
+    { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (+)", "why": "Limits warning LED current to 13.6 mA." },
+    { "from": "led1:C", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click LED Cathode (−)", "toPrompt": "Click Uno GND.2", "why": "Completes beacon return path." },
+    { "from": "uno:8", "to": "bz1:1", "color": "orange", "fromPrompt": "Click Uno D8", "toPrompt": "Click Buzzer pin 1", "why": "Drives 2000 Hz alarm tone." },
+    { "from": "bz1:2", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click Buzzer pin 2", "toPrompt": "Click Uno GND.2", "why": "Completes buzzer ground path." }
+  ],
+  "starterCode": "bool alarm = false;\n\nvoid setup() {\n  pinMode(7, OUTPUT);\n}\n\nvoid loop() {\n  // TODO: read gas A0; alarm = true if > 400, false if < 350; write D7 and sound tone(8, 2000) while alarm is true\n}\n",
+  "solutionCode": "bool alarm = false;\n\nvoid setup() {\n  pinMode(7, OUTPUT);\n}\n\nvoid loop() {\n  int gas = analogRead(A0);\n  if (gas > 400) alarm = true;\n  if (gas < 350) alarm = false;\n  digitalWrite(7, alarm);\n  if (alarm) tone(8, 2000); else noTone(8);\n}\n",
+  "measure": {
+    "probePoints": ["relay1:NO", "gas1:AOUT", "uno:GND.1"],
+    "expectedReadings": [{ "metric": "indicator_mA", "min": 12.5, "max": 14.5 }],
+    "prompt": "Raise Gas PPM above 400: relay clicks closed onto NO, beacon LED illuminates (13.6 mA), and buzzer sounds 2000 Hz."
+  },
+  "explain": {
+    "prompt": "Why does moving the load wire from `NC` to `NO` make the warning light obey alarm conditions properly?",
+    "keyConcepts": ["NO is open at rest and closes only when D7 energizes coil", "NC conducts when unpowered"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "gas1", "type": "wokwi-gas-sensor", "top": 12, "left": 310, "attrs": {} },
+      { "id": "relay1", "type": "wokwi-relay-module", "top": 135, "left": 300, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 160, "left": 480, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 140, "left": 580, "attrs": { "color": "red" } },
+      { "id": "bz1", "type": "wokwi-buzzer", "top": 245, "left": 480, "attrs": {} }
+    ],
+    "connections": [
+      ["gas1:VCC", "uno:5V", "red", []], ["gas1:GND", "uno:GND.1", "black", []], ["gas1:AOUT", "uno:A0", "blue", []],
+      ["relay1:VCC", "uno:5V", "red", []], ["relay1:GND", "uno:GND.2", "black", []], ["uno:7", "relay1:IN", "green", []],
+      ["uno:5V", "relay1:COM", "red", []], ["relay1:NC", "r1:1", "orange", []],
+      ["r1:2", "led1:A", "orange", []], ["led1:C", "uno:GND.2", "black", []],
+      ["uno:8", "bz1:1", "orange", []], ["bz1:2", "uno:GND.2", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Latch the alarm ON even if gas clears until a manual reset pushbutton is pressed.",
+    "acceptanceRules": ["Once triggered, alarm stays active until reset input pulls LOW"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Inspect which relay contact terminal (`NO` vs `NC`) feeds resistor `r1:1`.",
+    "`NO` (Normally Open) closes only when the relay coil is energized; `NC` is closed whenever idle.",
+    "Move `r1:1` from `relay1:NC` over to `relay1:NO`. Practice: remove auto-clear `if (gas < 350)` and clear `alarm` only on reset button press."
+  ],
+  "commonMistakes": ["Wiring load to NC instead of NO", "Omitting hysteresis between trigger and clear thresholds"],
+  "leftPane": {
+    "questionPrompt": "Monitor Gas AOUT (A0) with 400/350 hysteresis to drive a buzzer (D8) and 5 V relay-switched beacon on COM->NO (no mains AC).",
+    "terminalCards": [
+      { "partType": "wokwi-relay-module", "title": "5V Relay (COM / NO / NC)", "physicalRule": "IN (D7) energizes coil; NO closes to COM when energized, NC closes when idle. Keep voltages strictly 5 V DC.", "pins": ["VCC", "GND", "IN", "COM", "NO", "NC"] }
+    ],
+    "steps": {
+      "theory": { "summary": "Relays isolate loads; wire COM->NO so beacon turns ON only when triggered. Never use hobby setups for real safety or mains AC.", "formula": "(5 - 2) / 220 = 13.6 mA" },
+      "calculate": { "prompt": "Current (mA) through beacon red LED and 220 Ω resistor when NO closes?", "expectedValue": 13.6, "unit": "mA", "tolerance": 0.68 },
+      "build": { "instructions": ["Wire gas->A0, relay IN->D7, COM->5V, NO->r1->led1->GND, buzzer->D8.", "Energize D7 & buzzer > 400, clear < 350."] },
+      "measure": { "probePoints": ["relay1:NO", "gas1:AOUT"], "expectedReadings": [{ "metric": "indicator_mA", "min": 12.5, "max": 14.5 }] },
+      "explain": { "prompt": "Why does wiring to NC invert idle behaviour?", "keyConcepts": ["NC conducts when unenergized"] },
+      "fixFault": { "faultDescription": "Beacon wire sits on Normally Closed (NC) instead of Normally Open (NO), lighting when air is clean.", "expectedDiagnosis": "Move r1:1 from relay1:NC to relay1:NO." },
+      "challenge": { "prompt": "Latch alarm until a reset button is pressed.", "acceptanceRules": ["Latched until reset"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Inspect which relay contact terminal (`NO` vs `NC`) feeds resistor `r1:1`.",
+      "`NO` (Normally Open) closes only when the relay coil is energized; `NC` is closed whenever idle.",
+      "Move `r1:1` from `relay1:NC` over to `relay1:NO`. Practice: remove auto-clear `if (gas < 350)` and clear `alarm` only on reset button press."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Load wired on NC instead of NO"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-gas-sensor", "wokwi-relay-module", "wokwi-resistor", "wokwi-led", "wokwi-buzzer"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "gas1", "type": "wokwi-gas-sensor", "top": 12, "left": 310, "attrs": {} },
+          { "id": "relay1", "type": "wokwi-relay-module", "top": 135, "left": 300, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 160, "left": 480, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 140, "left": 580, "attrs": { "color": "red" } },
+          { "id": "bz1", "type": "wokwi-buzzer", "top": 245, "left": 480, "attrs": {} }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["gas1:VCC", "uno:5V", "red", []], ["gas1:GND", "uno:GND.1", "black", []], ["gas1:AOUT", "uno:A0", "blue", []],
+        ["relay1:VCC", "uno:5V", "red", []], ["relay1:GND", "uno:GND.2", "black", []], ["uno:7", "relay1:IN", "green", []],
+        ["uno:5V", "relay1:COM", "red", []], ["relay1:NO", "r1:1", "orange", []],
+        ["r1:2", "led1:A", "orange", []], ["led1:C", "uno:GND.2", "black", []],
+        ["uno:8", "bz1:1", "orange", []], ["bz1:2", "uno:GND.2", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "gas1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click Gas VCC", "toPrompt": "Click Uno 5V", "why": "Powers gas sensor heater and bridge." },
+        { "from": "gas1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Gas GND", "toPrompt": "Click Uno GND.1", "why": "Grounds gas sensor." },
+        { "from": "gas1:AOUT", "to": "uno:A0", "color": "blue", "fromPrompt": "Click Gas AOUT", "toPrompt": "Click Uno A0", "why": "Reads gas concentration voltage on A0." },
+        { "from": "relay1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click Relay VCC", "toPrompt": "Click Uno 5V", "why": "Powers 5 V relay coil driver." },
+        { "from": "relay1:GND", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click Relay GND", "toPrompt": "Click Uno GND.2", "why": "Returns relay coil ground." },
+        { "from": "uno:7", "to": "relay1:IN", "color": "green", "fromPrompt": "Click Uno D7", "toPrompt": "Click Relay IN", "why": "Controls relay energize state." },
+        { "from": "uno:5V", "to": "relay1:COM", "color": "red", "fromPrompt": "Click Uno 5V", "toPrompt": "Click Relay COM", "why": "Feeds 5 V into the isolated relay common switch." },
+        { "from": "relay1:NO", "to": "r1:1", "color": "orange", "fromPrompt": "Click Relay NO (Normally Open)", "toPrompt": "Click r1:1", "why": "Closes switched 5 V power only during alarm." },
+        { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (+)", "why": "Limits warning LED current to 13.6 mA." },
+        { "from": "led1:C", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click LED Cathode (−)", "toPrompt": "Click Uno GND.2", "why": "Completes beacon return path." },
+        { "from": "uno:8", "to": "bz1:1", "color": "orange", "fromPrompt": "Click Uno D8", "toPrompt": "Click Buzzer pin 1", "why": "Drives 2000 Hz alarm tone." },
+        { "from": "bz1:2", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click Buzzer pin 2", "toPrompt": "Click Uno GND.2", "why": "Completes buzzer ground path." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "gas1", "type": "wokwi-gas-sensor", "top": 12, "left": 310, "attrs": {} },
+          { "id": "relay1", "type": "wokwi-relay-module", "top": 135, "left": 300, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 160, "left": 480, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 140, "left": 580, "attrs": { "color": "red" } },
+          { "id": "bz1", "type": "wokwi-buzzer", "top": 245, "left": 480, "attrs": {} }
+        ],
+        "connections": [
+          ["gas1:VCC", "uno:5V", "red", []], ["gas1:GND", "uno:GND.1", "black", []], ["gas1:AOUT", "uno:A0", "blue", []],
+          ["relay1:VCC", "uno:5V", "red", []], ["relay1:GND", "uno:GND.2", "black", []], ["uno:7", "relay1:IN", "green", []],
+          ["uno:5V", "relay1:COM", "red", []], ["relay1:NC", "r1:1", "orange", []],
+          ["r1:2", "led1:A", "orange", []], ["led1:C", "uno:GND.2", "black", []],
+          ["uno:8", "bz1:1", "orange", []], ["bz1:2", "uno:GND.2", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "bool alarm = false;\n\nvoid setup() {\n  pinMode(7, OUTPUT);\n}\n\nvoid loop() {\n  // TODO: read gas A0; alarm = true if > 400, false if < 350; write D7 and sound tone(8, 2000) while alarm is true\n}\n",
+          "solutionCode": "bool alarm = false;\n\nvoid setup() {\n  pinMode(7, OUTPUT);\n}\n\nvoid loop() {\n  int gas = analogRead(A0);\n  if (gas > 400) alarm = true;\n  if (gas < 350) alarm = false;\n  digitalWrite(7, alarm);\n  if (alarm) tone(8, 2000); else noTone(8);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [
+      { "partId": "uno", "pin": "A0", "state": "ANALOG" },
+      { "partId": "uno", "pin": "7", "state": "OUTPUT" },
+      { "partId": "uno", "pin": "8", "state": "OUTPUT" }
+    ]
+  }
+}

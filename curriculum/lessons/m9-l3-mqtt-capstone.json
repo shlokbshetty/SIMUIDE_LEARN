@@ -1,0 +1,198 @@
+{
+  "id": "m9-l3-mqtt-capstone",
+  "wave": 3,
+  "module": 9,
+  "order": 3,
+  "title": "MQTT Telemetry Dashboard Capstone",
+  "level": "advanced",
+  "estimatedMinutes": 30,
+  "board": "wokwi-esp32-devkit-v1",
+  "fqbn": "esp32:esp32:esp32",
+  "runtime": "scripted",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Publish DHT22 (`D4`) temperature readings to MQTT topic `lab/temp` and subscribe to command topic `lab/led` to drive LED (`D2`).",
+    "Understand why exact publish/subscribe topic strings must match between ESP32 firmware and dashboard client."
+  ],
+  "prerequisites": ["m9-l2-camera-doorbell"],
+  "parts": [
+    { "id": "esp", "type": "wokwi-esp32-devkit-v1", "label": "ESP32 DevKit v1" },
+    { "id": "dht1", "type": "wokwi-dht22", "label": "DHT22 Sensor (D4)" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220 Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "MQTT LED (D2)", "attrs": { "color": "green" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+      { "id": "dht1", "type": "wokwi-dht22", "top": 20, "left": 330, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 180, "left": 310, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 220, "left": 410, "attrs": { "color": "green" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "MQTT decouples IoT devices using a central message broker. Instead of opening a web server on every sensor, your ESP32 uses `PubSubClient` to `publish()` temperature payloads every 5 seconds onto topic `lab/temp` and `subscribe()` to `lab/led` so a remote dashboard can command actuators asymmetrically.",
+    "formula": "Messages/min = 60 s / 5 s = 12 msgs/min  |  Topics: publish('lab/temp'), subscribe('lab/led')",
+    "terms": [
+      { "term": "Publish / Subscribe", "definition": "Senders publish telemetry to named topic strings; listeners subscribe to exact topic strings via broker." },
+      { "term": "PubSubClient", "definition": "Lightweight Arduino/ESP32 MQTT library configured with placeholder Wi-Fi and broker settings." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "If your dashboard subscribes to `lab/temp`, why does zero data appear when the ESP32 calls `mqtt.publish(\"room/temperature\", msg)`?",
+    "choices": [
+      "MQTT brokers match topic strings strictly (`lab/temp` !== `room/temperature`)",
+      "PubSubClient blocks all publishing below 30 °C",
+      "DHT22 strips slashes from MQTT topic names"
+    ],
+    "correctIndex": 0,
+    "explanation": "MQTT routing compares topic strings character-for-character; mismatched topics silently drop messages."
+  },
+  "calculate": {
+    "question": "If the ESP32 publishes a DHT22 reading every 5 seconds, how many MQTT messages does it publish per minute?",
+    "answer": 12,
+    "unit": "msgs/min",
+    "tolerance": 0,
+    "working": "60 seconds / 5 seconds per message = 12 messages per minute."
+  },
+  "wiringSteps": [
+    { "from": "dht1:VCC", "to": "esp:3V3", "color": "red", "fromPrompt": "Click DHT22 VCC", "toPrompt": "Click ESP32 3V3", "why": "Powers DHT22 at safe 3.3 V logic." },
+    { "from": "dht1:SDA", "to": "esp:D4", "color": "yellow", "fromPrompt": "Click DHT22 SDA", "toPrompt": "Click ESP32 D4", "why": "Reads digital temperature on GPIO 4." },
+    { "from": "dht1:GND", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click DHT22 GND", "toPrompt": "Click ESP32 GND.1", "why": "DHT22 ground return." },
+    { "from": "esp:D2", "to": "r1:1", "color": "blue", "fromPrompt": "Click ESP32 D2", "toPrompt": "Click 220 Ω r1:1", "why": "MQTT command toggles LED on D2." },
+    { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (led1:A)", "why": "Limits current via 220 Ω resistor." },
+    { "from": "led1:C", "to": "esp:GND.2", "color": "black", "fromPrompt": "Click LED Cathode (led1:C)", "toPrompt": "Click ESP32 GND.2", "why": "Completes LED ground path." }
+  ],
+  "starterCode": "#include <WiFi.h>\n#include <PubSubClient.h>\n#include <DHT.h>\nWiFiClient espNet;\nPubSubClient mqtt(espNet);\nDHT dht(4, DHT22);\n\nvoid onMsg(char* topic, byte* payload, unsigned int len) {\n  // TODO: toggle GPIO 2 based on 'lab/led' payload ('1' / '0')\n}\n\nvoid setup() {\n  pinMode(2, OUTPUT);\n  dht.begin();\n  WiFi.begin(\"SimuIDE-WiFi\", \"demo-pass-123\");\n  mqtt.setServer(\"broker.local\", 1883);\n  mqtt.setCallback(onMsg);\n  mqtt.subscribe(\"lab/led\");\n}\n\nvoid loop() {\n  mqtt.loop();\n  // TODO: every 5s publish dht.readTemperature() to \"lab/temp\"\n}\n",
+  "solutionCode": "#include <WiFi.h>\n#include <PubSubClient.h>\n#include <DHT.h>\nWiFiClient espNet;\nPubSubClient mqtt(espNet);\nDHT dht(4, DHT22);\n\nvoid onMsg(char* topic, byte* payload, unsigned int len) {\n  if (String(topic) == \"lab/led\" && len > 0) {\n    digitalWrite(2, payload[0] == '1' ? HIGH : LOW);\n  }\n}\n\nvoid setup() {\n  pinMode(2, OUTPUT);\n  dht.begin();\n  WiFi.begin(\"SimuIDE-WiFi\", \"demo-pass-123\");\n  mqtt.setServer(\"broker.local\", 1883);\n  mqtt.setCallback(onMsg);\n  mqtt.subscribe(\"lab/led\");\n}\n\nvoid loop() {\n  mqtt.loop();\n  char buf[16];\n  dtostrf(dht.readTemperature(), 4, 1, buf);\n  mqtt.publish(\"lab/temp\", buf);\n  delay(5000);\n}\n",
+  "faultCode": "#include <WiFi.h>\n#include <PubSubClient.h>\n#include <DHT.h>\nWiFiClient espNet;\nPubSubClient mqtt(espNet);\nDHT dht(4, DHT22);\nvoid onMsg(char* topic, byte* payload, unsigned int len) {\n  if (String(topic) == \"lab/led\" && len > 0) digitalWrite(2, payload[0] == '1' ? HIGH : LOW);\n}\nvoid setup() {\n  pinMode(2, OUTPUT);\n  dht.begin();\n  WiFi.begin(\"SimuIDE-WiFi\", \"demo-pass-123\");\n  mqtt.setServer(\"broker.local\", 1883);\n  mqtt.setCallback(onMsg);\n  mqtt.subscribe(\"lab/led\");\n}\nvoid loop() {\n  mqtt.loop();\n  char buf[16];\n  dtostrf(dht.readTemperature(), 4, 1, buf);\n  mqtt.publish(\"wrong/topic\", buf);\n  delay(5000);\n}\n",
+  "measure": {
+    "probePoints": ["dht1:SDA", "esp:D2"],
+    "expectedReadings": [{ "metric": "msgs_per_min", "min": 12, "max": 12 }],
+    "prompt": "Use the labelled Scripted MQTT Dashboard to publish `lab/led` and verify `lab/temp` updates."
+  },
+  "explain": {
+    "prompt": "Why does a typo in `publish()` stop dashboard updates without throwing a compile error?",
+    "keyConcepts": ["topic string routing matches literally", "broker holds no schema validation on strings"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+      { "id": "dht1", "type": "wokwi-dht22", "top": 20, "left": 330, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 180, "left": 310, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 220, "left": 410, "attrs": { "color": "green" } }
+    ],
+    "connections": [
+      ["dht1:VCC", "esp:3V3", "red", []],
+      ["dht1:SDA", "esp:D4", "yellow", []],
+      ["dht1:GND", "esp:GND.1", "black", []],
+      ["esp:D2", "r1:1", "blue", []],
+      ["r1:2", "led1:A", "green", []],
+      ["led1:C", "esp:GND.2", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Publish `\"1\"` to an alert topic `\"lab/alert\"` whenever DHT22 temperature exceeds 35 °C.",
+    "acceptanceRules": ["Publishes alert payload on lab/alert when t > 35"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Compare the topic string in `mqtt.publish(...)` against the dashboard's expected topic `lab/temp`.",
+    "MQTT topics are exact case-sensitive strings.",
+    "Change `mqtt.publish(\"wrong/topic\", ...)` to `mqtt.publish(\"lab/temp\", ...)`. Practice: add `lab/alert` when temperature exceeds 35 °C."
+  ],
+  "commonMistakes": ["Topic string mismatch between firmware and dashboard", "Missing mqtt.loop() in loop()"],
+  "leftPane": {
+    "questionPrompt": "Connect DHT22 (`D4`) and LED (`D2`) to ESP32 for a labelled MQTT publish/subscribe dashboard (`lab/temp`, `lab/led`).",
+    "terminalCards": [
+      { "partType": "wokwi-dht22", "title": "DHT22 + MQTT Telemetry", "physicalRule": "Demo preview: static PubSubClient checks + labelled scripted MQTT panel (broker.local placeholder).", "pins": ["VCC", "SDA", "GND"] }
+    ],
+    "steps": {
+      "theory": { "summary": "PubSubClient publishes sensor data to `lab/temp` and receives commands subscribed on `lab/led`.", "formula": "60 s / 5 s = 12 msgs/min" },
+      "calculate": { "prompt": "MQTT messages published per minute at a 5 s interval?", "expectedValue": 12, "unit": "msgs/min", "tolerance": 0 },
+      "build": { "instructions": ["Wire DHT22->3V3/D4/GND and LED->D2/R220/GND.", "Publish to `lab/temp` and subscribe to `lab/led`."] },
+      "measure": { "probePoints": ["dht1:SDA", "esp:D2"], "expectedReadings": [{ "metric": "msgs_per_min", "min": 12, "max": 12 }] },
+      "explain": { "prompt": "Why does a mismatched topic string fail silently?", "keyConcepts": ["exact broker string matching"] },
+      "fixFault": { "faultDescription": "Firmware publishes to `wrong/topic` instead of dashboard's `lab/temp`.", "expectedDiagnosis": "Match topic string `lab/temp`." },
+      "challenge": { "prompt": "Add high-temperature alert topic `lab/alert`.", "acceptanceRules": ["Publishes to lab/alert > 35 C"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Compare the topic string in `mqtt.publish(...)` against the dashboard's expected topic `lab/temp`.",
+      "MQTT topics are exact case-sensitive strings.",
+      "Change `mqtt.publish(\"wrong/topic\", ...)` to `mqtt.publish(\"lab/temp\", ...)`. Practice: add `lab/alert` when temperature exceeds 35 °C."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["MQTT topic typo"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-esp32-devkit-v1", "wokwi-dht22", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+          { "id": "dht1", "type": "wokwi-dht22", "top": 20, "left": 330, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 180, "left": 310, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 220, "left": 410, "attrs": { "color": "green" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["dht1:VCC", "esp:3V3", "red", []],
+        ["dht1:SDA", "esp:D4", "yellow", []],
+        ["dht1:GND", "esp:GND.1", "black", []],
+        ["esp:D2", "r1:1", "blue", []],
+        ["r1:2", "led1:A", "green", []],
+        ["led1:C", "esp:GND.2", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "dht1:VCC", "to": "esp:3V3", "color": "red", "fromPrompt": "Click DHT22 VCC", "toPrompt": "Click ESP32 3V3", "why": "Powers DHT22 at safe 3.3 V logic." },
+        { "from": "dht1:SDA", "to": "esp:D4", "color": "yellow", "fromPrompt": "Click DHT22 SDA", "toPrompt": "Click ESP32 D4", "why": "Reads digital temperature on GPIO 4." },
+        { "from": "dht1:GND", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click DHT22 GND", "toPrompt": "Click ESP32 GND.1", "why": "DHT22 ground return." },
+        { "from": "esp:D2", "to": "r1:1", "color": "blue", "fromPrompt": "Click ESP32 D2", "toPrompt": "Click 220 Ω r1:1", "why": "MQTT command toggles LED on D2." },
+        { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (led1:A)", "why": "Limits current via 220 Ω resistor." },
+        { "from": "led1:C", "to": "esp:GND.2", "color": "black", "fromPrompt": "Click LED Cathode (led1:C)", "toPrompt": "Click ESP32 GND.2", "why": "Completes LED ground path." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+          { "id": "dht1", "type": "wokwi-dht22", "top": 20, "left": 330, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 180, "left": 310, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 220, "left": 410, "attrs": { "color": "green" } }
+        ],
+        "connections": [
+          ["dht1:VCC", "esp:3V3", "red", []],
+          ["dht1:SDA", "esp:D4", "yellow", []],
+          ["dht1:GND", "esp:GND.1", "black", []],
+          ["esp:D2", "r1:1", "blue", []],
+          ["r1:2", "led1:A", "green", []],
+          ["led1:C", "esp:GND.2", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "esp32_mqtt_capstone.ino",
+          "starterCode": "#include <WiFi.h>\n#include <PubSubClient.h>\n#include <DHT.h>\nWiFiClient espNet;\nPubSubClient mqtt(espNet);\nDHT dht(4, DHT22);\n\nvoid onMsg(char* topic, byte* payload, unsigned int len) {\n  // TODO: toggle GPIO 2 based on 'lab/led' payload ('1' / '0')\n}\n\nvoid setup() {\n  pinMode(2, OUTPUT);\n  dht.begin();\n  WiFi.begin(\"SimuIDE-WiFi\", \"demo-pass-123\");\n  mqtt.setServer(\"broker.local\", 1883);\n  mqtt.setCallback(onMsg);\n  mqtt.subscribe(\"lab/led\");\n}\n\nvoid loop() {\n  mqtt.loop();\n  // TODO: every 5s publish dht.readTemperature() to \"lab/temp\"\n}\n",
+          "solutionCode": "#include <WiFi.h>\n#include <PubSubClient.h>\n#include <DHT.h>\nWiFiClient espNet;\nPubSubClient mqtt(espNet);\nDHT dht(4, DHT22);\n\nvoid onMsg(char* topic, byte* payload, unsigned int len) {\n  if (String(topic) == \"lab/led\" && len > 0) {\n    digitalWrite(2, payload[0] == '1' ? HIGH : LOW);\n  }\n}\n\nvoid setup() {\n  pinMode(2, OUTPUT);\n  dht.begin();\n  WiFi.begin(\"SimuIDE-WiFi\", \"demo-pass-123\");\n  mqtt.setServer(\"broker.local\", 1883);\n  mqtt.setCallback(onMsg);\n  mqtt.subscribe(\"lab/led\");\n}\n\nvoid loop() {\n  mqtt.loop();\n  char buf[16];\n  dtostrf(dht.readTemperature(), 4, 1, buf);\n  mqtt.publish(\"lab/temp\", buf);\n  delay(5000);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "esp", "pin": "D4", "state": "INPUT" }, { "partId": "esp", "pin": "D2", "state": "OUTPUT" }]
+  }
+}

@@ -1,0 +1,261 @@
+{
+  "id": "m1-l3-led-chaser",
+  "wave": 1,
+  "module": 1,
+  "order": 3,
+  "title": "5-LED Chaser & Arrays",
+  "level": "beginner",
+  "estimatedMinutes": 25,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Store multiple pin numbers cleanly inside a C++ array (`int PINS[]`).",
+    "Iterate over pins 0..4 with a `for` loop without overflowing array bounds (`i < 5`).",
+    "Verify sequential 100 ms LED sweeps across D2–D6 inside avr8js."
+  ],
+  "prerequisites": ["m1-l2-traffic-light"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "bb", "type": "wokwi-breadboard-half", "label": "Half Breadboard" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "R1 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "r2", "type": "wokwi-resistor", "label": "R2 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "r3", "type": "wokwi-resistor", "label": "R3 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "r4", "type": "wokwi-resistor", "label": "R4 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "r5", "type": "wokwi-resistor", "label": "R5 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "LED 1 (D2)", "attrs": { "color": "red" } },
+    { "id": "led2", "type": "wokwi-led", "label": "LED 2 (D3)", "attrs": { "color": "red" } },
+    { "id": "led3", "type": "wokwi-led", "label": "LED 3 (D4)", "attrs": { "color": "red" } },
+    { "id": "led4", "type": "wokwi-led", "label": "LED 4 (D5)", "attrs": { "color": "red" } },
+    { "id": "led5", "type": "wokwi-led", "label": "LED 5 (D6)", "attrs": { "color": "red" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 245, "left": 16, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 12, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r2", "type": "wokwi-resistor", "top": 52, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r3", "type": "wokwi-resistor", "top": 92, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r4", "type": "wokwi-resistor", "top": 132, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r5", "type": "wokwi-resistor", "top": 172, "left": 290, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 2, "left": 410, "attrs": { "color": "red" } },
+      { "id": "led2", "type": "wokwi-led", "top": 42, "left": 410, "attrs": { "color": "red" } },
+      { "id": "led3", "type": "wokwi-led", "top": 82, "left": 410, "attrs": { "color": "red" } },
+      { "id": "led4", "type": "wokwi-led", "top": 122, "left": 410, "attrs": { "color": "red" } },
+      { "id": "led5", "type": "wokwi-led", "top": 162, "left": 410, "attrs": { "color": "red" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "Instead of copy-pasting 5 blocks of `pinMode` and `digitalWrite`, arrays group pin numbers under one name and a `for` loop steps through index 0 to 4. In C++, a 5-element array ends at index 4 — reading index 5 reads random memory past the array.",
+    "formula": "T_pass = N_leds × T_dwell = 5 × 100 ms = 500 ms",
+    "terms": [
+      { "term": "Zero-based indexing", "definition": "First element is PINS[0] (D2); last element in a 5-item array is PINS[4] (D6)." },
+      { "term": "`i < 5` condition", "definition": "Visits indexes 0, 1, 2, 3, 4 and stops safely before index 5." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "In `const int PINS[] = {2, 3, 4, 5, 6};`, what is the valid index range for a 5-LED array?",
+    "choices": ["1 to 5", "0 to 4", "0 to 5"],
+    "correctIndex": 1,
+    "explanation": "C++ arrays start at 0, so five elements occupy slots 0, 1, 2, 3, and 4."
+  },
+  "calculate": {
+    "question": "If each of the 5 LEDs stays on for 100 ms in one forward pass, how many milliseconds does one pass take?",
+    "answer": 500,
+    "unit": "ms",
+    "tolerance": 25,
+    "working": "5 LEDs × 100 ms per LED = 500 ms for one complete forward sweep from D2 to D6."
+  },
+  "wiringSteps": [
+    { "from": "uno:2", "to": "r1:1", "color": "orange", "fromPrompt": "Click Uno D2", "toPrompt": "Click r1:1", "why": "Channel 0 (PINS[0] = D2)." },
+    { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click led1:A", "why": "Limits current for LED 1." },
+    { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click led1:C", "toPrompt": "Click Uno GND.1", "why": "Returns LED 1 to GND." },
+    { "from": "uno:3", "to": "r2:1", "color": "yellow", "fromPrompt": "Click Uno D3", "toPrompt": "Click r2:1", "why": "Channel 1 (PINS[1] = D3)." },
+    { "from": "r2:2", "to": "led2:A", "color": "yellow", "fromPrompt": "Click r2:2", "toPrompt": "Click led2:A", "why": "Limits current for LED 2." },
+    { "from": "led2:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click led2:C", "toPrompt": "Click Uno GND.1", "why": "Returns LED 2 to GND." },
+    { "from": "uno:4", "to": "r3:1", "color": "green", "fromPrompt": "Click Uno D4", "toPrompt": "Click r3:1", "why": "Channel 2 (PINS[2] = D4)." },
+    { "from": "r3:2", "to": "led3:A", "color": "green", "fromPrompt": "Click r3:2", "toPrompt": "Click led3:A", "why": "Limits current for LED 3." },
+    { "from": "led3:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click led3:C", "toPrompt": "Click Uno GND.1", "why": "Returns LED 3 to GND." },
+    { "from": "uno:5", "to": "r4:1", "color": "blue", "fromPrompt": "Click Uno D5", "toPrompt": "Click r4:1", "why": "Channel 3 (PINS[3] = D5)." },
+    { "from": "r4:2", "to": "led4:A", "color": "blue", "fromPrompt": "Click r4:2", "toPrompt": "Click led4:A", "why": "Limits current for LED 4." },
+    { "from": "led4:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click led4:C", "toPrompt": "Click Uno GND.1", "why": "Returns LED 4 to GND." },
+    { "from": "uno:6", "to": "r5:1", "color": "green", "fromPrompt": "Click Uno D6", "toPrompt": "Click r5:1", "why": "Channel 4 (PINS[4] = D6)." },
+    { "from": "r5:2", "to": "led5:A", "color": "green", "fromPrompt": "Click r5:2", "toPrompt": "Click led5:A", "why": "Limits current for LED 5." },
+    { "from": "led5:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click led5:C", "toPrompt": "Click Uno GND.1", "why": "Returns LED 5 to GND." }
+  ],
+  "starterCode": "const int PINS[] = {2, 3, 4, 5, 6};\n\nvoid setup() {\n  // TODO: loop i from 0 to 4 and configure PINS[i] as OUTPUT\n}\n\nvoid loop() {\n  // TODO: sweep each PINS[i] HIGH for 100ms, then LOW\n}\n",
+  "solutionCode": "const int PINS[] = {2, 3, 4, 5, 6};\n\nvoid setup() {\n  for (int i = 0; i < 5; i++) pinMode(PINS[i], OUTPUT);\n}\n\nvoid loop() {\n  for (int i = 0; i < 5; i++) {\n    digitalWrite(PINS[i], HIGH);\n    delay(100);\n    digitalWrite(PINS[i], LOW);\n  }\n}\n",
+  "faultCode": "const int PINS[] = {2, 3, 4, 5, 6};\n\nvoid setup() {\n  for (int i = 0; i < 5; i++) pinMode(PINS[i], OUTPUT);\n}\n\nvoid loop() {\n  for (int i = 0; i <= 5; i++) {\n    digitalWrite(PINS[i], HIGH);\n    delay(100);\n    digitalWrite(PINS[i], LOW);\n  }\n}\n",
+  "measure": {
+    "probePoints": ["uno:2", "uno:6", "uno:GND.1"],
+    "expectedReadings": [{ "metric": "sweep_pass_ms", "min": 480, "max": 520 }],
+    "prompt": "Watch D2 through D6 sweep one LED every 100 ms (500 ms total pass) with no overlap."
+  },
+  "explain": {
+    "prompt": "What risk appears when changing `i < 5` to `i <= 5` on a 5-element array?",
+    "keyConcepts": ["index 5 is out of bounds", "reads garbage memory beyond PINS", "can drive unintended hardware pins"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 245, "left": 16, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 12, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r2", "type": "wokwi-resistor", "top": 52, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r3", "type": "wokwi-resistor", "top": 92, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r4", "type": "wokwi-resistor", "top": 132, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r5", "type": "wokwi-resistor", "top": 172, "left": 290, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 2, "left": 410, "attrs": { "color": "red" } },
+      { "id": "led2", "type": "wokwi-led", "top": 42, "left": 410, "attrs": { "color": "red" } },
+      { "id": "led3", "type": "wokwi-led", "top": 82, "left": 410, "attrs": { "color": "red" } },
+      { "id": "led4", "type": "wokwi-led", "top": 122, "left": 410, "attrs": { "color": "red" } },
+      { "id": "led5", "type": "wokwi-led", "top": 162, "left": 410, "attrs": { "color": "red" } }
+    ],
+    "connections": [
+      ["uno:2", "r1:1", "orange", []], ["r1:2", "led1:A", "orange", []], ["led1:C", "uno:GND.1", "black", []],
+      ["uno:3", "r2:1", "yellow", []], ["r2:2", "led2:A", "yellow", []], ["led2:C", "uno:GND.1", "black", []],
+      ["uno:4", "r3:1", "green", []], ["r3:2", "led3:A", "green", []], ["led3:C", "uno:GND.1", "black", []],
+      ["uno:5", "r4:1", "blue", []], ["r4:2", "led4:A", "blue", []], ["led4:C", "uno:GND.1", "black", []],
+      ["uno:6", "r5:1", "green", []], ["r5:2", "led5:A", "green", []], ["led5:C", "uno:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Make the LED chaser bounce smoothly back and forth (`D2 -> D3 -> D4 -> D5 -> D6 -> D5 -> D4 -> D3 -> D2 ...`) without repeating D6 or D2 twice at the ends.",
+    "acceptanceRules": ["Sequence follows 2->3->4->5->6->5->4->3->2", "Only one LED ON at a time"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Look closely at the loop condition (`i < 5` vs `i <= 5`) inside `loop()`.",
+    "C++ array indexes start at 0, so valid slots in a 5-item array are 0..4; index 5 reads out of bounds.",
+    "Change `i <= 5` back to `i < 5`. Practice: bounce back from index 3 down to 1 after the forward loop."
+  ],
+  "commonMistakes": ["Using <= instead of < for array length (off-by-one overrun)", "Forgetting to turn each LED LOW after delay(100)"],
+  "leftPane": {
+    "questionPrompt": "Wire 5 LEDs on D2–D6 through 220 Ω resistors and sweep them sequentially using an array and a for loop.",
+    "terminalCards": [
+      {
+        "partType": "wokwi-arduino-uno",
+        "title": "GPIO Array D2–D6",
+        "physicalRule": "Store {2,3,4,5,6} in an array of 5 ints (indexes 0..4) and loop with i < 5.",
+        "pins": ["2", "3", "4", "5", "6", "GND.1"]
+      }
+    ],
+    "steps": {
+      "theory": { "summary": "Arrays store pin lists cleanly and `for` loops step index 0..4 (`i < 5`).", "formula": "5 LEDs × 100 ms = 500 ms pass" },
+      "calculate": { "prompt": "Duration of one forward pass in ms at 100 ms per LED?", "expectedValue": 500, "unit": "ms", "tolerance": 25 },
+      "build": { "instructions": ["Wire D2–D6 through r1–r5 to led1–led5 and GND.1.", "Sweep PINS[0..4] one LED at a time."] },
+      "measure": { "probePoints": ["uno:2", "uno:6", "uno:GND.1"], "expectedReadings": [{ "metric": "sweep_pass_ms", "min": 480, "max": 520 }] },
+      "explain": { "prompt": "Why does i <= 5 cause bugs or glitches?", "keyConcepts": ["array overrun past index 4", "uninitialized memory read"] },
+      "fixFault": { "faultDescription": "Loop condition uses `i <= 5` on a 5-element array, reading past the array end.", "expectedDiagnosis": "Replace `i <= 5` with `i < 5`." },
+      "challenge": { "prompt": "Bounce back and forth without repeating the end LEDs twice.", "acceptanceRules": ["Sequence 2->3->4->5->6->5->4->3->2"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Look closely at the loop condition (`i < 5` vs `i <= 5`) inside `loop()`.",
+      "C++ array indexes start at 0, so valid slots in a 5-item array are 0..4; index 5 reads out of bounds.",
+      "Change `i <= 5` back to `i < 5`. Practice: bounce back from index 3 down to 1 after the forward loop."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Off-by-one loop bound <= 5"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-breadboard-half", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 245, "left": 16, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 12, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r2", "type": "wokwi-resistor", "top": 52, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r3", "type": "wokwi-resistor", "top": 92, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r4", "type": "wokwi-resistor", "top": 132, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r5", "type": "wokwi-resistor", "top": 172, "left": 290, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 2, "left": 410, "attrs": { "color": "red" } },
+          { "id": "led2", "type": "wokwi-led", "top": 42, "left": 410, "attrs": { "color": "red" } },
+          { "id": "led3", "type": "wokwi-led", "top": 82, "left": 410, "attrs": { "color": "red" } },
+          { "id": "led4", "type": "wokwi-led", "top": 122, "left": 410, "attrs": { "color": "red" } },
+          { "id": "led5", "type": "wokwi-led", "top": 162, "left": 410, "attrs": { "color": "red" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["uno:2", "r1:1", "orange", []], ["r1:2", "led1:A", "orange", []], ["led1:C", "uno:GND.1", "black", []],
+        ["uno:3", "r2:1", "yellow", []], ["r2:2", "led2:A", "yellow", []], ["led2:C", "uno:GND.1", "black", []],
+        ["uno:4", "r3:1", "green", []], ["r3:2", "led3:A", "green", []], ["led3:C", "uno:GND.1", "black", []],
+        ["uno:5", "r4:1", "blue", []], ["r4:2", "led4:A", "blue", []], ["led4:C", "uno:GND.1", "black", []],
+        ["uno:6", "r5:1", "green", []], ["r5:2", "led5:A", "green", []], ["led5:C", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "uno:2", "to": "r1:1", "color": "orange", "fromPrompt": "Click Uno D2", "toPrompt": "Click r1:1", "why": "Channel 0 (PINS[0] = D2)." },
+        { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click led1:A", "why": "Limits current for LED 1." },
+        { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click led1:C", "toPrompt": "Click Uno GND.1", "why": "Returns LED 1 to GND." },
+        { "from": "uno:3", "to": "r2:1", "color": "yellow", "fromPrompt": "Click Uno D3", "toPrompt": "Click r2:1", "why": "Channel 1 (PINS[1] = D3)." },
+        { "from": "r2:2", "to": "led2:A", "color": "yellow", "fromPrompt": "Click r2:2", "toPrompt": "Click led2:A", "why": "Limits current for LED 2." },
+        { "from": "led2:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click led2:C", "toPrompt": "Click Uno GND.1", "why": "Returns LED 2 to GND." },
+        { "from": "uno:4", "to": "r3:1", "color": "green", "fromPrompt": "Click Uno D4", "toPrompt": "Click r3:1", "why": "Channel 2 (PINS[2] = D4)." },
+        { "from": "r3:2", "to": "led3:A", "color": "green", "fromPrompt": "Click r3:2", "toPrompt": "Click led3:A", "why": "Limits current for LED 3." },
+        { "from": "led3:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click led3:C", "toPrompt": "Click Uno GND.1", "why": "Returns LED 3 to GND." },
+        { "from": "uno:5", "to": "r4:1", "color": "blue", "fromPrompt": "Click Uno D5", "toPrompt": "Click r4:1", "why": "Channel 3 (PINS[3] = D5)." },
+        { "from": "r4:2", "to": "led4:A", "color": "blue", "fromPrompt": "Click r4:2", "toPrompt": "Click led4:A", "why": "Limits current for LED 4." },
+        { "from": "led4:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click led4:C", "toPrompt": "Click Uno GND.1", "why": "Returns LED 4 to GND." },
+        { "from": "uno:6", "to": "r5:1", "color": "green", "fromPrompt": "Click Uno D6", "toPrompt": "Click r5:1", "why": "Channel 4 (PINS[4] = D6)." },
+        { "from": "r5:2", "to": "led5:A", "color": "green", "fromPrompt": "Click r5:2", "toPrompt": "Click led5:A", "why": "Limits current for LED 5." },
+        { "from": "led5:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click led5:C", "toPrompt": "Click Uno GND.1", "why": "Returns LED 5 to GND." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 245, "left": 16, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 12, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r2", "type": "wokwi-resistor", "top": 52, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r3", "type": "wokwi-resistor", "top": 92, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r4", "type": "wokwi-resistor", "top": 132, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r5", "type": "wokwi-resistor", "top": 172, "left": 290, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 2, "left": 410, "attrs": { "color": "red" } },
+          { "id": "led2", "type": "wokwi-led", "top": 42, "left": 410, "attrs": { "color": "red" } },
+          { "id": "led3", "type": "wokwi-led", "top": 82, "left": 410, "attrs": { "color": "red" } },
+          { "id": "led4", "type": "wokwi-led", "top": 122, "left": 410, "attrs": { "color": "red" } },
+          { "id": "led5", "type": "wokwi-led", "top": 162, "left": 410, "attrs": { "color": "red" } }
+        ],
+        "connections": [
+          ["uno:2", "r1:1", "orange", []], ["r1:2", "led1:A", "orange", []], ["led1:C", "uno:GND.1", "black", []],
+          ["uno:3", "r2:1", "yellow", []], ["r2:2", "led2:A", "yellow", []], ["led2:C", "uno:GND.1", "black", []],
+          ["uno:4", "r3:1", "green", []], ["r3:2", "led3:A", "green", []], ["led3:C", "uno:GND.1", "black", []],
+          ["uno:5", "r4:1", "blue", []], ["r4:2", "led4:A", "blue", []], ["led4:C", "uno:GND.1", "black", []],
+          ["uno:6", "r5:1", "green", []], ["r5:2", "led5:A", "green", []], ["led5:C", "uno:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "const int PINS[] = {2, 3, 4, 5, 6};\n\nvoid setup() {\n  // TODO: loop i from 0 to 4 and configure PINS[i] as OUTPUT\n}\n\nvoid loop() {\n  // TODO: sweep each PINS[i] HIGH for 100ms, then LOW\n}\n",
+          "solutionCode": "const int PINS[] = {2, 3, 4, 5, 6};\n\nvoid setup() {\n  for (int i = 0; i < 5; i++) pinMode(PINS[i], OUTPUT);\n}\n\nvoid loop() {\n  for (int i = 0; i < 5; i++) {\n    digitalWrite(PINS[i], HIGH);\n    delay(100);\n    digitalWrite(PINS[i], LOW);\n  }\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [
+      { "partId": "uno", "pin": "2", "state": "OUTPUT" },
+      { "partId": "uno", "pin": "3", "state": "OUTPUT" },
+      { "partId": "uno", "pin": "4", "state": "OUTPUT" },
+      { "partId": "uno", "pin": "5", "state": "OUTPUT" },
+      { "partId": "uno", "pin": "6", "state": "OUTPUT" }
+    ]
+  }
+}

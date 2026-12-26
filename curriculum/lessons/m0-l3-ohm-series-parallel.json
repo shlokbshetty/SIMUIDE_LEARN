@@ -1,0 +1,252 @@
+{
+  "id": "m0-l3-ohm-series-parallel",
+  "wave": 1,
+  "module": 0,
+  "order": 3,
+  "title": "Ohm's Law, Series & Parallel",
+  "level": "beginner",
+  "estimatedMinutes": 15,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "none",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Apply Ohm's law (I = V / R) to predict current for series vs. parallel resistor networks.",
+    "Explain why resistors add in series (220 + 220 = 440 Ω) while parallel branches share supply voltage.",
+    "Wire two parallel LEDs each with its own dedicated 220 Ω current-limiting resistor."
+  ],
+  "prerequisites": ["m0-l2-complete-circuit"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno (5V Supply)" },
+    { "id": "bb", "type": "wokwi-breadboard-half", "label": "Half Breadboard" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "Resistor R1 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "r2", "type": "wokwi-resistor", "label": "Resistor R2 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "Red LED 1", "attrs": { "color": "red" } },
+    { "id": "led2", "type": "wokwi-led", "label": "Red LED 2", "attrs": { "color": "red" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 18, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 300, "attrs": { "value": "220" } },
+      { "id": "r2", "type": "wokwi-resistor", "top": 120, "left": 300, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 30, "left": 410, "attrs": { "color": "red" } },
+      { "id": "led2", "type": "wokwi-led", "top": 110, "left": 410, "attrs": { "color": "red" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "Ohm's law relates voltage, current, and resistance: V = I × R. Putting two 220 Ω resistors end-to-end in series adds their resistance to 440 Ω, cutting LED current in half. Parallel branches share the full 5 V source independently, so each parallel LED must keep its own resistor to avoid current hogging.",
+    "formula": "Series: R_total = R1 + R2 | Parallel branches: equal voltage V, own R per LED",
+    "terms": [
+      { "term": "Ohm's law", "definition": "V = I × R, so I = (V_source − V_f) / R across a series LED branch." },
+      { "term": "Series resistors", "definition": "Resistors placed end-to-end carry the same current and sum their ohms." },
+      { "term": "Parallel branches", "definition": "Separate current paths wired across the same 5 V and GND rails." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Why should two parallel LEDs each have their own series resistor instead of sharing one resistor?",
+    "choices": [
+      "Separate resistors prevent unequal current splitting if LED thresholds differ slightly",
+      "A shared resistor reverses the GND polarity",
+      "Two resistors cut the 5 V supply down to 1 V"
+    ],
+    "correctIndex": 0,
+    "explanation": "Parallel LEDs share voltage; with one shared resistor, tiny Vf differences let one LED hog most of the current."
+  },
+  "calculate": {
+    "question": "If two 220 Ω resistors are placed in series (440 Ω total) with one red LED (Vf = 2.0 V) on 5.0 V, what current flows in mA?",
+    "answer": 6.8,
+    "unit": "mA",
+    "tolerance": 0.34,
+    "working": "Series resistance adds: R = 220 + 220 = 440 Ω. Across the resistors drops 5.0 − 2.0 = 3.0 V, so I = 3.0 / 440 = 0.00682 A = 6.8 mA."
+  },
+  "wiringSteps": [
+    { "from": "uno:5V", "to": "r1:1", "color": "red", "fromPrompt": "Click Uno 5V pin", "toPrompt": "Click Resistor r1 lead 1", "why": "Supplies 5 V to the first parallel LED branch." },
+    { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click Resistor r1 lead 2", "toPrompt": "Click LED 1 Anode (+)", "why": "Sets safe ~13.6 mA limit for LED 1 independently." },
+    { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LED 1 Cathode (−)", "toPrompt": "Click Uno GND.1 pin", "why": "Completes branch 1 back to GND." },
+    { "from": "uno:5V", "to": "r2:1", "color": "red", "fromPrompt": "Click Uno 5V pin", "toPrompt": "Click Resistor r2 lead 1", "why": "Starts a second parallel branch at 5 V with its own resistor." },
+    { "from": "r2:2", "to": "led2:A", "color": "blue", "fromPrompt": "Click Resistor r2 lead 2", "toPrompt": "Click LED 2 Anode (+)", "why": "Prevents current hogging by giving LED 2 its own 220 Ω limit." },
+    { "from": "led2:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LED 2 Cathode (−)", "toPrompt": "Click Uno GND.1 pin", "why": "Completes branch 2 cleanly to common GND." }
+  ],
+  "starterCode": "// Hardware-only Ohm's law lab: test parallel branches or tweak resistor values.\nvoid setup() {}\nvoid loop() {}\n",
+  "solutionCode": "// Hardware-only Ohm's law lab.\nvoid setup() {}\nvoid loop() {}\n",
+  "measure": {
+    "probePoints": ["led1:A", "led2:A", "uno:GND.1"],
+    "expectedReadings": [
+      { "metric": "branch1_mA", "min": 12.5, "max": 14.5 },
+      { "metric": "branch2_mA", "min": 12.5, "max": 14.5 },
+      { "metric": "total_mA", "min": 25.0, "max": 29.0 }
+    ],
+    "prompt": "Verify each parallel branch draws ~13.6 mA (total ~27.3 mA), twice a single branch and 4x the 6.8 mA series case."
+  },
+  "explain": {
+    "prompt": "Compare a single 6.8 mA series circuit (two 220 Ω resistors + 1 LED) with two parallel 13.6 mA branches.",
+    "keyConcepts": ["series adds resistance", "parallel branches draw independent currents", "total current equals sum of branch currents"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 18, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 300, "attrs": { "value": "220" } },
+      { "id": "r2", "type": "wokwi-resistor", "top": 120, "left": 300, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 30, "left": 410, "attrs": { "color": "red" } },
+      { "id": "led2", "type": "wokwi-led", "top": 110, "left": 410, "attrs": { "color": "red" } }
+    ],
+    "connections": [
+      ["uno:5V", "r1:1", "red", []],
+      ["r1:2", "led1:A", "green", []],
+      ["r1:2", "led2:A", "blue", []],
+      ["led1:C", "uno:GND.1", "black", []],
+      ["led2:C", "uno:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Set R1 and R2 to the closest standard value (~300 Ω exact, 330 Ω accepted) that brings each red LED close to 10 mA.",
+    "acceptanceRules": ["Both LED branches have dedicated resistors", "Branch current between 8.5 mA and 11.0 mA (300 Ω or 330 Ω)"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Count how many resistors lie along the path into led1:A vs led2:A.",
+    "Each parallel LED branch needs its own current-limiting resistor so neither LED hogs current.",
+    "Connect led2:A through r2 (not r1:2), and wire uno:5V -> r2:1. Practice: calculate R for 10 mA -> R = (5−2)/0.01 = 300 Ω (or 330 Ω)."
+  ],
+  "commonMistakes": ["Sharing one resistor across two parallel LEDs", "Forgetting total parallel current equals sum of both branches"],
+  "leftPane": {
+    "questionPrompt": "Use Ohm's law to compare series resistors (6.8 mA) vs. two parallel red LEDs, giving each branch its own 220 Ω resistor.",
+    "terminalCards": [
+      {
+        "partType": "wokwi-resistor",
+        "title": "Current-Limiting Resistors (220Ω / 330Ω)",
+        "physicalRule": "Non-polarized (lead 1 and lead 2 are identical). R_series = R1 + R2.",
+        "pins": ["1", "2"]
+      },
+      {
+        "partType": "wokwi-led",
+        "title": "Parallel LEDs (Red, Vf = 2.0 V)",
+        "physicalRule": "Never parallel bare LEDs on one shared resistor; give each branch its own R.",
+        "pins": ["A", "C"]
+      }
+    ],
+    "steps": {
+      "theory": {
+        "summary": "V = I × R. Series resistors sum; parallel branches share voltage and require separate resistors per LED.",
+        "formula": "I = (5.0 - 2.0) / 440 = 6.8 mA (series)"
+      },
+      "calculate": {
+        "prompt": "Compute LED current when two 220 Ω resistors are wired in series with one red LED on 5 V.",
+        "expectedValue": 6.8,
+        "unit": "mA",
+        "tolerance": 0.34
+      },
+      "build": {
+        "instructions": [
+          "Branch 1: uno:5V -> r1:1 -> r1:2 -> led1:A -> led1:C -> uno:GND.1.",
+          "Branch 2: uno:5V -> r2:1 -> r2:2 -> led2:A -> led2:C -> uno:GND.1.",
+          "Compare separate 220 Ω branches against sharing a single resistor."
+        ]
+      },
+      "measure": {
+        "probePoints": ["led1:A", "led2:A", "uno:GND.1"],
+        "expectedReadings": [{ "metric": "branch1_mA", "min": 12.5, "max": 14.5 }]
+      },
+      "explain": {
+        "prompt": "Why does removing r2 and tying led2:A to r1:2 trigger a shared-resistor warning?",
+        "keyConcepts": ["current hogs through lower Vf LED", "total branch current doubles across shared resistor"]
+      },
+      "fixFault": {
+        "faultDescription": "Both parallel LEDs share resistor r1 instead of each using its own series resistor.",
+        "expectedDiagnosis": "Move led2:A onto r2:2 and wire uno:5V to r2:1."
+      },
+      "challenge": {
+        "prompt": "Pick R1 = R2 = 300 Ω or 330 Ω to limit each red LED near 10 mA.",
+        "acceptanceRules": ["Each LED ~9–10 mA"]
+      }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Count how many resistors lie along the path into led1:A vs led2:A.",
+      "Each parallel LED branch needs its own current-limiting resistor so neither LED hogs current.",
+      "Connect led2:A through r2 (not r1:2), and wire uno:5V -> r2:1. Practice: calculate R for 10 mA -> R = (5−2)/0.01 = 300 Ω (or 330 Ω)."
+    ],
+    "aiTutorContext": {
+      "persona": "lab-assistant",
+      "maxAutoHintLevel": 2,
+      "commonMistakes": ["Parallel LEDs on one shared resistor"]
+    }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-breadboard-half", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 18, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 300, "attrs": { "value": "220" } },
+          { "id": "r2", "type": "wokwi-resistor", "top": 120, "left": 300, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 30, "left": 410, "attrs": { "color": "red" } },
+          { "id": "led2", "type": "wokwi-led", "top": 110, "left": 410, "attrs": { "color": "red" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["uno:5V", "r1:1", "red", []],
+        ["r1:2", "led1:A", "green", []],
+        ["led1:C", "uno:GND.1", "black", []],
+        ["uno:5V", "r2:1", "red", []],
+        ["r2:2", "led2:A", "blue", []],
+        ["led2:C", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "uno:5V", "to": "r1:1", "color": "red", "fromPrompt": "Click Uno 5V pin", "toPrompt": "Click Resistor r1 lead 1", "why": "Supplies 5 V to the first parallel LED branch." },
+        { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click Resistor r1 lead 2", "toPrompt": "Click LED 1 Anode (+)", "why": "Sets safe ~13.6 mA limit for LED 1 independently." },
+        { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LED 1 Cathode (−)", "toPrompt": "Click Uno GND.1 pin", "why": "Completes branch 1 back to GND." },
+        { "from": "uno:5V", "to": "r2:1", "color": "red", "fromPrompt": "Click Uno 5V pin", "toPrompt": "Click Resistor r2 lead 1", "why": "Starts a second parallel branch at 5 V with its own resistor." },
+        { "from": "r2:2", "to": "led2:A", "color": "blue", "fromPrompt": "Click Resistor r2 lead 2", "toPrompt": "Click LED 2 Anode (+)", "why": "Prevents current hogging by giving LED 2 its own 220 Ω limit." },
+        { "from": "led2:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LED 2 Cathode (−)", "toPrompt": "Click Uno GND.1 pin", "why": "Completes branch 2 cleanly to common GND." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 18, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 300, "attrs": { "value": "220" } },
+          { "id": "r2", "type": "wokwi-resistor", "top": 120, "left": 300, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 30, "left": 410, "attrs": { "color": "red" } },
+          { "id": "led2", "type": "wokwi-led", "top": 110, "left": 410, "attrs": { "color": "red" } }
+        ],
+        "connections": [
+          ["uno:5V", "r1:1", "red", []],
+          ["r1:2", "led1:A", "green", []],
+          ["r1:2", "led2:A", "blue", []],
+          ["led1:C", "uno:GND.1", "black", []],
+          ["led2:C", "uno:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "// Hardware-only Ohm's law lab: test parallel branches or tweak resistor values.\nvoid setup() {}\nvoid loop() {}\n",
+          "solutionCode": "// Hardware-only Ohm's law lab.\nvoid setup() {}\nvoid loop() {}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": []
+  }
+}

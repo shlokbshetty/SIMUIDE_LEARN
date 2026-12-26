@@ -1,0 +1,249 @@
+{
+  "id": "m2-l3-pedestrian-crossing",
+  "wave": 1,
+  "module": 2,
+  "order": 3,
+  "title": "Pedestrian Crossing & Serial Monitor",
+  "level": "beginner",
+  "estimatedMinutes": 25,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Combine a pushbutton input (D2), four 220 Ω LED outputs (D10, D9, D8, D7), and Serial logging.",
+    "Match `Serial.begin(9600)` baud rate cleanly between Uno firmware and the Serial Monitor.",
+    "Transition through GO → SLOW (2 s) → WALK (5 s) → GO upon button request."
+  ],
+  "prerequisites": ["m2-l2-debounced-toggle"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "bb", "type": "wokwi-breadboard-half", "label": "Half Breadboard" },
+    { "id": "btn1", "type": "wokwi-pushbutton", "label": "Walk Request Button" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "R1 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "r2", "type": "wokwi-resistor", "label": "R2 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "r3", "type": "wokwi-resistor", "label": "R3 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "r4", "type": "wokwi-resistor", "label": "R4 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "ledRed", "type": "wokwi-led", "label": "Car Red (D10)", "attrs": { "color": "red" } },
+    { "id": "ledYellow", "type": "wokwi-led", "label": "Car Yellow (D9)", "attrs": { "color": "yellow" } },
+    { "id": "ledGreen", "type": "wokwi-led", "label": "Car Green (D8)", "attrs": { "color": "green" } },
+    { "id": "ledWalk", "type": "wokwi-led", "label": "Walk LED (D7)", "attrs": { "color": "blue" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 245, "left": 16, "attrs": {} },
+      { "id": "btn1", "type": "wokwi-pushbutton", "top": 20, "left": 510, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 12, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r2", "type": "wokwi-resistor", "top": 62, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r3", "type": "wokwi-resistor", "top": 112, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r4", "type": "wokwi-resistor", "top": 162, "left": 290, "attrs": { "value": "220" } },
+      { "id": "ledRed", "type": "wokwi-led", "top": 2, "left": 410, "attrs": { "color": "red" } },
+      { "id": "ledYellow", "type": "wokwi-led", "top": 52, "left": 410, "attrs": { "color": "yellow" } },
+      { "id": "ledGreen", "type": "wokwi-led", "top": 102, "left": 410, "attrs": { "color": "green" } },
+      { "id": "ledWalk", "type": "wokwi-led", "top": 152, "left": 410, "attrs": { "color": "blue" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "A pedestrian crossing sits in the `GO` state (green LED on) until a walker presses the `D2` request button. On press, it sequences through `SLOW` (yellow for 2 s), `WALK` (car red + walk signal on for 5 s), and logs each state name over UART (`Serial.begin(9600)`).",
+    "formula": "Crossing sequence = SLOW (2 s) + WALK (5 s) = 7 s",
+    "terms": [
+      { "term": "Baud rate (9600 bps)", "definition": "Bits per second speed shared between Uno TX/RX UART and the Serial Monitor." },
+      { "term": "Serial.println()", "definition": "Sends ASCII status lines over D1 (TX) for real-time debugging." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Why does Serial Monitor print scrambled characters when firmware uses `Serial.begin(4800)` while the monitor is set to 9600?",
+    "choices": ["Both ends must sample bits at the exact same baud rate", "4800 baud reverses LED polarity", "Arduino ignores `println()` below 9600"],
+    "correctIndex": 0,
+    "explanation": "UART has no separate clock wire, so mismatched bit timing causes garbled bytes."
+  },
+  "calculate": {
+    "question": "If SLOW runs 2 seconds and WALK runs 5 seconds, what is the total crossing stop time in seconds?",
+    "answer": 7,
+    "unit": "s",
+    "tolerance": 0.35,
+    "working": "Add SLOW (2 s) + WALK (5 s) = 7 s total wait before traffic returns to GO."
+  },
+  "wiringSteps": [
+    { "from": "uno:10", "to": "r1:1", "color": "orange", "fromPrompt": "Click Uno D10", "toPrompt": "Click r1:1", "why": "Drives Car Red LED." },
+    { "from": "r1:2", "to": "ledRed:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click ledRed:A", "why": "Limits current for Car Red." },
+    { "from": "ledRed:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click ledRed:C", "toPrompt": "Click Uno GND.1", "why": "Returns Car Red to GND." },
+    { "from": "uno:9", "to": "r2:1", "color": "yellow", "fromPrompt": "Click Uno D9", "toPrompt": "Click r2:1", "why": "Drives Car Yellow LED." },
+    { "from": "r2:2", "to": "ledYellow:A", "color": "yellow", "fromPrompt": "Click r2:2", "toPrompt": "Click ledYellow:A", "why": "Limits current for Car Yellow." },
+    { "from": "ledYellow:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click ledYellow:C", "toPrompt": "Click Uno GND.1", "why": "Returns Car Yellow to GND." },
+    { "from": "uno:8", "to": "r3:1", "color": "green", "fromPrompt": "Click Uno D8", "toPrompt": "Click r3:1", "why": "Drives Car Green LED." },
+    { "from": "r3:2", "to": "ledGreen:A", "color": "green", "fromPrompt": "Click r3:2", "toPrompt": "Click ledGreen:A", "why": "Limits current for Car Green." },
+    { "from": "ledGreen:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click ledGreen:C", "toPrompt": "Click Uno GND.1", "why": "Returns Car Green to GND." },
+    { "from": "uno:7", "to": "r4:1", "color": "blue", "fromPrompt": "Click Uno D7", "toPrompt": "Click r4:1", "why": "Drives Pedestrian Walk LED." },
+    { "from": "r4:2", "to": "ledWalk:A", "color": "blue", "fromPrompt": "Click r4:2", "toPrompt": "Click ledWalk:A", "why": "Limits current for Walk LED." },
+    { "from": "ledWalk:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click ledWalk:C", "toPrompt": "Click Uno GND.1", "why": "Returns Walk LED to GND." },
+    { "from": "uno:2", "to": "btn1:1.l", "color": "blue", "fromPrompt": "Click Uno D2", "toPrompt": "Click Button 1.l", "why": "Senses pedestrian crossing request." },
+    { "from": "btn1:2.r", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Button 2.r", "toPrompt": "Click Uno GND.1", "why": "Pulls D2 LOW on button press." }
+  ],
+  "starterCode": "void lights(int r, int y, int g, int walk, const char *name, int ms) {\n  digitalWrite(10, r); digitalWrite(9, y); digitalWrite(8, g); digitalWrite(7, walk);\n  Serial.println(name);\n  delay(ms);\n}\n\nvoid setup() {\n  // TODO: start Serial at 9600, configure D2 INPUT_PULLUP, D7-D10 OUTPUT, and start in GO\n}\n\nvoid loop() {\n  // TODO: when D2 reads LOW, run SLOW (2000ms) -> WALK (5000ms) -> GO\n}\n",
+  "solutionCode": "void lights(int r, int y, int g, int walk, const char *name, int ms) {\n  digitalWrite(10, r); digitalWrite(9, y); digitalWrite(8, g); digitalWrite(7, walk);\n  Serial.println(name);\n  delay(ms);\n}\n\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(2, INPUT_PULLUP);\n  for (int p = 7; p <= 10; p++) pinMode(p, OUTPUT);\n  lights(LOW, LOW, HIGH, LOW, \"GO\", 0);\n}\n\nvoid loop() {\n  if (digitalRead(2) == LOW) {\n    lights(LOW, HIGH, LOW, LOW, \"SLOW\", 2000);\n    lights(HIGH, LOW, LOW, HIGH, \"WALK\", 5000);\n    lights(LOW, LOW, HIGH, LOW, \"GO\", 0);\n  }\n}\n",
+  "faultCode": "void lights(int r, int y, int g, int walk, const char *name, int ms) {\n  digitalWrite(10, r); digitalWrite(9, y); digitalWrite(8, g); digitalWrite(7, walk);\n  Serial.println(name);\n  delay(ms);\n}\n\nvoid setup() {\n  Serial.begin(4800);\n  pinMode(2, INPUT_PULLUP);\n  for (int p = 7; p <= 10; p++) pinMode(p, OUTPUT);\n  lights(LOW, LOW, HIGH, LOW, \"GO\", 0);\n}\n\nvoid loop() {\n  if (digitalRead(2) == LOW) {\n    lights(LOW, HIGH, LOW, LOW, \"SLOW\", 2000);\n    lights(HIGH, LOW, LOW, HIGH, \"WALK\", 5000);\n    lights(LOW, LOW, HIGH, LOW, \"GO\", 0);\n  }\n}\n",
+  "measure": {
+    "probePoints": ["uno:10", "uno:7", "uno:GND.1"],
+    "expectedReadings": [{ "metric": "Serial_states", "min": 3, "max": 3 }],
+    "prompt": "Open Code Window Serial Monitor (9600 baud), hold the crossing button, and verify GO -> SLOW -> WALK -> GO."
+  },
+  "explain": {
+    "prompt": "Why does UART Serial fail cleanly without a clock line whenever the sender baud does not match the monitor?",
+    "keyConcepts": ["asynchronous framing relies on agreed baud rate", "9600 vs 4800 halves bit sampling period"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 245, "left": 16, "attrs": {} },
+      { "id": "btn1", "type": "wokwi-pushbutton", "top": 20, "left": 510, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 12, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r2", "type": "wokwi-resistor", "top": 62, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r3", "type": "wokwi-resistor", "top": 112, "left": 290, "attrs": { "value": "220" } },
+      { "id": "r4", "type": "wokwi-resistor", "top": 162, "left": 290, "attrs": { "value": "220" } },
+      { "id": "ledRed", "type": "wokwi-led", "top": 2, "left": 410, "attrs": { "color": "red" } },
+      { "id": "ledYellow", "type": "wokwi-led", "top": 52, "left": 410, "attrs": { "color": "yellow" } },
+      { "id": "ledGreen", "type": "wokwi-led", "top": 102, "left": 410, "attrs": { "color": "green" } },
+      { "id": "ledWalk", "type": "wokwi-led", "top": 152, "left": 410, "attrs": { "color": "blue" } }
+    ],
+    "connections": [
+      ["uno:10", "r1:1", "orange", []], ["r1:2", "ledRed:A", "orange", []], ["ledRed:C", "uno:GND.1", "black", []],
+      ["uno:9", "r2:1", "yellow", []], ["r2:2", "ledYellow:A", "yellow", []], ["ledYellow:C", "uno:GND.1", "black", []],
+      ["uno:8", "r3:1", "green", []], ["r3:2", "ledGreen:A", "green", []], ["ledGreen:C", "uno:GND.1", "black", []],
+      ["uno:7", "r4:1", "blue", []], ["r4:2", "ledWalk:A", "blue", []], ["ledWalk:C", "uno:GND.1", "black", []],
+      ["uno:2", "btn1:1.l", "blue", []], ["btn1:2.r", "uno:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Ignore new button presses for a 10 s (10000 ms) cooldown window after each crossing returns to GO.",
+    "acceptanceRules": ["First press triggers SLOW -> WALK -> GO", "Press within 10s cooldown does NOT restart crossing"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Check the numeric speed inside `Serial.begin(...)`.",
+    "Both microcontroller and Serial Monitor must agree on 9600 bits per second.",
+    "Change `Serial.begin(4800)` to `Serial.begin(9600)`. Practice: record `lastDone = millis()` after returning to GO and require `millis() - lastDone >= 10000`."
+  ],
+  "commonMistakes": ["Baud rate mismatch in Serial.begin()", "Forgetting pinMode on walk LED D7"],
+  "leftPane": {
+    "questionPrompt": "Build a pedestrian crossing with Car LEDs (D10–D8), Walk LED (D7), Button (D2), and 9600 baud Serial status.",
+    "terminalCards": [
+      { "partType": "wokwi-arduino-uno", "title": "Traffic + Walk Signals", "physicalRule": "Red=D10, Yellow=D9, Green=D8, Walk=D7, Button=D2; UART TX/RX defaults to 9600 baud.", "pins": ["10", "9", "8", "7", "2", "GND.1"] }
+    ],
+    "steps": {
+      "theory": { "summary": "State machine prints GO, SLOW, WALK over Serial (9600 baud) and drives car + walk LEDs.", "formula": "2 s + 5 s = 7 s crossing" },
+      "calculate": { "prompt": "Combined crossing duration (SLOW 2s + WALK 5s) in seconds?", "expectedValue": 7, "unit": "s", "tolerance": 0.35 },
+      "build": { "instructions": ["Wire D10..D7 through 220 Ω resistors to LEDs and D2 -> btn1 -> GND.1.", "Match 9600 baud in Serial.begin(9600) and implement crossing cycle."] },
+      "measure": { "probePoints": ["uno:10", "uno:7"], "expectedReadings": [{ "metric": "Serial_states", "min": 3, "max": 3 }] },
+      "explain": { "prompt": "Why does 4800 baud produce garbled output at 9600 baud monitor?", "keyConcepts": ["UART baud rate must match", "sample timing drift"] },
+      "fixFault": { "faultDescription": "Firmware calls Serial.begin(4800) instead of Serial.begin(9600), garbling state logs.", "expectedDiagnosis": "Set Serial.begin(9600)." },
+      "challenge": { "prompt": "Add a 10 s cooldown ignoring button presses right after returning to GO.", "acceptanceRules": ["Ignores button during 10 s window"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Check the numeric speed inside `Serial.begin(...)`.",
+      "Both microcontroller and Serial Monitor must agree on 9600 bits per second.",
+      "Change `Serial.begin(4800)` to `Serial.begin(9600)`. Practice: record `lastDone = millis()` after returning to GO and require `millis() - lastDone >= 10000`."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Baud mismatch", "Walk LED omitted"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-breadboard-half", "wokwi-pushbutton", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 245, "left": 16, "attrs": {} },
+          { "id": "btn1", "type": "wokwi-pushbutton", "top": 20, "left": 510, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 12, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r2", "type": "wokwi-resistor", "top": 62, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r3", "type": "wokwi-resistor", "top": 112, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r4", "type": "wokwi-resistor", "top": 162, "left": 290, "attrs": { "value": "220" } },
+          { "id": "ledRed", "type": "wokwi-led", "top": 2, "left": 410, "attrs": { "color": "red" } },
+          { "id": "ledYellow", "type": "wokwi-led", "top": 52, "left": 410, "attrs": { "color": "yellow" } },
+          { "id": "ledGreen", "type": "wokwi-led", "top": 102, "left": 410, "attrs": { "color": "green" } },
+          { "id": "ledWalk", "type": "wokwi-led", "top": 152, "left": 410, "attrs": { "color": "blue" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["uno:10", "r1:1", "orange", []], ["r1:2", "ledRed:A", "orange", []], ["ledRed:C", "uno:GND.1", "black", []],
+        ["uno:9", "r2:1", "yellow", []], ["r2:2", "ledYellow:A", "yellow", []], ["ledYellow:C", "uno:GND.1", "black", []],
+        ["uno:8", "r3:1", "green", []], ["r3:2", "ledGreen:A", "green", []], ["ledGreen:C", "uno:GND.1", "black", []],
+        ["uno:7", "r4:1", "blue", []], ["r4:2", "ledWalk:A", "blue", []], ["ledWalk:C", "uno:GND.1", "black", []],
+        ["uno:2", "btn1:1.l", "blue", []], ["btn1:2.r", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "uno:10", "to": "r1:1", "color": "orange", "fromPrompt": "Click Uno D10", "toPrompt": "Click r1:1", "why": "Drives Car Red LED." },
+        { "from": "r1:2", "to": "ledRed:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click ledRed:A", "why": "Limits current for Car Red." },
+        { "from": "ledRed:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click ledRed:C", "toPrompt": "Click Uno GND.1", "why": "Returns Car Red to GND." },
+        { "from": "uno:9", "to": "r2:1", "color": "yellow", "fromPrompt": "Click Uno D9", "toPrompt": "Click r2:1", "why": "Drives Car Yellow LED." },
+        { "from": "r2:2", "to": "ledYellow:A", "color": "yellow", "fromPrompt": "Click r2:2", "toPrompt": "Click ledYellow:A", "why": "Limits current for Car Yellow." },
+        { "from": "ledYellow:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click ledYellow:C", "toPrompt": "Click Uno GND.1", "why": "Returns Car Yellow to GND." },
+        { "from": "uno:8", "to": "r3:1", "color": "green", "fromPrompt": "Click Uno D8", "toPrompt": "Click r3:1", "why": "Drives Car Green LED." },
+        { "from": "r3:2", "to": "ledGreen:A", "color": "green", "fromPrompt": "Click r3:2", "toPrompt": "Click ledGreen:A", "why": "Limits current for Car Green." },
+        { "from": "ledGreen:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click ledGreen:C", "toPrompt": "Click Uno GND.1", "why": "Returns Car Green to GND." },
+        { "from": "uno:7", "to": "r4:1", "color": "blue", "fromPrompt": "Click Uno D7", "toPrompt": "Click r4:1", "why": "Drives Pedestrian Walk LED." },
+        { "from": "r4:2", "to": "ledWalk:A", "color": "blue", "fromPrompt": "Click r4:2", "toPrompt": "Click ledWalk:A", "why": "Limits current for Walk LED." },
+        { "from": "ledWalk:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click ledWalk:C", "toPrompt": "Click Uno GND.1", "why": "Returns Walk LED to GND." },
+        { "from": "uno:2", "to": "btn1:1.l", "color": "blue", "fromPrompt": "Click Uno D2", "toPrompt": "Click Button 1.l", "why": "Senses pedestrian crossing request." },
+        { "from": "btn1:2.r", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Button 2.r", "toPrompt": "Click Uno GND.1", "why": "Pulls D2 LOW on button press." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 245, "left": 16, "attrs": {} },
+          { "id": "btn1", "type": "wokwi-pushbutton", "top": 20, "left": 510, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 12, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r2", "type": "wokwi-resistor", "top": 62, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r3", "type": "wokwi-resistor", "top": 112, "left": 290, "attrs": { "value": "220" } },
+          { "id": "r4", "type": "wokwi-resistor", "top": 162, "left": 290, "attrs": { "value": "220" } },
+          { "id": "ledRed", "type": "wokwi-led", "top": 2, "left": 410, "attrs": { "color": "red" } },
+          { "id": "ledYellow", "type": "wokwi-led", "top": 52, "left": 410, "attrs": { "color": "yellow" } },
+          { "id": "ledGreen", "type": "wokwi-led", "top": 102, "left": 410, "attrs": { "color": "green" } },
+          { "id": "ledWalk", "type": "wokwi-led", "top": 152, "left": 410, "attrs": { "color": "blue" } }
+        ],
+        "connections": [
+          ["uno:10", "r1:1", "orange", []], ["r1:2", "ledRed:A", "orange", []], ["ledRed:C", "uno:GND.1", "black", []],
+          ["uno:9", "r2:1", "yellow", []], ["r2:2", "ledYellow:A", "yellow", []], ["ledYellow:C", "uno:GND.1", "black", []],
+          ["uno:8", "r3:1", "green", []], ["r3:2", "ledGreen:A", "green", []], ["ledGreen:C", "uno:GND.1", "black", []],
+          ["uno:7", "r4:1", "blue", []], ["r4:2", "ledWalk:A", "blue", []], ["ledWalk:C", "uno:GND.1", "black", []],
+          ["uno:2", "btn1:1.l", "blue", []], ["btn1:2.r", "uno:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "void lights(int r, int y, int g, int walk, const char *name, int ms) {\n  digitalWrite(10, r); digitalWrite(9, y); digitalWrite(8, g); digitalWrite(7, walk);\n  Serial.println(name);\n  delay(ms);\n}\n\nvoid setup() {\n  // TODO: start Serial at 9600, configure D2 INPUT_PULLUP, D7-D10 OUTPUT, and start in GO\n}\n\nvoid loop() {\n  // TODO: when D2 reads LOW, run SLOW (2000ms) -> WALK (5000ms) -> GO\n}\n",
+          "solutionCode": "void lights(int r, int y, int g, int walk, const char *name, int ms) {\n  digitalWrite(10, r); digitalWrite(9, y); digitalWrite(8, g); digitalWrite(7, walk);\n  Serial.println(name);\n  delay(ms);\n}\n\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(2, INPUT_PULLUP);\n  for (int p = 7; p <= 10; p++) pinMode(p, OUTPUT);\n  lights(LOW, LOW, HIGH, LOW, \"GO\", 0);\n}\n\nvoid loop() {\n  if (digitalRead(2) == LOW) {\n    lights(LOW, HIGH, LOW, LOW, \"SLOW\", 2000);\n    lights(HIGH, LOW, LOW, HIGH, \"WALK\", 5000);\n    lights(LOW, LOW, HIGH, LOW, \"GO\", 0);\n  }\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [
+      { "partId": "uno", "pin": "10", "state": "OUTPUT" },
+      { "partId": "uno", "pin": "9", "state": "OUTPUT" },
+      { "partId": "uno", "pin": "8", "state": "OUTPUT" },
+      { "partId": "uno", "pin": "7", "state": "OUTPUT" },
+      { "partId": "uno", "pin": "2", "state": "INPUT_PULLUP" }
+    ]
+  }
+}

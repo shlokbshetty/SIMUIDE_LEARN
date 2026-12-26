@@ -1,0 +1,177 @@
+{
+  "id": "m8-l1-esp32-pins-blink",
+  "wave": 3,
+  "module": 8,
+  "order": 1,
+  "title": "ESP32 Pins & 3.3V Logic Blink",
+  "level": "beginner",
+  "estimatedMinutes": 15,
+  "board": "wokwi-esp32-devkit-v1",
+  "fqbn": "esp32:esp32:esp32",
+  "runtime": "scripted",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Identify valid ESP32 output GPIOs (`D2`, `D4`, `D5`) versus input-only pins (`D34`, `D35`, `VN`, `VP`).",
+    "Compute LED current from ESP32's 3.3 V GPIO supply rather than Arduino Uno's 5 V."
+  ],
+  "prerequisites": ["m7-l3-inline-assembly"],
+  "parts": [
+    { "id": "esp", "type": "wokwi-esp32-devkit-v1", "label": "ESP32 DevKit v1 (3.3V)" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220 Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "Status LED (D2)", "attrs": { "color": "red" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 310, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 100, "left": 390, "attrs": { "color": "red" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "Unlike the 5 V Arduino Uno, the ESP32 uses 3.3 V logic levels and its pins tolerate at most 3.3 V. Not all pins are equal: GPIO 34–39 (`D34`, `D35`, `VN`, `VP`) have no output driver hardware at all—they are input-only. Always verify an output pin like `D2` before wiring actuators.",
+    "formula": "I_ESP32 = (3.3 V - 2.0 V) / 220 Ω = 5.9 mA",
+    "terms": [
+      { "term": "3.3V Logic", "definition": "HIGH output equals 3.3 V; feeding 5 V into any GPIO can damage the silicon." },
+      { "term": "Input-Only Pins (GPIO 34–39)", "definition": "No internal output transistor or pull-up; cannot light an LED." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Why does an LED wired to ESP32 pin `D34` never turn on even when `pinMode(34, OUTPUT)` is in code?",
+    "choices": [
+      "GPIO 34–39 are silicon input-only pins without output driver circuits",
+      "D34 outputs 12 V instead of 3.3 V",
+      "D34 is reserved permanently for USB serial TX"
+    ],
+    "correctIndex": 0,
+    "explanation": "On ESP32 silicon, GPIOs 34, 35, 36 (VP), and 39 (VN) contain only input/ADC buffers and no output transistors."
+  },
+  "calculate": {
+    "question": "Calculate the current (mA) through a red LED (Vf = 2.0 V) and 220 Ω resistor powered by ESP32 D2 at 3.3 V.",
+    "answer": 5.9,
+    "unit": "mA",
+    "tolerance": 0.3,
+    "working": "I = (3.3 - 2.0) / 220 = 1.3 / 220 = 0.0059 A = 5.9 mA."
+  },
+  "wiringSteps": [
+    { "from": "esp:D2", "to": "r1:1", "color": "blue", "fromPrompt": "Click ESP32 D2", "toPrompt": "Click 220 Ω resistor r1:1", "why": "D2 supports bidirectional GPIO output at 3.3 V." },
+    { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (led1:A)", "why": "Limits LED current to ~5.9 mA." },
+    { "from": "led1:C", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click LED Cathode (led1:C)", "toPrompt": "Click ESP32 GND.1", "why": "Returns current to ground." }
+  ],
+  "starterCode": "void setup() {\n  // TODO: configure GPIO 2 as an output\n}\n\nvoid loop() {\n  // TODO: blink GPIO 2 every 500 ms\n}\n",
+  "solutionCode": "void setup() {\n  pinMode(2, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(2, HIGH);\n  delay(500);\n  digitalWrite(2, LOW);\n  delay(500);\n}\n",
+  "measure": {
+    "probePoints": ["esp:D2", "esp:GND.1"],
+    "expectedReadings": [{ "metric": "gpio_high_v", "min": 3.1, "max": 3.4 }],
+    "prompt": "Verify wiring validity and 3.3 V LED branch current (~5.9 mA) in the circuit solver."
+  },
+  "explain": {
+    "prompt": "Why does the exact same 220 Ω + red LED draw ~13.6 mA on Uno D8 vs only ~5.9 mA on ESP32 D2?",
+    "keyConcepts": ["ESP32 outputs 3.3 V vs Uno 5.0 V", "lower headroom above 2.0 V forward drop reduces current"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 310, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 100, "left": 390, "attrs": { "color": "red" } }
+    ],
+    "connections": [
+      ["esp:D34", "r1:1", "blue", []],
+      ["r1:2", "led1:A", "orange", []],
+      ["led1:C", "esp:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Write code for two alternating ESP32 LEDs on D2 and D4.",
+    "acceptanceRules": ["Uses valid output pins D2 and D4", "Alternating HIGH/LOW logic"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Check the pin label on the ESP32 connected to `r1:1`.",
+    "GPIO 34–39 (`D34`, `D35`) are input-only on ESP32 and cannot drive outputs.",
+    "Move the wire from `esp:D34` to `esp:D2`. Practice: write an alternating blink across D2 and D4."
+  ],
+  "commonMistakes": ["Driving an LED on input-only GPIO34-39", "Assuming ESP32 HIGH is 5 V"],
+  "leftPane": {
+    "questionPrompt": "Wire and blink a 3.3 V LED on ESP32 GPIO D2, avoiding input-only pins D34–D39.",
+    "terminalCards": [
+      { "partType": "wokwi-esp32-devkit-v1", "title": "ESP32 DevKit v1 (3.3V)", "physicalRule": "3.3V logic; D2/D4/D5 output cleanly, while D34/D35/VN/VP are input-only.", "pins": ["D2", "D4", "D34", "3V3", "VIN", "GND.1"] }
+    ],
+    "steps": {
+      "theory": { "summary": "ESP32 operates at 3.3V logic; GPIO34-39 cannot drive output current.", "formula": "I = (3.3 - 2.0) / 220 = 5.9 mA" },
+      "calculate": { "prompt": "Red LED current on 3.3V with 220 Ω (mA)?", "expectedValue": 5.9, "unit": "mA", "tolerance": 0.3 },
+      "build": { "instructions": ["Wire esp:D2 -> r1:1 -> led1:A -> esp:GND.1.", "Preview static ESP32 blink code on pin 2."] },
+      "measure": { "probePoints": ["esp:D2", "esp:GND.1"], "expectedReadings": [{ "metric": "led_current_ma", "min": 5.5, "max": 6.3 }] },
+      "explain": { "prompt": "Why does 3.3V reduce LED current vs 5V Uno?", "keyConcepts": ["smaller voltage drop across resistor"] },
+      "fixFault": { "faultDescription": "LED is wired to input-only pin `esp:D34`.", "expectedDiagnosis": "Move output wire from `D34` to `D2`." },
+      "challenge": { "prompt": "Write alternating blink firmware for D2 and D4.", "acceptanceRules": ["Pin 2 and Pin 4 outputs alternating"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Check the pin label on the ESP32 connected to `r1:1`.",
+      "GPIO 34–39 (`D34`, `D35`) are input-only on ESP32 and cannot drive outputs.",
+      "Move the wire from `esp:D34` to `esp:D2`. Practice: write an alternating blink across D2 and D4."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Wiring LED to D34 input-only pin"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-esp32-devkit-v1", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 310, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 100, "left": 390, "attrs": { "color": "red" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["esp:D2", "r1:1", "blue", []],
+        ["r1:2", "led1:A", "orange", []],
+        ["led1:C", "esp:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "esp:D2", "to": "r1:1", "color": "blue", "fromPrompt": "Click ESP32 D2", "toPrompt": "Click 220 Ω resistor r1:1", "why": "D2 supports bidirectional GPIO output at 3.3 V." },
+        { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (led1:A)", "why": "Limits LED current to ~5.9 mA." },
+        { "from": "led1:C", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click LED Cathode (led1:C)", "toPrompt": "Click ESP32 GND.1", "why": "Returns current to ground." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 310, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 100, "left": 390, "attrs": { "color": "red" } }
+        ],
+        "connections": [
+          ["esp:D34", "r1:1", "blue", []],
+          ["r1:2", "led1:A", "orange", []],
+          ["led1:C", "esp:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "esp32_blink.ino",
+          "starterCode": "void setup() {\n  // TODO: configure GPIO 2 as an output\n}\n\nvoid loop() {\n  // TODO: blink GPIO 2 every 500 ms\n}\n",
+          "solutionCode": "void setup() {\n  pinMode(2, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(2, HIGH);\n  delay(500);\n  digitalWrite(2, LOW);\n  delay(500);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "esp", "pin": "D2", "state": "OUTPUT" }]
+  }
+}

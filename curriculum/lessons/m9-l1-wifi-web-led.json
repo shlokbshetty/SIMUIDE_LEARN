@@ -1,0 +1,178 @@
+{
+  "id": "m9-l1-wifi-web-led",
+  "wave": 3,
+  "module": 9,
+  "order": 1,
+  "title": "Wi-Fi Access Point & Web Server LED",
+  "level": "intermediate",
+  "estimatedMinutes": 25,
+  "board": "wokwi-esp32-devkit-v1",
+  "fqbn": "esp32:esp32:esp32",
+  "runtime": "scripted",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Host an ESP32 Wi-Fi soft-AP (`SimuIDE-Lab`) and serve HTTP `/`, `/on`, and `/off` routes using `WebServer`.",
+    "Remember that `server.handleClient()` must be polled inside `loop()` to answer browser requests."
+  ],
+  "prerequisites": ["m8-l3-esp32-adc-pwm"],
+  "parts": [
+    { "id": "esp", "type": "wokwi-esp32-devkit-v1", "label": "ESP32 DevKit v1" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220 Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "Web LED (D2)", "attrs": { "color": "red" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 310, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 100, "left": 390, "attrs": { "color": "red" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "`WiFi.softAP()` makes the ESP32 broadcast its own local Wi-Fi network without needing an external router. An embedded HTTP server listens on port 80, maps URL paths (`/on`, `/off`) to callback handlers, and relies on `server.handleClient()` inside `loop()` to process incoming client connections.",
+    "formula": "Default ESP32 soft-AP Gateway IP = 192.168.4.1  |  HTTP Port = 80",
+    "terms": [
+      { "term": "Soft-AP (Access Point)", "definition": "ESP32 acts as a Wi-Fi hotspot so a phone or laptop connects directly to it." },
+      { "term": "server.handleClient()", "definition": "Non-blocking polling function inside `loop()` that answers queued HTTP requests." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "If your ESP32 soft-AP connects to your phone cleanly, why does browsing to `http://192.168.4.1` hang forever when `server.handleClient();` is omitted from `loop()`?",
+    "choices": [
+      "The WebServer queue is never polled or dispatched inside `loop()`",
+      "HTTP uses UDP port 53 instead of port 80",
+      "WiFi.softAP() disables GPIO 2 output permanently"
+    ],
+    "correctIndex": 0,
+    "explanation": "On ESP32 `WebServer`, `server.begin()` opens the TCP socket, but `server.handleClient()` inside `loop()` must service incoming requests."
+  },
+  "calculate": {
+    "question": "What default IPv4 gateway address does `WiFi.softAP()` assign to the ESP32?",
+    "answer": "192.168.4.1",
+    "unit": "IPv4",
+    "tolerance": 0,
+    "working": "Espressif Arduino-ESP32 `WiFi.softAP()` defaults to gateway IP `192.168.4.1` (subnet `255.255.255.0`)."
+  },
+  "wiringSteps": [
+    { "from": "esp:D2", "to": "r1:1", "color": "blue", "fromPrompt": "Click ESP32 D2", "toPrompt": "Click 220 Ω r1:1", "why": "D2 switches the web-controlled LED." },
+    { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click led1:A", "why": "Limits current to ~5.9 mA." },
+    { "from": "led1:C", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click led1:C", "toPrompt": "Click ESP32 GND.1", "why": "Completes ground return." }
+  ],
+  "starterCode": "#include <WiFi.h>\n#include <WebServer.h>\nWebServer server(80);\n\nvoid page() { server.send(200, \"text/html\", \"<a href='/on'>On</a> <a href='/off'>Off</a>\"); }\n\nvoid setup() {\n  pinMode(2, OUTPUT);\n  WiFi.softAP(\"SimuIDE-Lab\", \"demo-pass-123\");\n  // TODO: register '/', '/on', '/off' routes and start server\n}\n\nvoid loop() {\n  // TODO: poll incoming HTTP client connections\n}\n",
+  "solutionCode": "#include <WiFi.h>\n#include <WebServer.h>\nWebServer server(80);\n\nvoid page() { server.send(200, \"text/html\", \"<a href='/on'>On</a> <a href='/off'>Off</a>\"); }\n\nvoid setup() {\n  pinMode(2, OUTPUT);\n  WiFi.softAP(\"SimuIDE-Lab\", \"demo-pass-123\");\n  server.on(\"/\", page);\n  server.on(\"/on\", [] { digitalWrite(2, HIGH); page(); });\n  server.on(\"/off\", [] { digitalWrite(2, LOW); page(); });\n  server.begin();\n}\n\nvoid loop() {\n  server.handleClient();\n}\n",
+  "faultCode": "#include <WiFi.h>\n#include <WebServer.h>\nWebServer server(80);\n\nvoid page() { server.send(200, \"text/html\", \"<a href='/on'>On</a> <a href='/off'>Off</a>\"); }\n\nvoid setup() {\n  pinMode(2, OUTPUT);\n  WiFi.softAP(\"SimuIDE-Lab\", \"demo-pass-123\");\n  server.on(\"/\", page);\n  server.on(\"/on\", [] { digitalWrite(2, HIGH); page(); });\n  server.on(\"/off\", [] { digitalWrite(2, LOW); page(); });\n  server.begin();\n}\n\nvoid loop() {\n}\n",
+  "measure": {
+    "probePoints": ["esp:D2", "esp:GND.1"],
+    "expectedReadings": [{ "metric": "web_led_v", "min": 3.1, "max": 3.4 }],
+    "prompt": "Use the labelled Phone Browser Demo panel to tap On/Off and verify static HTTP route coverage."
+  },
+  "explain": {
+    "prompt": "Why does omitting `server.handleClient()` break HTTP routes even though `WiFi.softAP()` succeeds?",
+    "keyConcepts": ["single-core Arduino loop must poll handleClient", "routes registered in setup need loop service"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 310, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 100, "left": 390, "attrs": { "color": "red" } }
+    ],
+    "connections": [
+      ["esp:D2", "r1:1", "blue", []],
+      ["r1:2", "led1:A", "orange", []],
+      ["led1:C", "esp:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Show the current LED ON/OFF state dynamically inside `page()` HTML.",
+    "acceptanceRules": ["Renders current digitalRead(2) state in HTML response"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Read `loop()` carefully.",
+    "The HTTP server must be polled continuously inside `loop()` to answer requests.",
+    "Call `server.handleClient();` in `loop()`. Practice: include LED ON/OFF text inside `page()`."
+  ],
+  "commonMistakes": ["Omitting server.handleClient() in loop()", "Forgetting server.begin() in setup()"],
+  "leftPane": {
+    "questionPrompt": "Build a demo ESP32 Wi-Fi access point (`192.168.4.1`) with `/on` and `/off` HTTP routes controlling D2.",
+    "terminalCards": [
+      { "partType": "wokwi-esp32-devkit-v1", "title": "ESP32 Soft-AP + LED", "physicalRule": "Demo preview: ESP32 firmware is statically checked; phone panel illustrates HTTP /on and /off requests.", "pins": ["D2", "GND.1"] }
+    ],
+    "steps": {
+      "theory": { "summary": "WiFi.softAP hosts a local hotspot at 192.168.4.1; WebServer serves HTTP routes polled by handleClient().", "formula": "Default AP IP = 192.168.4.1" },
+      "calculate": { "prompt": "Default ESP32 soft-AP IP address?", "expectedValue": "192.168.4.1", "unit": "IPv4", "tolerance": 0 },
+      "build": { "instructions": ["Wire D2 -> r1 -> led1 -> GND.1.", "Define server.on('/', '/on', '/off') and server.handleClient()."] },
+      "measure": { "probePoints": ["esp:D2", "esp:GND.1"], "expectedReadings": [{ "metric": "web_led_v", "min": 3.1, "max": 3.4 }] },
+      "explain": { "prompt": "Why poll handleClient() inside loop()?", "keyConcepts": ["services queued TCP HTTP clients"] },
+      "fixFault": { "faultDescription": "`server.handleClient()` is missing from `loop()`, so HTTP routes never fire.", "expectedDiagnosis": "Add `server.handleClient();` inside `loop()`." },
+      "challenge": { "prompt": "Include live LED state in HTML `page()`.", "acceptanceRules": ["HTML shows LED ON or OFF"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Read `loop()` carefully.",
+      "The HTTP server must be polled continuously inside `loop()` to answer requests.",
+      "Call `server.handleClient();` in `loop()`. Practice: include LED ON/OFF text inside `page()`."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Missing server.handleClient()"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-esp32-devkit-v1", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 310, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 100, "left": 390, "attrs": { "color": "red" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["esp:D2", "r1:1", "blue", []],
+        ["r1:2", "led1:A", "orange", []],
+        ["led1:C", "esp:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "esp:D2", "to": "r1:1", "color": "blue", "fromPrompt": "Click ESP32 D2", "toPrompt": "Click 220 Ω r1:1", "why": "D2 switches the web-controlled LED." },
+        { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click led1:A", "why": "Limits current to ~5.9 mA." },
+        { "from": "led1:C", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click led1:C", "toPrompt": "Click ESP32 GND.1", "why": "Completes ground return." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 310, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 100, "left": 390, "attrs": { "color": "red" } }
+        ],
+        "connections": [
+          ["esp:D2", "r1:1", "blue", []],
+          ["r1:2", "led1:A", "orange", []],
+          ["led1:C", "esp:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "esp32_web_led.ino",
+          "starterCode": "#include <WiFi.h>\n#include <WebServer.h>\nWebServer server(80);\n\nvoid page() { server.send(200, \"text/html\", \"<a href='/on'>On</a> <a href='/off'>Off</a>\"); }\n\nvoid setup() {\n  pinMode(2, OUTPUT);\n  WiFi.softAP(\"SimuIDE-Lab\", \"demo-pass-123\");\n  // TODO: register '/', '/on', '/off' routes and start server\n}\n\nvoid loop() {\n  // TODO: poll incoming HTTP client connections\n}\n",
+          "solutionCode": "#include <WiFi.h>\n#include <WebServer.h>\nWebServer server(80);\n\nvoid page() { server.send(200, \"text/html\", \"<a href='/on'>On</a> <a href='/off'>Off</a>\"); }\n\nvoid setup() {\n  pinMode(2, OUTPUT);\n  WiFi.softAP(\"SimuIDE-Lab\", \"demo-pass-123\");\n  server.on(\"/\", page);\n  server.on(\"/on\", [] { digitalWrite(2, HIGH); page(); });\n  server.on(\"/off\", [] { digitalWrite(2, LOW); page(); });\n  server.begin();\n}\n\nvoid loop() {\n  server.handleClient();\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "esp", "pin": "D2", "state": "OUTPUT" }]
+  }
+}

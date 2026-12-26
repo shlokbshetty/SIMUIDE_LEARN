@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SimuIDE Learn · Interactive electronics labs</title>
+  <meta name="description" content="Learn electronics in your browser. Wire an LED, program an Arduino or explore ESP32 projects with Pico, your interactive lab tutor.">
+  <link rel="icon" href="curriculum/preview/assets/mark.svg">
+  <link rel="preload" as="image" href="curriculum/preview/assets/pico.png">
+  <link rel="stylesheet" href="curriculum/preview/shared.css">
+  <link rel="stylesheet" href="curriculum/preview/home.css">
+</head>
+<body>
+  <svg aria-hidden="true" class="library" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="launch" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6q-5-3-10-1v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  </svg>
+  <header class="site-head">
+    <div class="wrap">
+      <a href="./learn.html" class="wordmark"><img src="curriculum/preview/assets/mark.svg" alt=""><span>SimuIDE <b>Learn</b></span></a>
+      <nav id="nav" aria-label="Main">
+        <a href="#lessons">Learning path</a>
+        <a href="#how">How it works</a>
+        <a href="./index.html">Free sandbox</a>
+        <button data-meet>Meet Pico</button>
+      </nav>
+      <a class="btn dark" id="openLab" href="curriculum/preview/index.html">Open lab <svg class="icon"><use href="#launch"/></svg></a>
+      <button id="hamburger" aria-controls="nav" aria-expanded="false" aria-label="Navigation menu"><svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="copy">
+          <div class="overline"><svg width="35" height="18" viewBox="0 0 35 18" aria-hidden="true"><path d="M0 10h7L11 3l6 12 6-12 4 7h8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg> Virtual electronics lab</div>
+          <h1>Learn electronics,<br><em>one wire<svg viewBox="0 0 228 16" preserveAspectRatio="none" aria-hidden="true"><path d="M2 13Q81 -5 225 6Q140 4 23 15Z" fill="currentColor"/></svg></em> at a time.</h1>
+          <p>Build Arduino and ESP32 circuits in your browser. Pico, your lab tutor, highlights each pin. No hardware needed.</p>
+          <div class="actions">
+            <a class="btn primary" id="startLearning" href="curriculum/preview/index.html"><span>Start learning</span><svg class="icon"><use href="#arrow"/></svg></a>
+            <a class="btn secondary" href="curriculum/preview/index.html?lesson=m1-l1-blink-external-led&guide=1" data-guide><svg class="icon play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke-width="1.3"/></svg>Wire an LED</a>
+          </div>
+        </div>
+        <div class="scene">
+          <svg class="trace" viewBox="0 0 600 510" aria-hidden="true">
+            <g fill="none" stroke="#9da4a7" stroke-width="1.7" stroke-dasharray="5 7" stroke-linecap="round">
+              <path d="M124 410C-5 286 46 144 189 166S570 102 554 255S404 487 202 421"/>
+            </g>
+            <path d="M107 188l-5-21m-15 34-16-15m22 39-24 1M451 298l16-13m-8 31 24-3m-30 21 19 11" stroke="#ff7c37" stroke-linecap="round" stroke-width="5" fill="none"/>
+            <path d="M398 82q2 15 14 16-12 2-14 16-3-14-14-16 11-1 14-16Z M254 425q2 12 11 13-9 2-11 13-2-11-11-13 9-1 11-13Z" fill="#ff873d"/>
+          </svg>
+          <span class="part uno" aria-hidden="true"></span>
+          <span class="part led" aria-hidden="true"></span>
+          <span class="part resistor" aria-hidden="true"></span>
+          <div class="ground"></div>
+          <button class="hero-pico" data-meet aria-label="Meet Pico, the TV tutor"><span class="pico"></span></button>
+          <button class="hello" data-meet>Hi, I’m Pico!<svg viewBox="0 0 74 57" aria-hidden="true"><path d="M5 4Q8 43 62 47M49 34l15 13-19 6"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <section id="lessons" class="wrap tracks">
+      <div class="section-head">
+        <h2>Your learning path</h2>
+        <button class="text-link" id="allLabs" aria-haspopup="dialog" aria-controls="catalog">View all lessons <svg class="icon"><use href="#arrow"/></svg></button>
+      </div>
+      <div class="track-grid" id="tracks"></div>
+      <p id="empty" hidden>Lessons are unavailable. Check the local curriculum bundle, then reload the page.</p>
+      <dialog id="catalog" aria-labelledby="catalogName">
+        <div class="section-head">
+          <h3 id="catalogName">All lessons</h3>
+          <button id="closeCatalog" aria-label="Close lesson list">×</button>
+        </div>
+        <div id="lessonList"></div>
+      </dialog>
+    </section>
+    <section id="how">
+      <div class="wrap">
+        <div>
+          <h2>How it works</h2>
+          <ol>
+            <li><h3>Make a prediction</h3><p>Meet the parts and learn what each pin does. Predict a reading before you build.</p></li>
+            <li><h3>Wire it with Pico</h3><p>Follow the highlighted pins on the canvas. Ask Pico why each wire belongs there.</p></li>
+            <li><h3>Find the fault</h3><p>Compare your prediction with the expected reading. Then trace a broken circuit and diagnose the fault.</p></li>
+          </ol>
+          <a class="btn dark" href="curriculum/preview/index.html?lesson=m1-l1-blink-external-led&guide=1" data-guide>Wire an LED <svg class="icon"><use href="#arrow"/></svg></a>
+        </div>
+        <div id="practice" role="group" aria-labelledby="practiceTitle">
+          <div class="prompt"><span class="pico"></span><h3 id="practiceTitle">Which LED leg is positive?</h3></div>
+          <div class="pin-quiz">
+            <span class="part led" aria-hidden="true"></span>
+            <button id="longLeg" aria-pressed="false">Long leg</button>
+            <button id="shortLeg" aria-pressed="false">Short leg</button>
+          </div>
+          <p id="reply" role="status">Choose a leg and Pico will explain why.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap"><a class="wordmark" href="./index.html"><img src="curriculum/preview/assets/mark.svg" alt=""><span>SimuIDE <b>Learn</b></span></a><span><a href="curriculum/preview/vendor/WOKWI-ELEMENTS-LICENSE.txt">Wokwi Elements license</a></span></footer>
+  <dialog id="meet" aria-labelledby="meetTitle">
+    <button id="closeMeet" aria-label="Close introduction">×</button>
+    <div class="companion"><span class="pico"></span></div>
+    <h2 id="meetTitle">Meet Pico</h2>
+    <p>I’ll point out each pin and explain why you need it. Try asking me about a simple LED circuit.</p>
+    <div id="sampleQuestions">
+      <button>Which leg of the LED is positive?</button>
+      <button>Why a resistor?</button>
+      <button>What is GND?</button>
+    </div>
+    <p id="sampleAnswer" aria-live="polite" hidden></p>
+    <a class="btn primary" href="curriculum/preview/index.html?lesson=m1-l1-blink-external-led&guide=1" data-guide>Wire an LED <svg class="icon"><use href="#arrow"/></svg></a>
+    <small>Pico uses local lesson guidance by default, or live Gemini when configured on server.</small>
+  </dialog>
+  <script src="curriculum/preview/lessons-bundle.js"></script>
+  <script src="curriculum/preview/pico.js"></script>
+  <script src="curriculum/preview/tutor.js"></script>
+  <script src="curriculum/preview/home.js"></script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+{
+  "id": "m6-l2-keypad-door-lock",
+  "wave": 2,
+  "module": 6,
+  "order": 2,
+  "title": "Matrix Keypad Door Lock",
+  "level": "intermediate",
+  "estimatedMinutes": 25,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Scan 12 keys using just 7 GPIO pins (`R1–R4` on `D9..D6` and `C1–C3` on `D5..D3`) via `Keypad.h`.",
+    "Unlock a servo bolt (`D10`) to `90°` for `3 s` only when `1234#` is entered; clear buffer on `*`.",
+    "Diagnose row/column matrix scanning mismatches quickly."
+  ],
+  "prerequisites": ["m6-l1-intruder-alarm"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "pad1", "type": "wokwi-membrane-keypad", "label": "4×3 Matrix Keypad", "attrs": { "columns": "3", "connector": "true" } },
+    { "id": "servo1", "type": "wokwi-servo", "label": "Lock Bolt Servo" }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "pad1", "type": "wokwi-membrane-keypad", "top": 12, "left": 300, "attrs": { "columns": "3", "connector": "true" } },
+      { "id": "servo1", "type": "wokwi-servo", "top": 230, "left": 360, "attrs": {} }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "A 4×3 keypad arranges 12 switches at row-column intersections (`7` wires total instead of `12`). `Keypad.h` pulls each row LOW one at a time while checking `INPUT_PULLUP` columns to see which crossing is closed. Correct entry `1234#` rotates servo `D10` to `90°` for 3 seconds.",
+    "formula": "4-digit PIN combinations = 10^4 = 10,000 codes",
+    "terms": [
+      { "term": "Row/Column scanning", "definition": "Strobing rows LOW sequentially and sensing pulled-low columns to locate keys." },
+      { "term": "Clear key (*)", "definition": "Resets typed entry buffer immediately." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "How many pins does a 4×3 matrix keypad need compared to wiring 12 separate pushbuttons?",
+    "choices": ["7 pins (4 rows + 3 columns)", "12 pins plus 1 GND", "2 I2C pins only"],
+    "correctIndex": 0,
+    "explanation": "Arranging switches in a 4-by-3 grid reduces GPIO count from 12 down to 4 + 3 = 7 pins."
+  },
+  "calculate": {
+    "question": "How many possible numeric 4-digit passcodes (0000 to 9999) exist?",
+    "answer": 10000,
+    "unit": "codes",
+    "tolerance": 0,
+    "working": "10 digits × 10 × 10 × 10 = 10^4 = 10,000 distinct 4-digit codes."
+  },
+  "wiringSteps": [
+    { "from": "pad1:R1", "to": "uno:9", "color": "orange", "fromPrompt": "Click Keypad R1", "toPrompt": "Click Uno D9", "why": "Row 1 scan pin (keys 1, 2, 3)." },
+    { "from": "pad1:R2", "to": "uno:8", "color": "yellow", "fromPrompt": "Click Keypad R2", "toPrompt": "Click Uno D8", "why": "Row 2 scan pin (keys 4, 5, 6)." },
+    { "from": "pad1:R3", "to": "uno:7", "color": "green", "fromPrompt": "Click Keypad R3", "toPrompt": "Click Uno D7", "why": "Row 3 scan pin (keys 7, 8, 9)." },
+    { "from": "pad1:R4", "to": "uno:6", "color": "blue", "fromPrompt": "Click Keypad R4", "toPrompt": "Click Uno D6", "why": "Row 4 scan pin (keys *, 0, #)." },
+    { "from": "pad1:C1", "to": "uno:5", "color": "orange", "fromPrompt": "Click Keypad C1", "toPrompt": "Click Uno D5", "why": "Column 1 input." },
+    { "from": "pad1:C2", "to": "uno:4", "color": "green", "fromPrompt": "Click Keypad C2", "toPrompt": "Click Uno D4", "why": "Column 2 input." },
+    { "from": "pad1:C3", "to": "uno:3", "color": "blue", "fromPrompt": "Click Keypad C3", "toPrompt": "Click Uno D3", "why": "Column 3 input." },
+    { "from": "servo1:PWM", "to": "uno:10", "color": "orange", "fromPrompt": "Click Servo PWM", "toPrompt": "Click Uno D10", "why": "Commands door bolt angle (0° locked / 90° open)." },
+    { "from": "servo1:V+", "to": "uno:5V", "color": "red", "fromPrompt": "Click Servo V+", "toPrompt": "Click Uno 5V", "why": "Powers door lock servo." },
+    { "from": "servo1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Servo GND", "toPrompt": "Click Uno GND.1", "why": "Completes servo ground path." }
+  ],
+  "starterCode": "#include <Keypad.h>\n#include <Servo.h>\nchar keys[4][3] = {{'1','2','3'},{'4','5','6'},{'7','8','9'},{'*','0','#'}};\nbyte rows[4] = {9, 8, 7, 6}, cols[3] = {5, 4, 3};\nKeypad pad = Keypad(makeKeymap(keys), rows, cols, 4, 3);\nServo door;\nString entry;\n\nvoid setup() { door.attach(10); door.write(0); }\n\nvoid loop() {\n  // TODO: read pad.getKey(), clear on '*', unlock (90 deg for 3000 ms then 0 deg) on '#' if entry == \"1234\", else append\n}\n",
+  "solutionCode": "#include <Keypad.h>\n#include <Servo.h>\nchar keys[4][3] = {{'1','2','3'},{'4','5','6'},{'7','8','9'},{'*','0','#'}};\nbyte rows[4] = {9, 8, 7, 6}, cols[3] = {5, 4, 3};\nKeypad pad = Keypad(makeKeymap(keys), rows, cols, 4, 3);\nServo door;\nString entry;\n\nvoid setup() { door.attach(10); door.write(0); }\n\nvoid loop() {\n  char k = pad.getKey();\n  if (!k) return;\n  if (k == '*') entry = \"\";\n  else if (k == '#') {\n    if (entry == \"1234\") { door.write(90); delay(3000); door.write(0); }\n    entry = \"\";\n  } else if (entry.length() < 8) entry += k;\n}\n",
+  "measure": {
+    "probePoints": ["servo1:PWM", "pad1:R1", "uno:GND.1"],
+    "expectedReadings": [{ "metric": "unlocked_angle_deg", "min": 85, "max": 95 }],
+    "prompt": "Click keys 1-2-3-4-# on the keypad to unlock the servo to 90° for 3 seconds; test * to clear."
+  },
+  "explain": {
+    "prompt": "Why does swapping row wires R1 and R2 scramble key readings for rows 1 and 2?",
+    "keyConcepts": ["each key is a row-column crossing", "firmware maps D9->row0 and D8->row1"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "pad1", "type": "wokwi-membrane-keypad", "top": 12, "left": 300, "attrs": { "columns": "3", "connector": "true" } },
+      { "id": "servo1", "type": "wokwi-servo", "top": 230, "left": 360, "attrs": {} }
+    ],
+    "connections": [
+      ["pad1:R1", "uno:8", "orange", []],
+      ["pad1:R2", "uno:9", "yellow", []],
+      ["pad1:R3", "uno:7", "green", []],
+      ["pad1:R4", "uno:6", "blue", []],
+      ["pad1:C1", "uno:5", "orange", []],
+      ["pad1:C2", "uno:4", "green", []],
+      ["pad1:C3", "uno:3", "blue", []],
+      ["servo1:PWM", "uno:10", "orange", []],
+      ["servo1:V+", "uno:5V", "red", []],
+      ["servo1:GND", "uno:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Track wrong `#` submissions and lock out keypad entry for 10 s (`delay(10000)` or non-blocking lock) after 3 consecutive incorrect tries.",
+    "acceptanceRules": ["Ignores keys for 10 s after 3 bad passcode attempts"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Print every `pad.getKey()` character over Serial to see which row/column crossed.",
+    "A pressed key simply shorts one row wire to one column wire; swapping two row wires exchanges their rows.",
+    "Swap wires back so `pad1:R1 -> uno:9` and `pad1:R2 -> uno:8`. Practice: count `badTries` and lock for 10 s on `badTries >= 3`."
+  ],
+  "commonMistakes": ["Swapping R1/R2 wires", "Forgetting columns=\"3\" vs 4x4 layout"],
+  "leftPane": {
+    "questionPrompt": "Wire a 4×3 keypad (D9–D3) and servo (D10) so code 1234# opens the door bolt to 90° for 3 s.",
+    "terminalCards": [
+      { "partType": "wokwi-membrane-keypad", "title": "4×3 Matrix Keypad", "physicalRule": "R1–R4 -> D9..D6, C1–C3 -> D5..D3. Pressing joins one row to one column.", "pins": ["R1", "R2", "R3", "R4", "C1", "C2", "C3"] }
+    ],
+    "steps": {
+      "theory": { "summary": "Matrix scanning uses 4+3=7 wires for 12 keys.", "formula": "10^4 = 10,000 4-digit codes" },
+      "calculate": { "prompt": "Total 4-digit decimal PIN codes?", "expectedValue": 10000, "unit": "codes", "tolerance": 0 },
+      "build": { "instructions": ["Wire R1–R4 -> D9..D6, C1–C3 -> D5..D3, servo -> D10/5V/GND.", "Unlock to 90 deg on 1234#."] },
+      "measure": { "probePoints": ["servo1:PWM", "pad1:R1"], "expectedReadings": [{ "metric": "unlocked_angle_deg", "min": 85, "max": 95 }] },
+      "explain": { "prompt": "Why does swapping two row wires corrupt readings?", "keyConcepts": ["row-column crossing table shifts"] },
+      "fixFault": { "faultDescription": "Row wires R1 and R2 are swapped (R1->D8, R2->D9), misreading keys 123 as 456.", "expectedDiagnosis": "Restore pad1:R1->D9 and pad1:R2->D8." },
+      "challenge": { "prompt": "Add a 10 s lockout after 3 wrong PIN entries.", "acceptanceRules": ["Lockout counter at 3 failures"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Print every `pad.getKey()` character over Serial to see which row/column crossed.",
+      "A pressed key simply shorts one row wire to one column wire; swapping two row wires exchanges their rows.",
+      "Swap wires back so `pad1:R1 -> uno:9` and `pad1:R2 -> uno:8`. Practice: count `badTries` and lock for 10 s on `badTries >= 3`."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Row wires swapped"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-membrane-keypad", "wokwi-servo"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "pad1", "type": "wokwi-membrane-keypad", "top": 12, "left": 300, "attrs": { "columns": "3", "connector": "true" } },
+          { "id": "servo1", "type": "wokwi-servo", "top": 230, "left": 360, "attrs": {} }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["pad1:R1", "uno:9", "orange", []], ["pad1:R2", "uno:8", "yellow", []],
+        ["pad1:R3", "uno:7", "green", []], ["pad1:R4", "uno:6", "blue", []],
+        ["pad1:C1", "uno:5", "orange", []], ["pad1:C2", "uno:4", "green", []], ["pad1:C3", "uno:3", "blue", []],
+        ["servo1:PWM", "uno:10", "orange", []], ["servo1:V+", "uno:5V", "red", []], ["servo1:GND", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "pad1:R1", "to": "uno:9", "color": "orange", "fromPrompt": "Click Keypad R1", "toPrompt": "Click Uno D9", "why": "Row 1 scan pin (keys 1, 2, 3)." },
+        { "from": "pad1:R2", "to": "uno:8", "color": "yellow", "fromPrompt": "Click Keypad R2", "toPrompt": "Click Uno D8", "why": "Row 2 scan pin (keys 4, 5, 6)." },
+        { "from": "pad1:R3", "to": "uno:7", "color": "green", "fromPrompt": "Click Keypad R3", "toPrompt": "Click Uno D7", "why": "Row 3 scan pin (keys 7, 8, 9)." },
+        { "from": "pad1:R4", "to": "uno:6", "color": "blue", "fromPrompt": "Click Keypad R4", "toPrompt": "Click Uno D6", "why": "Row 4 scan pin (keys *, 0, #)." },
+        { "from": "pad1:C1", "to": "uno:5", "color": "orange", "fromPrompt": "Click Keypad C1", "toPrompt": "Click Uno D5", "why": "Column 1 input." },
+        { "from": "pad1:C2", "to": "uno:4", "color": "green", "fromPrompt": "Click Keypad C2", "toPrompt": "Click Uno D4", "why": "Column 2 input." },
+        { "from": "pad1:C3", "to": "uno:3", "color": "blue", "fromPrompt": "Click Keypad C3", "toPrompt": "Click Uno D3", "why": "Column 3 input." },
+        { "from": "servo1:PWM", "to": "uno:10", "color": "orange", "fromPrompt": "Click Servo PWM", "toPrompt": "Click Uno D10", "why": "Commands door bolt angle (0° locked / 90° open)." },
+        { "from": "servo1:V+", "to": "uno:5V", "color": "red", "fromPrompt": "Click Servo V+", "toPrompt": "Click Uno 5V", "why": "Powers door lock servo." },
+        { "from": "servo1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Servo GND", "toPrompt": "Click Uno GND.1", "why": "Completes servo ground path." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "pad1", "type": "wokwi-membrane-keypad", "top": 12, "left": 300, "attrs": { "columns": "3", "connector": "true" } },
+          { "id": "servo1", "type": "wokwi-servo", "top": 230, "left": 360, "attrs": {} }
+        ],
+        "connections": [
+          ["pad1:R1", "uno:8", "orange", []], ["pad1:R2", "uno:9", "yellow", []],
+          ["pad1:R3", "uno:7", "green", []], ["pad1:R4", "uno:6", "blue", []],
+          ["pad1:C1", "uno:5", "orange", []], ["pad1:C2", "uno:4", "green", []], ["pad1:C3", "uno:3", "blue", []],
+          ["servo1:PWM", "uno:10", "orange", []], ["servo1:V+", "uno:5V", "red", []], ["servo1:GND", "uno:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "#include <Keypad.h>\n#include <Servo.h>\nchar keys[4][3] = {{'1','2','3'},{'4','5','6'},{'7','8','9'},{'*','0','#'}};\nbyte rows[4] = {9, 8, 7, 6}, cols[3] = {5, 4, 3};\nKeypad pad = Keypad(makeKeymap(keys), rows, cols, 4, 3);\nServo door;\nString entry;\n\nvoid setup() { door.attach(10); door.write(0); }\n\nvoid loop() {\n  // TODO: read pad.getKey(), clear on '*', unlock (90 deg for 3000 ms then 0 deg) on '#' if entry == \"1234\", else append\n}\n",
+          "solutionCode": "#include <Keypad.h>\n#include <Servo.h>\nchar keys[4][3] = {{'1','2','3'},{'4','5','6'},{'7','8','9'},{'*','0','#'}};\nbyte rows[4] = {9, 8, 7, 6}, cols[3] = {5, 4, 3};\nKeypad pad = Keypad(makeKeymap(keys), rows, cols, 4, 3);\nServo door;\nString entry;\n\nvoid setup() { door.attach(10); door.write(0); }\n\nvoid loop() {\n  char k = pad.getKey();\n  if (!k) return;\n  if (k == '*') entry = \"\";\n  else if (k == '#') {\n    if (entry == \"1234\") { door.write(90); delay(3000); door.write(0); }\n    entry = \"\";\n  } else if (entry.length() < 8) entry += k;\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [
+      { "partId": "uno", "pin": "9", "state": "OUTPUT" },
+      { "partId": "uno", "pin": "3", "state": "INPUT_PULLUP" },
+      { "partId": "uno", "pin": "10", "state": "OUTPUT" }
+    ]
+  }
+}

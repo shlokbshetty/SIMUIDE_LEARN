@@ -1,0 +1,247 @@
+{
+  "id": "m0-l1-breadboard",
+  "wave": 1,
+  "module": 0,
+  "order": 1,
+  "title": "Breadboard Rows, Gap & Power Rails",
+  "level": "beginner",
+  "estimatedMinutes": 10,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "none",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Identify how 5-hole terminal strips connect vertically and stop at the center gap.",
+    "Distribute 5 V and GND cleanly along the horizontal breadboard power rails.",
+    "Bridge a 220 Ω resistor and LED across separate columns without shorting."
+  ],
+  "prerequisites": [],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno (5V Supply)" },
+    { "id": "bb", "type": "wokwi-breadboard-half", "label": "Half Breadboard" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "Red LED", "attrs": { "color": "red" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 230, "left": 0, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 180, "left": 300, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 120, "left": 360, "attrs": { "color": "red" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "Under a solderless breadboard sit hidden metal spring clips. Along the top and bottom edges, power rails (+ red, − blue) connect horizontally across the whole strip. In the center grid, each terminal strip half-column joins only 5 holes vertically (a–e on the top half, f–j on the bottom half), isolated by the center gap.",
+    "formula": "One terminal strip = 5 joined holes (a–e or f–j); center gap = open circuit",
+    "terms": [
+      { "term": "Power rail (+ / −)", "definition": "Long horizontal bus strip carrying 5 V or GND along the board edge." },
+      { "term": "Terminal strip", "definition": "Five holes in one half-column joined underneath by one spring clip." },
+      { "term": "Center gap", "definition": "Insulating ravine that electrically separates top holes (a–e) from bottom holes (f–j)." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "How many holes are electrically joined inside one terminal strip half-column (like 5t.a–5t.e)?",
+    "choices": ["2 holes", "5 holes", "10 holes"],
+    "correctIndex": 1,
+    "explanation": "Holes a through e share one metal clip (5 holes), while the center gap isolates them from f through j."
+  },
+  "calculate": {
+    "question": "How many holes are electrically joined in one terminal strip half-column on a standard breadboard?",
+    "answer": 5,
+    "unit": "holes",
+    "tolerance": 0,
+    "working": "Each half-column labeled a, b, c, d, e (or f, g, h, i, j) sits over a single 5-socket metal clip, so 5 holes are connected together."
+  },
+  "wiringSteps": [
+    { "from": "uno:5V", "to": "bb:tp.1", "color": "red", "fromPrompt": "Click Uno 5V pin", "toPrompt": "Click Breadboard top (+) rail hole tp.1", "why": "Sends 5 V across the top positive power rail." },
+    { "from": "uno:GND.1", "to": "bb:tn.1", "color": "black", "fromPrompt": "Click Uno GND.1 pin", "toPrompt": "Click Breadboard top (−) rail hole tn.1", "why": "Connects 0 V reference across the top negative rail." },
+    { "from": "bb:tp.5", "to": "r1:1", "color": "red", "fromPrompt": "Click top (+) rail hole tp.5", "toPrompt": "Click 220 Ω Resistor lead 1", "why": "Feeds 5 V into the current-limiting resistor." },
+    { "from": "r1:2", "to": "bb:5t.a", "color": "green", "fromPrompt": "Click Resistor lead 2", "toPrompt": "Click top terminal strip hole 5t.a", "why": "Delivers safe limited current into column 5 top strip." },
+    { "from": "bb:5t.e", "to": "led1:A", "color": "green", "fromPrompt": "Click top strip hole 5t.e", "toPrompt": "Click LED Anode (+) long leg", "why": "Links column 5 top clip into the LED anode." },
+    { "from": "led1:C", "to": "bb:5b.f", "color": "orange", "fromPrompt": "Click LED Cathode (−) short leg", "toPrompt": "Click bottom strip hole 5b.f (across center gap)", "why": "Spans the center gap so anode and cathode sit on isolated strips." },
+    { "from": "bb:5b.j", "to": "bb:tn.5", "color": "black", "fromPrompt": "Click bottom strip hole 5b.j", "toPrompt": "Click negative rail hole tn.5", "why": "Completes the closed return loop to GND." }
+  ],
+  "starterCode": "// Hardware-only breadboard lab: Uno supplies constant 5 V on the 5V header.\nvoid setup() {}\nvoid loop() {}\n",
+  "solutionCode": "// Hardware-only breadboard lab: no sketch upload required.\nvoid setup() {}\nvoid loop() {}\n",
+  "measure": {
+    "probePoints": ["bb:tp.20", "led1:A", "led1:C"],
+    "expectedReadings": [
+      { "metric": "rail_V", "min": 4.9, "max": 5.1 },
+      { "metric": "led_anode_V", "min": 1.8, "max": 2.2 }
+    ],
+    "prompt": "Probe between bb:tp.20 and uno:GND.1 (reads 5.00 V), then probe led1:A to led1:C (reads ~2.00 V forward drop)."
+  },
+  "explain": {
+    "prompt": "Explain why plugging both LED legs into holes 5t.c and 5t.d keeps the LED dark, while spanning 5t.e to 5b.f across the gap lights it.",
+    "keyConcepts": ["5-hole vertical clip", "zero voltage drop inside same strip", "center gap isolates top and bottom"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 230, "left": 0, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 180, "left": 300, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 120, "left": 360, "attrs": { "color": "red" } }
+    ],
+    "connections": [
+      ["uno:5V", "bb:tp.1", "red", []],
+      ["uno:GND.1", "bb:tn.1", "black", []],
+      ["bb:tp.5", "r1:1", "red", []],
+      ["r1:2", "bb:5t.a", "green", []],
+      ["bb:5t.c", "led1:A", "green", []],
+      ["led1:C", "bb:5t.d", "orange", []],
+      ["bb:5t.e", "bb:tn.5", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Re-wire the resistor and LED onto columns 12t and 12b on the right side of the breadboard while still powering them from the rails and lighting the LED.",
+    "acceptanceRules": ["Circuit passes wiring check with 220 Ω resistor", "Both top and bottom breadboard terminal halves are used", "LED lights normally"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Compare the breadboard row/column numbers attached to both LED legs.",
+    "One terminal strip half-column (5t.a–5t.e) is a single electrical node underneath, so current skips the LED.",
+    "Connect LED Anode to 5t.e and LED Cathode across the center gap to 5b.f, then return 5b.j to tn.5. Practice: rebuild using column 12 (12t/12b)."
+  ],
+  "commonMistakes": ["Plugging both legs of an LED or resistor into the same 5-hole strip", "Assuming top column 5t connects to bottom column 5b without a bridge"],
+  "leftPane": {
+    "questionPrompt": "Power the breadboard rails from Uno 5V and GND, then light a red LED across the center gap through a 220 Ω resistor.",
+    "terminalCards": [
+      {
+        "partType": "wokwi-breadboard-half",
+        "title": "Half Breadboard",
+        "physicalRule": "Rails run horizontally; 5-hole terminal columns run vertically and stop at the center gap.",
+        "pins": ["tp.1..25", "tn.1..25", "1t.a..30t.e", "1b.f..30b.j"]
+      },
+      {
+        "partType": "wokwi-led",
+        "title": "5mm Red LED",
+        "physicalRule": "Anode (+) is the longer leg; Cathode (−) is the shorter leg beside the flat rim.",
+        "pins": ["A", "C"]
+      }
+    ],
+    "steps": {
+      "theory": {
+        "summary": "Power rails (+ / −) run lengthwise. Terminal strips join 5 vertical holes (a–e or f–j) separated by an open center gap.",
+        "formula": "One terminal strip = 5 joined holes"
+      },
+      "calculate": {
+        "prompt": "How many holes are joined inside one terminal strip half-column?",
+        "expectedValue": 5,
+        "unit": "holes",
+        "tolerance": 0
+      },
+      "build": {
+        "instructions": [
+          "Wire uno:5V -> bb:tp.1 and uno:GND.1 -> bb:tn.1.",
+          "Wire bb:tp.5 -> r1:1, r1:2 -> bb:5t.a, bb:5t.e -> led1:A.",
+          "Cross the center gap: led1:C -> bb:5b.f, then bb:5b.j -> bb:tn.5."
+        ]
+      },
+      "measure": {
+        "probePoints": ["bb:tp.20", "led1:A", "led1:C"],
+        "expectedReadings": [
+          { "metric": "rail_V", "min": 4.9, "max": 5.1 },
+          { "metric": "led_anode_V", "min": 1.8, "max": 2.2 }
+        ]
+      },
+      "explain": {
+        "prompt": "Why does putting both LED legs in strip 5t keep the LED dark?",
+        "keyConcepts": ["same 5-hole strip shorts A and C", "center gap isolates 5t from 5b"]
+      },
+      "fixFault": {
+        "faultDescription": "Both LED legs are plugged into the same top strip (5t.c and 5t.d), shorting the LED.",
+        "expectedDiagnosis": "Move led1:C across the center gap to 5b.f and wire 5b.j to negative rail tn.5."
+      },
+      "challenge": {
+        "prompt": "Move the circuit across columns 12t and 12b while lighting the LED across the gap.",
+        "acceptanceRules": ["LED lights cleanly across 12t and 12b"]
+      }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Compare the breadboard row/column numbers attached to both LED legs.",
+      "One terminal strip half-column (5t.a–5t.e) is a single electrical node underneath, so current skips the LED.",
+      "Connect LED Anode to 5t.e and LED Cathode across the center gap to 5b.f, then return 5b.j to tn.5. Practice: rebuild using column 12 (12t/12b)."
+    ],
+    "aiTutorContext": {
+      "persona": "lab-assistant",
+      "maxAutoHintLevel": 2,
+      "commonMistakes": ["Shorting both component legs in one 5-hole strip", "Forgetting to cross the center gap or return to negative rail"]
+    }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-breadboard-half", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 230, "left": 0, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 180, "left": 300, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 120, "left": 360, "attrs": { "color": "red" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["uno:5V", "bb:tp.1", "red", []],
+        ["uno:GND.1", "bb:tn.1", "black", []],
+        ["bb:tp.5", "r1:1", "red", []],
+        ["r1:2", "bb:5t.a", "green", []],
+        ["bb:5t.e", "led1:A", "green", []],
+        ["led1:C", "bb:5b.f", "orange", []],
+        ["bb:5b.j", "bb:tn.5", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "uno:5V", "to": "bb:tp.1", "color": "red", "fromPrompt": "Click Uno 5V pin", "toPrompt": "Click Breadboard top (+) rail hole tp.1", "why": "Sends 5 V across the top positive power rail." },
+        { "from": "uno:GND.1", "to": "bb:tn.1", "color": "black", "fromPrompt": "Click Uno GND.1 pin", "toPrompt": "Click Breadboard top (−) rail hole tn.1", "why": "Connects 0 V reference across the top negative rail." },
+        { "from": "bb:tp.5", "to": "r1:1", "color": "red", "fromPrompt": "Click top (+) rail hole tp.5", "toPrompt": "Click 220 Ω Resistor lead 1", "why": "Feeds 5 V into the current-limiting resistor." },
+        { "from": "r1:2", "to": "bb:5t.a", "color": "green", "fromPrompt": "Click Resistor lead 2", "toPrompt": "Click top terminal strip hole 5t.a", "why": "Delivers safe limited current into column 5 top strip." },
+        { "from": "bb:5t.e", "to": "led1:A", "color": "green", "fromPrompt": "Click top strip hole 5t.e", "toPrompt": "Click LED Anode (+) long leg", "why": "Links column 5 top clip into the LED anode." },
+        { "from": "led1:C", "to": "bb:5b.f", "color": "orange", "fromPrompt": "Click LED Cathode (−) short leg", "toPrompt": "Click bottom strip hole 5b.f (across center gap)", "why": "Spans the center gap so anode and cathode sit on isolated strips." },
+        { "from": "bb:5b.j", "to": "bb:tn.5", "color": "black", "fromPrompt": "Click bottom strip hole 5b.j", "toPrompt": "Click negative rail hole tn.5", "why": "Completes the closed return loop to GND." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 230, "left": 0, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 180, "left": 300, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 120, "left": 360, "attrs": { "color": "red" } }
+        ],
+        "connections": [
+          ["uno:5V", "bb:tp.1", "red", []],
+          ["uno:GND.1", "bb:tn.1", "black", []],
+          ["bb:tp.5", "r1:1", "red", []],
+          ["r1:2", "bb:5t.a", "green", []],
+          ["bb:5t.c", "led1:A", "green", []],
+          ["led1:C", "bb:5t.d", "orange", []],
+          ["bb:5t.e", "bb:tn.5", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "// Hardware-only breadboard lab: Uno supplies constant 5 V.\nvoid setup() {}\nvoid loop() {}\n",
+          "solutionCode": "// Hardware-only breadboard lab: no sketch upload required.\nvoid setup() {}\nvoid loop() {}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": []
+  }
+}

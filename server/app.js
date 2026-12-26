@@ -3,6 +3,7 @@ const express = require("express");
 const path = require("path");
 const arduinoRoutes = require("./routes/arduino");
 const circuitRoutes = require("./routes/circuits");
+const learnRoutes = require("./routes/learn");
 
 /**
  * Build the Express app. Kept separate from index.js (which connects the
@@ -18,6 +19,7 @@ function createApp({ env = process.env } = {}) {
     app.get("/api/health", health);
     app.get("/health", health); // Docker HEALTHCHECK
 
+    app.use("/api", learnRoutes());
     app.use("/api/arduino", arduinoRoutes({ allowHardware: !isProduction }));
 
     // No accounts yet, so saved projects stay off unless explicitly enabled.
@@ -33,6 +35,8 @@ function createApp({ env = process.env } = {}) {
         const distPath = path.join(__dirname, "../dist");
         app.use(express.static(distPath));
         app.get("*", (_req, res) => res.sendFile(path.join(distPath, "index.html")));
+    } else {
+        app.use(express.static(path.join(__dirname, "../public")));
     }
 
     app.use((err, _req, res, _next) => {

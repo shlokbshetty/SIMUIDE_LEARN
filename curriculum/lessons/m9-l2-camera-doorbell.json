@@ -1,0 +1,213 @@
+{
+  "id": "m9-l2-camera-doorbell",
+  "wave": 3,
+  "module": 9,
+  "order": 2,
+  "title": "Camera Smart Doorbell & Frame Memory",
+  "level": "advanced",
+  "estimatedMinutes": 25,
+  "board": "wokwi-esp32-devkit-v1",
+  "fqbn": "esp32:esp32:esp32",
+  "runtime": "scripted",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Calculate raw RGB565 frame buffer memory (320×240 × 2 bytes = 153,600 bytes) and why camera boards rely on PSRAM or JPEG compression.",
+    "Wire a doorbell button with `INPUT_PULLUP` (`D13 -> btn1 -> GND`) and camera trigger module cleanly, keeping local browser camera captures in RAM only."
+  ],
+  "prerequisites": ["m9-l1-wifi-web-led"],
+  "parts": [
+    { "id": "esp", "type": "wokwi-esp32-devkit-v1", "label": "ESP32 DevKit v1" },
+    { "id": "cam1", "type": "custom-camera-module", "label": "Camera Module (Demo SVG)" },
+    { "id": "btn1", "type": "wokwi-pushbutton", "label": "Doorbell Button (D13)" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220 Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "Flash / Capture LED (D2)", "attrs": { "color": "white" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+      { "id": "cam1", "type": "custom-camera-module", "top": 20, "left": 320, "attrs": {} },
+      { "id": "btn1", "type": "wokwi-pushbutton", "top": 170, "left": 320, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 160, "left": 450, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 220, "left": 460, "attrs": { "color": "white" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "A raw QVGA (`320 × 240`) RGB565 frame uses 2 bytes (16 bits) per pixel = 153,600 bytes per snapshot — over half of ESP32's internal DRAM! Real hardware like ESP32-CAM uses `esp_camera.h` with board-specific pinmaps and external PSRAM/JPEG encoding, while processing stills locally preserves user privacy. Note: `captureFrame()` in this lesson's code is a conceptual lesson stub, not a real Arduino camera library.",
+    "formula": "Frame Bytes = Width × Height × 2 B (RGB565) = 320 × 240 × 2 = 153,600 bytes",
+    "terms": [
+      { "term": "RGB565", "definition": "16-bit (2 bytes/pixel) color encoding: 5 bits red, 6 green, 5 blue." },
+      { "term": "Privacy-First Capture", "definition": "This preview only captures a still if you grant browser webcam permission (or pick Sample image), stays strictly in memory, and never uploads anywhere." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Why does real ESP32-CAM firmware use `esp_camera.h` with JPEG/PSRAM instead of keeping many raw 320×240 RGB565 frames in internal RAM?",
+    "choices": [
+      "Even one raw 320×240 RGB565 frame costs 153,600 bytes (~150 KB), quickly exhausting internal SRAM",
+      "RGB565 frames require 24 V power supplies",
+      "The camera bus runs only on port 80"
+    ],
+    "correctIndex": 0,
+    "explanation": "ESP32 internal SRAM has roughly ~320 KB usable heap before Wi-Fi buffers, so 153,600-byte raw frames need external PSRAM or JPEG compression."
+  },
+  "calculate": {
+    "question": "How many bytes does one uncompressed 320 × 240 RGB565 (2 bytes per pixel) image occupy?",
+    "answer": 153600,
+    "unit": "bytes",
+    "tolerance": 0,
+    "working": "320 × 240 × 2 = 76,800 × 2 = 153,600 bytes (~150 KiB)."
+  },
+  "wiringSteps": [
+    { "from": "cam1:VCC", "to": "esp:3V3", "color": "red", "fromPrompt": "Click Camera VCC", "toPrompt": "Click ESP32 3V3", "why": "Powers the 3.3 V camera demo module." },
+    { "from": "cam1:GND", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click Camera GND", "toPrompt": "Click ESP32 GND.1", "why": "Camera ground return." },
+    { "from": "esp:D15", "to": "cam1:TRIG", "color": "blue", "fromPrompt": "Click ESP32 D15", "toPrompt": "Click Camera TRIG", "why": "Triggers still capture pulse from ESP32." },
+    { "from": "esp:D13", "to": "btn1:1.l", "color": "yellow", "fromPrompt": "Click ESP32 D13", "toPrompt": "Click doorbell button 1.l", "why": "Connects doorbell button to D13 (with INPUT_PULLUP)." },
+    { "from": "btn1:2.r", "to": "esp:GND.2", "color": "black", "fromPrompt": "Click button 2.r", "toPrompt": "Click ESP32 GND.2", "why": "Grounds D13 cleanly when doorbell is pressed." },
+    { "from": "esp:D2", "to": "r1:1", "color": "green", "fromPrompt": "Click ESP32 D2", "toPrompt": "Click 220 Ω r1:1", "why": "Drives capture flash indicator LED." },
+    { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (led1:A)", "why": "Current enters indicator LED." },
+    { "from": "led1:C", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click led1:C", "toPrompt": "Click ESP32 GND.1", "why": "Returns indicator LED to ground." }
+  ],
+  "starterCode": "// Lesson stub note: captureFrame() is an illustrative stub, NOT a real ESP32 library.\n// Real ESP32-CAM hardware uses esp_camera.h with board-specific camera pins.\n\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(2, OUTPUT);\n  // TODO: configure doorbell pin 13 with internal pull-up resistor\n}\n\nvoid loop() {\n  if (digitalRead(13) == LOW) {\n    digitalWrite(2, HIGH);\n    // captureFrame(); // Illustrative stub\n    Serial.println(\"Doorbell snapshot (153600 B RGB565)\");\n    delay(500);\n    digitalWrite(2, LOW);\n  }\n}\n",
+  "solutionCode": "// Lesson stub note: captureFrame() is an illustrative stub, NOT a real ESP32 library.\n// Real ESP32-CAM hardware uses esp_camera.h with board-specific camera pins.\n\nvoid captureFrame() {\n  // Conceptual frame grab stub (in-browser demo triggers local webcam/sample still in RAM)\n}\n\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(13, INPUT_PULLUP);\n  pinMode(2, OUTPUT);\n}\n\nvoid loop() {\n  if (digitalRead(13) == LOW) {\n    digitalWrite(2, HIGH);\n    captureFrame();\n    Serial.println(\"Doorbell snapshot (153600 B RGB565)\");\n    delay(500);\n    digitalWrite(2, LOW);\n  }\n}\n",
+  "faultCode": "// Lesson stub note: captureFrame() is an illustrative stub.\nvoid captureFrame() {}\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(13, INPUT);\n  pinMode(2, OUTPUT);\n}\nvoid loop() {\n  if (digitalRead(13) == LOW) {\n    digitalWrite(2, HIGH);\n    captureFrame();\n    delay(500);\n    digitalWrite(2, LOW);\n  }\n}\n",
+  "measure": {
+    "probePoints": ["esp:D13", "esp:D2"],
+    "expectedReadings": [{ "metric": "frame_bytes", "min": 153600, "max": 153600 }],
+    "prompt": "Press doorbell or trigger camera demo (use Sample still or local Webcam permission—never uploaded)."
+  },
+  "explain": {
+    "prompt": "Why does omitting `INPUT_PULLUP` on D13 cause phantom doorbell triggers and false snapshots?",
+    "keyConcepts": ["floating pin drifts randomly with EMI noise", "INPUT_PULLUP locks idle voltage HIGH"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+      { "id": "cam1", "type": "custom-camera-module", "top": 20, "left": 320, "attrs": {} },
+      { "id": "btn1", "type": "wokwi-pushbutton", "top": 170, "left": 320, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 160, "left": 450, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 220, "left": 460, "attrs": { "color": "white" } }
+    ],
+    "connections": [
+      ["cam1:VCC", "esp:3V3", "red", []],
+      ["cam1:GND", "esp:GND.1", "black", []],
+      ["esp:D15", "cam1:TRIG", "blue", []],
+      ["esp:D13", "btn1:1.l", "yellow", []],
+      ["btn1:2.r", "esp:GND.2", "black", []],
+      ["esp:D2", "r1:1", "green", []],
+      ["r1:2", "led1:A", "green", []],
+      ["led1:C", "esp:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Adapt the doorbell trigger logic to fire a still capture on PIR motion (`HIGH`) instead of a manual button press.",
+    "acceptanceRules": ["Reads PIR HIGH trigger cleanly with INPUT", "Respects memory-only privacy note"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Check the button `pinMode` in `setup()`.",
+    "A floating `INPUT` triggers randomly from static noise; `INPUT_PULLUP` holds unpressed pins at 3.3 V.",
+    "Change `pinMode(13, INPUT)` to `pinMode(13, INPUT_PULLUP)`. Practice: trigger on PIR HIGH."
+  ],
+  "commonMistakes": ["Using INPUT instead of INPUT_PULLUP on GND button", "Assuming captureFrame() is a real library instead of esp_camera.h"],
+  "leftPane": {
+    "questionPrompt": "Build a smart camera doorbell demo (`D13` pull-up button + `320×240` RGB565 memory math) using local in-memory webcam or sample stills.",
+    "terminalCards": [
+      { "partType": "custom-camera-module", "title": "Camera Demo Module (Custom SVG)", "physicalRule": "VCC->3V3, GND->GND, TRIG<-D15. Real ESP32-CAM uses esp_camera.h + PSRAM; browser demo keeps stills in RAM only.", "pins": ["VCC", "GND", "TRIG", "OUT"] }
+    ],
+    "steps": {
+      "theory": { "summary": "320×240 RGB565 takes 153,600 bytes; real ESP32-CAM needs esp_camera.h & PSRAM. Previews stay in local RAM.", "formula": "320 × 240 × 2 = 153,600 bytes" },
+      "calculate": { "prompt": "Bytes required for one 320×240 RGB565 frame?", "expectedValue": 153600, "unit": "bytes", "tolerance": 0 },
+      "build": { "instructions": ["Wire cam1, button on D13->GND, indicator LED on D2.", "Configure INPUT_PULLUP on pin 13."] },
+      "measure": { "probePoints": ["esp:D13", "esp:D2"], "expectedReadings": [{ "metric": "frame_bytes", "min": 153600, "max": 153600 }] },
+      "explain": { "prompt": "Why does INPUT without pullup cause ghost doorbell rings?", "keyConcepts": ["floating pin drifts randomly"] },
+      "fixFault": { "faultDescription": "Button pin 13 uses `INPUT` instead of `INPUT_PULLUP`, leaving it floating.", "expectedDiagnosis": "Use `pinMode(13, INPUT_PULLUP);`." },
+      "challenge": { "prompt": "Trigger capture from PIR motion (`HIGH`) instead of button.", "acceptanceRules": ["Active HIGH PIR trigger"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Check the button `pinMode` in `setup()`.",
+      "A floating `INPUT` triggers randomly from static noise; `INPUT_PULLUP` holds unpressed pins at 3.3 V.",
+      "Change `pinMode(13, INPUT)` to `pinMode(13, INPUT_PULLUP)`. Practice: trigger on PIR HIGH."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Floating D13 doorbell input"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-esp32-devkit-v1", "custom-camera-module", "wokwi-pushbutton", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+          { "id": "cam1", "type": "custom-camera-module", "top": 20, "left": 320, "attrs": {} },
+          { "id": "btn1", "type": "wokwi-pushbutton", "top": 170, "left": 320, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 160, "left": 450, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 220, "left": 460, "attrs": { "color": "white" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["cam1:VCC", "esp:3V3", "red", []],
+        ["cam1:GND", "esp:GND.1", "black", []],
+        ["esp:D15", "cam1:TRIG", "blue", []],
+        ["esp:D13", "btn1:1.l", "yellow", []],
+        ["btn1:2.r", "esp:GND.2", "black", []],
+        ["esp:D2", "r1:1", "green", []],
+        ["r1:2", "led1:A", "green", []],
+        ["led1:C", "esp:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "cam1:VCC", "to": "esp:3V3", "color": "red", "fromPrompt": "Click Camera VCC", "toPrompt": "Click ESP32 3V3", "why": "Powers the 3.3 V camera demo module." },
+        { "from": "cam1:GND", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click Camera GND", "toPrompt": "Click ESP32 GND.1", "why": "Camera ground return." },
+        { "from": "esp:D15", "to": "cam1:TRIG", "color": "blue", "fromPrompt": "Click ESP32 D15", "toPrompt": "Click Camera TRIG", "why": "Triggers still capture pulse from ESP32." },
+        { "from": "esp:D13", "to": "btn1:1.l", "color": "yellow", "fromPrompt": "Click ESP32 D13", "toPrompt": "Click doorbell button 1.l", "why": "Connects doorbell button to D13 (with INPUT_PULLUP)." },
+        { "from": "btn1:2.r", "to": "esp:GND.2", "color": "black", "fromPrompt": "Click button 2.r", "toPrompt": "Click ESP32 GND.2", "why": "Grounds D13 cleanly when doorbell is pressed." },
+        { "from": "esp:D2", "to": "r1:1", "color": "green", "fromPrompt": "Click ESP32 D2", "toPrompt": "Click 220 Ω r1:1", "why": "Drives capture flash indicator LED." },
+        { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (led1:A)", "why": "Current enters indicator LED." },
+        { "from": "led1:C", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click led1:C", "toPrompt": "Click ESP32 GND.1", "why": "Returns indicator LED to ground." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+          { "id": "cam1", "type": "custom-camera-module", "top": 20, "left": 320, "attrs": {} },
+          { "id": "btn1", "type": "wokwi-pushbutton", "top": 170, "left": 320, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 160, "left": 450, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 220, "left": 460, "attrs": { "color": "white" } }
+        ],
+        "connections": [
+          ["cam1:VCC", "esp:3V3", "red", []],
+          ["cam1:GND", "esp:GND.1", "black", []],
+          ["esp:D15", "cam1:TRIG", "blue", []],
+          ["esp:D13", "btn1:1.l", "yellow", []],
+          ["btn1:2.r", "esp:GND.2", "black", []],
+          ["esp:D2", "r1:1", "green", []],
+          ["r1:2", "led1:A", "green", []],
+          ["led1:C", "esp:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "esp32_doorbell_stub.ino",
+          "starterCode": "// Lesson stub note: captureFrame() is an illustrative stub, NOT a real ESP32 library.\n// Real ESP32-CAM hardware uses esp_camera.h with board-specific camera pins.\n\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(2, OUTPUT);\n  // TODO: configure doorbell pin 13 with internal pull-up resistor\n}\n\nvoid loop() {\n  if (digitalRead(13) == LOW) {\n    digitalWrite(2, HIGH);\n    // captureFrame(); // Illustrative stub\n    Serial.println(\"Doorbell snapshot (153600 B RGB565)\");\n    delay(500);\n    digitalWrite(2, LOW);\n  }\n}\n",
+          "solutionCode": "// Lesson stub note: captureFrame() is an illustrative stub, NOT a real ESP32 library.\n// Real ESP32-CAM hardware uses esp_camera.h with board-specific camera pins.\n\nvoid captureFrame() {\n  // Conceptual frame grab stub\n}\n\nvoid setup() {\n  Serial.begin(115200);\n  pinMode(13, INPUT_PULLUP);\n  pinMode(2, OUTPUT);\n}\n\nvoid loop() {\n  if (digitalRead(13) == LOW) {\n    digitalWrite(2, HIGH);\n    captureFrame();\n    Serial.println(\"Doorbell snapshot (153600 B RGB565)\");\n    delay(500);\n    digitalWrite(2, LOW);\n  }\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "esp", "pin": "D13", "state": "INPUT_PULLUP" }, { "partId": "esp", "pin": "D2", "state": "OUTPUT" }]
+  }
+}

@@ -1,0 +1,232 @@
+{
+  "id": "m0-l2-complete-circuit",
+  "wave": 1,
+  "module": 0,
+  "order": 2,
+  "title": "Complete Circuit, Polarity & Switch",
+  "level": "beginner",
+  "estimatedMinutes": 15,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "none",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Trace a closed current path from 5 V through a resistor, LED, and switch back to GND.",
+    "Distinguish Anode (+) from Cathode (−) and place a pushbutton correctly across terminal groups 1 and 2.",
+    "Verify current is 0 mA when open and 13.6 mA when pressed."
+  ],
+  "prerequisites": ["m0-l1-breadboard"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno (5V Supply)" },
+    { "id": "bb", "type": "wokwi-breadboard-half", "label": "Half Breadboard" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "Red LED", "attrs": { "color": "red" } },
+    { "id": "btn1", "type": "wokwi-pushbutton", "label": "Pushbutton Switch" }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 18, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 60, "left": 300, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 60, "left": 410, "attrs": { "color": "red" } },
+      { "id": "btn1", "type": "wokwi-pushbutton", "top": 150, "left": 350, "attrs": {} }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "Electric current flows only in a closed loop from a higher voltage (5 V) back to ground (0 V). An LED lets current pass one way only: long leg Anode (+) faces 5 V and short leg Cathode (−) faces GND. A 4-pin pushbutton permanently joins side 1 (1.l–1.r) and bridges to side 2 (2.l–2.r) only while pressed.",
+    "formula": "I = (5.0 - 2.0) / 220 = 13.6 mA (when pressed); I = 0 mA (when open)",
+    "terms": [
+      { "term": "Closed loop", "definition": "Continuous conducting path from source through load and switch back to GND." },
+      { "term": "Diagonal button pair", "definition": "Wiring 1.l and 2.r ensures the switch breaks the path until pressed." },
+      { "term": "Forward voltage (Vf)", "definition": "Minimum voltage dropped across an illuminated LED (2.0 V red, 2.2 V green)." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Why does wiring a pushbutton across 1.l and 1.r keep the LED lit forever instead of switching it?",
+    "choices": ["1.l and 1.r are permanently joined inside the switch", "Pin 1.r is always connected to GND", "Pushbuttons reverse LED polarity"],
+    "correctIndex": 0,
+    "explanation": "Pins 1.l and 1.r share an internal metal bar even when released; you must wire across 1 to 2."
+  },
+  "calculate": {
+    "question": "Calculate the current through a red LED (Vf = 2.0 V) and 220 Ω resistor across 5 V while the button is held down.",
+    "answer": 13.6,
+    "unit": "mA",
+    "tolerance": 0.68,
+    "working": "I = (5.0 V - 2.0 V) / 220 Ω = 3.0 / 220 = 0.0136 A = 13.6 mA when closed."
+  },
+  "wiringSteps": [
+    { "from": "uno:5V", "to": "r1:1", "color": "red", "fromPrompt": "Click Uno 5V pin", "toPrompt": "Click 220 Ω Resistor lead 1", "why": "Starts the closed loop from the 5 V supply through a limiting resistor." },
+    { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click Resistor lead 2", "toPrompt": "Click Red LED Anode (+) long leg", "why": "Feeds current into the positive side of the polarized LED." },
+    { "from": "led1:C", "to": "btn1:1.l", "color": "green", "fromPrompt": "Click Red LED Cathode (−) short leg", "toPrompt": "Click Pushbutton pin 1.l", "why": "Connects LED cathode into one side of the pushbutton switch." },
+    { "from": "btn1:2.r", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Pushbutton pin 2.r (diagonal side)", "toPrompt": "Click Uno GND.1 pin", "why": "Completes the return loop to 0 V only while the button is pressed." }
+  ],
+  "starterCode": "// Hardware-only switched LED circuit: hold the pushbutton to close the loop.\nvoid setup() {}\nvoid loop() {}\n",
+  "solutionCode": "// Hardware-only switched LED circuit.\nvoid setup() {}\nvoid loop() {}\n",
+  "measure": {
+    "probePoints": ["led1:A", "uno:GND.1"],
+    "expectedReadings": [
+      { "metric": "LED_pressed_mA", "min": 12.5, "max": 14.5 },
+      { "metric": "LED_open_mA", "min": 0.0, "max": 0.0 }
+    ],
+    "prompt": "Hold Press button on the canvas and observe current (~13.6 mA) vs released (0 mA). Probe led1:A vs GND.1."
+  },
+  "explain": {
+    "prompt": "Why does breaking ANY single wire on the ground side turn the LED off immediately?",
+    "keyConcepts": ["open circuit stops electron flow", "closed path from 5V to GND required", "resistor still protects when closed"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 18, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 60, "left": 300, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 60, "left": 410, "attrs": { "color": "red" } },
+      { "id": "btn1", "type": "wokwi-pushbutton", "top": 150, "left": 350, "attrs": {} }
+    ],
+    "connections": [
+      ["uno:5V", "r1:1", "red", []],
+      ["r1:2", "led1:A", "orange", []],
+      ["led1:C", "btn1:1.l", "green", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Switch the LED to Green (Vf = 2.2 V) and Resistor to 330 Ω using the component bar, then verify the pressed current drops to ~8.5 mA.",
+    "acceptanceRules": ["LED lights only while pressed", "Pressed LED current measures ~8.5 mA (8.0–9.2 mA)"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Trace every connection sequentially from uno:5V all the way back to uno:GND.1.",
+    "Electric current flows only in a closed loop; a missing ground wire leaves the circuit open.",
+    "Wire btn1:2.r to uno:GND.1 to finish the loop. Practice: switch to a Green LED + 330 Ω resistor to observe 8.5 mA."
+  ],
+  "commonMistakes": ["Forgetting the return wire to GND.1", "Wiring both switch wires onto side 1 (1.l and 1.r) so the button never turns off"],
+  "leftPane": {
+    "questionPrompt": "Build a switched LED circuit from 5V through a 220 Ω resistor, red LED, and pushbutton back to GND so it lights only while pressed.",
+    "terminalCards": [
+      {
+        "partType": "wokwi-pushbutton",
+        "title": "4-Pin Tactile Pushbutton",
+        "physicalRule": "1.l and 1.r stay connected internally; 2.l and 2.r stay connected internally. Pressing joins group 1 to group 2.",
+        "pins": ["1.l", "1.r", "2.l", "2.r"]
+      },
+      {
+        "partType": "wokwi-led",
+        "title": "Polarized LED",
+        "physicalRule": "Anode (+) = longer leg toward positive 5 V; Cathode (−) = short leg toward negative GND.",
+        "pins": ["A", "C"]
+      }
+    ],
+    "steps": {
+      "theory": {
+        "summary": "Current requires a complete closed loop from 5 V back to GND. Put non-polarized R220, polarized LED, and diagonal pushbutton pins in series.",
+        "formula": "I = (5.0 - Vf) / R"
+      },
+      "calculate": {
+        "prompt": "Predict the current in mA with 5 V, red LED (Vf = 2.0 V), and 220 Ω resistor.",
+        "expectedValue": 13.6,
+        "unit": "mA",
+        "tolerance": 0.68
+      },
+      "build": {
+        "instructions": [
+          "Wire uno:5V -> r1:1 -> r1:2 -> led1:A.",
+          "Wire led1:C -> btn1:1.l and btn1:2.r -> uno:GND.1.",
+          "Hold Press button to verify the LED lights only while closed."
+        ]
+      },
+      "measure": {
+        "probePoints": ["led1:A", "uno:GND.1"],
+        "expectedReadings": [{ "metric": "LED_pressed_mA", "min": 12.5, "max": 14.5 }]
+      },
+      "explain": {
+        "prompt": "Why does current drop to 0 mA when the button is released?",
+        "keyConcepts": ["open switch breaks closed loop", "zero current without return path"]
+      },
+      "fixFault": {
+        "faultDescription": "The ground return wire from the pushbutton to GND.1 is missing, so the LED stays dark even when pressed.",
+        "expectedDiagnosis": "Add the wire from btn1:2.r to uno:GND.1 to close the loop."
+      },
+      "challenge": {
+        "prompt": "Select Green LED (Vf = 2.2 V) and 330 Ω resistor to achieve ~8.5 mA.",
+        "acceptanceRules": ["Pressed current ~8.5 mA"]
+      }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Trace every connection sequentially from uno:5V all the way back to uno:GND.1.",
+      "Electric current flows only in a closed loop; a missing ground wire leaves the circuit open.",
+      "Wire btn1:2.r to uno:GND.1 to finish the loop. Practice: switch to a Green LED + 330 Ω resistor to observe 8.5 mA."
+    ],
+    "aiTutorContext": {
+      "persona": "lab-assistant",
+      "maxAutoHintLevel": 2,
+      "commonMistakes": ["Missing ground return", "Shorting across button same side"]
+    }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-breadboard-half", "wokwi-resistor", "wokwi-led", "wokwi-pushbutton"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 18, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 60, "left": 300, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 60, "left": 410, "attrs": { "color": "red" } },
+          { "id": "btn1", "type": "wokwi-pushbutton", "top": 150, "left": 350, "attrs": {} }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["uno:5V", "r1:1", "red", []],
+        ["r1:2", "led1:A", "orange", []],
+        ["led1:C", "btn1:1.l", "green", []],
+        ["btn1:2.r", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "uno:5V", "to": "r1:1", "color": "red", "fromPrompt": "Click Uno 5V pin", "toPrompt": "Click 220 Ω Resistor lead 1", "why": "Starts the closed loop from the 5 V supply through a limiting resistor." },
+        { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click Resistor lead 2", "toPrompt": "Click Red LED Anode (+) long leg", "why": "Feeds current into the positive side of the polarized LED." },
+        { "from": "led1:C", "to": "btn1:1.l", "color": "green", "fromPrompt": "Click Red LED Cathode (−) short leg", "toPrompt": "Click Pushbutton pin 1.l", "why": "Connects LED cathode into one side of the pushbutton switch." },
+        { "from": "btn1:2.r", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Pushbutton pin 2.r (diagonal side)", "toPrompt": "Click Uno GND.1 pin", "why": "Completes the return loop to 0 V only while the button is pressed." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 18, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 60, "left": 300, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 60, "left": 410, "attrs": { "color": "red" } },
+          { "id": "btn1", "type": "wokwi-pushbutton", "top": 150, "left": 350, "attrs": {} }
+        ],
+        "connections": [
+          ["uno:5V", "r1:1", "red", []],
+          ["r1:2", "led1:A", "orange", []],
+          ["led1:C", "btn1:1.l", "green", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "// Hardware-only switched LED circuit: hold the pushbutton to close the loop.\nvoid setup() {}\nvoid loop() {}\n",
+          "solutionCode": "// Hardware-only switched LED circuit.\nvoid setup() {}\nvoid loop() {}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": []
+  }
+}

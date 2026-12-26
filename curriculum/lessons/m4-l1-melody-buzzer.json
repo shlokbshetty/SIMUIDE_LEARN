@@ -1,0 +1,169 @@
+{
+  "id": "m4-l1-melody-buzzer",
+  "wave": 1,
+  "module": 4,
+  "order": 1,
+  "title": "Passive Buzzer & Melody tone()",
+  "level": "intermediate",
+  "estimatedMinutes": 20,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Drive a passive piezo buzzer with square-wave audio frequencies via `tone(pin, freqHz)` and `noTone(pin)`.",
+    "Relate frequency and wave period (`T = 1 / f`, so `500 Hz = 2 ms` per cycle).",
+    "Play a 3-note ascending sequence (262, 330, 392 Hz) with distinct note durations."
+  ],
+  "prerequisites": ["m3-l3-night-light"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "bz1", "type": "wokwi-buzzer", "label": "Passive Piezo Buzzer" }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bz1", "type": "wokwi-buzzer", "top": 70, "left": 350, "attrs": {} }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "A passive buzzer vibrates at whatever square-wave frequency Arduino toggles on `D8`. Calling `tone(8, freqHz)` starts a timer square wave in the background and returns right away, so you MUST follow it with `delay(...)` before changing notes or calling `noTone(8)`.",
+    "formula": "Period T = 1 / f  =>  500 Hz = 1 / 500 s = 2 ms",
+    "terms": [
+      { "term": "Frequency (Hz)", "definition": "Vibration cycles per second; higher frequency sounds higher in pitch (262 Hz = C4, 330 Hz = E4, 392 Hz = G4)." },
+      { "term": "Non-blocking tone()", "definition": "Starts timer audio and moves immediately to the next line without waiting." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Why does calling `tone(8, 262); tone(8, 330); tone(8, 392);` with no `delay()` between them let you hear only 392 Hz?",
+    "choices": [
+      "`tone()` returns immediately in microseconds, overwriting earlier notes before ears hear them",
+      "`tone()` blocks execution until `noTone()` runs",
+      "The Uno hardware can only generate frequencies above 350 Hz"
+    ],
+    "correctIndex": 0,
+    "explanation": "Hardware timers take over frequency output immediately, so each `tone()` replaces the previous note unless `delay()` pauses between notes."
+  },
+  "calculate": {
+    "question": "What is the wave period (in milliseconds) of a 500 Hz square-wave tone?",
+    "answer": 2,
+    "unit": "ms",
+    "tolerance": 0.1,
+    "working": "Period T = 1 / frequency = 1 / 500 s = 0.002 s = 2 ms."
+  },
+  "wiringSteps": [
+    { "from": "uno:8", "to": "bz1:1", "color": "orange", "fromPrompt": "Click Uno D8", "toPrompt": "Click Buzzer pin 1", "why": "Sends the `tone()` square wave into the piezo buzzer." },
+    { "from": "bz1:2", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Buzzer pin 2", "toPrompt": "Click Uno GND.1", "why": "Completes the buzzer return path to GND." }
+  ],
+  "starterCode": "const int NOTES[] = {262, 330, 392};\n\nvoid setup() {}\n\nvoid loop() {\n  // TODO: loop through NOTES[0..2], call tone(8, ...), delay(300), noTone(8), delay(50), then delay(1000)\n}\n",
+  "solutionCode": "const int NOTES[] = {262, 330, 392};\n\nvoid setup() {}\n\nvoid loop() {\n  for (int i = 0; i < 3; i++) {\n    tone(8, NOTES[i]);\n    delay(300);\n    noTone(8);\n    delay(50);\n  }\n  delay(1000);\n}\n",
+  "faultCode": "const int NOTES[] = {262, 330, 392};\n\nvoid setup() {}\n\nvoid loop() {\n  for (int i = 0; i < 3; i++) {\n    tone(8, NOTES[i]);\n  }\n  delay(300);\n  noTone(8);\n  delay(1000);\n}\n",
+  "measure": {
+    "probePoints": ["uno:8", "uno:GND.1"],
+    "expectedReadings": [{ "metric": "notes_count", "min": 3, "max": 4 }],
+    "prompt": "Unmute Web Audio or inspect the buzzer meter strip to confirm C4 (262 Hz) -> E4 (330 Hz) -> G4 (392 Hz)."
+  },
+  "explain": {
+    "prompt": "Why does omitting `delay()` between `tone()` calls skip the first two notes completely?",
+    "keyConcepts": ["tone() starts timer interrupt asynchronously", "next loop iteration overwrites OCR2A", "human ear needs >50 ms dwell"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bz1", "type": "wokwi-buzzer", "top": 70, "left": 350, "attrs": {} }
+    ],
+    "connections": [
+      ["uno:8", "bz1:1", "orange", []],
+      ["bz1:2", "uno:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Extend the arrays to play a distinct four-note melody (`{262, 330, 392, 523}` Hz) with crisp 50 ms rests.",
+    "acceptanceRules": ["Plays 4 distinct frequencies in order including 523 Hz"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Look between consecutive `tone()` calls inside the `for` loop.",
+    "`tone()` configures a timer and returns immediately, so `delay()` is required after each note.",
+    "Put `delay(300); noTone(8); delay(50);` inside the `for` loop body. Practice: play 4 notes `{262, 330, 392, 523}`."
+  ],
+  "commonMistakes": ["Calling tone() without delay() inside loop", "Using analogWrite() frequency instead of tone()"],
+  "leftPane": {
+    "questionPrompt": "Wire a passive piezo buzzer from D8 to GND and play 262, 330, 392 Hz notes using tone() and noTone().",
+    "terminalCards": [
+      { "partType": "wokwi-buzzer", "title": "Passive Buzzer", "physicalRule": "Driven by square wave between pin 1 (D8) and pin 2 (GND).", "pins": ["1", "2"] }
+    ],
+    "steps": {
+      "theory": { "summary": "Frequency sets pitch; T = 1/f. tone() returns immediately so delay() holds each note.", "formula": "T(500 Hz) = 2 ms" },
+      "calculate": { "prompt": "Wave period in ms of a 500 Hz tone?", "expectedValue": 2, "unit": "ms", "tolerance": 0.1 },
+      "build": { "instructions": ["Wire uno:8 -> bz1:1 and bz1:2 -> uno:GND.1.", "Play {262, 330, 392} with delay(300) and noTone(8)."] },
+      "measure": { "probePoints": ["uno:8", "uno:GND.1"], "expectedReadings": [{ "metric": "notes_count", "min": 3, "max": 4 }] },
+      "explain": { "prompt": "Why does missing delay() silence the earlier notes?", "keyConcepts": ["tone() is non-blocking"] },
+      "fixFault": { "faultDescription": "Notes fire inside the loop without delay(), so only the final frequency (392 Hz) plays.", "expectedDiagnosis": "Move delay(300); noTone(8); delay(50); inside the loop." },
+      "challenge": { "prompt": "Play a four-note tune from arrays (e.g. 262, 330, 392, 523 Hz).", "acceptanceRules": ["4 notes heard in sequence"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Look between consecutive `tone()` calls inside the `for` loop.",
+      "`tone()` configures a timer and returns immediately, so `delay()` is required after each note.",
+      "Put `delay(300); noTone(8); delay(50);` inside the `for` loop body. Practice: play 4 notes `{262, 330, 392, 523}`."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Missing delay after tone()"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-buzzer"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bz1", "type": "wokwi-buzzer", "top": 70, "left": 350, "attrs": {} }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["uno:8", "bz1:1", "orange", []],
+        ["bz1:2", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "uno:8", "to": "bz1:1", "color": "orange", "fromPrompt": "Click Uno D8", "toPrompt": "Click Buzzer pin 1", "why": "Sends the `tone()` square wave into the piezo buzzer." },
+        { "from": "bz1:2", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Buzzer pin 2", "toPrompt": "Click Uno GND.1", "why": "Completes the buzzer return path to GND." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bz1", "type": "wokwi-buzzer", "top": 70, "left": 350, "attrs": {} }
+        ],
+        "connections": [
+          ["uno:8", "bz1:1", "orange", []],
+          ["bz1:2", "uno:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "const int NOTES[] = {262, 330, 392};\n\nvoid setup() {}\n\nvoid loop() {\n  // TODO: loop through NOTES[0..2], call tone(8, ...), delay(300), noTone(8), delay(50), then delay(1000)\n}\n",
+          "solutionCode": "const int NOTES[] = {262, 330, 392};\n\nvoid setup() {}\n\nvoid loop() {\n  for (int i = 0; i < 3; i++) {\n    tone(8, NOTES[i]);\n    delay(300);\n    noTone(8);\n    delay(50);\n  }\n  delay(1000);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "uno", "pin": "8", "state": "OUTPUT" }]
+  }
+}

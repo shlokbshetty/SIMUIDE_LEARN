@@ -247,8 +247,18 @@ export function MainToolbar({ activeTool, onToolChange, zoom, onZoomChange, onUn
         </>
       )}
 
-      {/* Board display — pushed to right */}
+      {/* Course entry + Board display — pushed to right */}
       <div className="ml-auto flex items-center gap-1.5 shrink-0">
+        <a
+          href="/learn.html"
+          title="Open SimuIDE Learn (30 Interactive Hardware & Firmware Labs)"
+          className={`flex items-center gap-1.5 px-2.5 h-[26px] rounded-[2px] border text-[12px] font-medium transition-colors ${dm
+            ? 'border-[#1565c0] bg-[#1565c0]/20 text-[#6cb4ee] hover:bg-[#1565c0]/30'
+            : 'border-[#1565c0] bg-[#e3f0fc] text-[#1565c0] hover:bg-[#d3e6fa]'
+            }`}
+        >
+          Interactive Labs (30)
+        </a>
         <span className={`text-[11px] hidden lg:inline ${dm ? 'text-[#888]' : 'text-[#666]'}`}>Board:</span>
         <div className={`flex items-center h-[26px] border rounded-[2px] px-2 text-[12px] select-none ${dm
           ? 'border-[#555] bg-[#3c3c3c] text-[#ccc]'

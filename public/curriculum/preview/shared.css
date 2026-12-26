@@ -1,0 +1,26 @@
+@font-face{font-family:Manrope;src:url(assets/manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"DM Sans";src:url(assets/dm-sans.woff2) format("woff2");font-weight:100 1000;font-display:swap}
+@font-face{font-family:Caveat;src:url(assets/caveat.woff2) format("woff2");font-weight:400 700;font-display:swap}
+:root{--display:Manrope,sans-serif;--body:"DM Sans",sans-serif;--orange:#f65b17;--charcoal:#191e25;--line:#e1e3e2;--text:#505760;--paper:#fcfcfa;--ease:cubic-bezier(.2,.8,.2,1)}
+.wordmark{color:var(--charcoal);display:inline-flex;align-items:center;gap:10px;text-decoration:none;font:800 23px/1 var(--display);letter-spacing:-.06em;white-space:nowrap}
+.wordmark img{width:38px}
+.wordmark b{color:var(--orange);font-weight:800}
+:focus-visible{outline:3px solid #007d79;outline-offset:4px}
+.pico{position:relative;display:block;aspect-ratio:1;pointer-events:none;user-select:none;isolation:isolate;transform-origin:50% 70%;animation:bob 5s ease-in-out infinite}
+.pico img,.pico svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pico img{filter:drop-shadow(0 .05em .04em #5a2d181a)}
+.pico .face{transform:translate(var(--look-x,0px),var(--look-y,0px));transition:transform .35s var(--ease);color:#7dffe4;filter:drop-shadow(0 0 12px #31ffc594)}
+.pico .eyes{transform-box:fill-box;transform-origin:center;animation:blink 5.8s ease-in-out infinite}
+.pico .happy,.pico .oops,.pico .thinking{display:none}
+.pico[data-mood=pass] .happy,.pico[data-mood=fail] .oops,.pico[data-mood=think] .thinking{display:block}
+.pico[data-mood=pass] .regular,.pico[data-mood=fail] .smile,.pico[data-mood=think] .smile{display:none}
+.pico[data-mood=fail] .face{color:#ffb46e}
+.pico[data-mood=pass]{animation:cheer .55s var(--ease)}
+.pico[data-mood=fail]{animation:tilt .5s var(--ease)}
+.pico[data-mood=talk] .smile{animation:talk .32s ease-in-out 4;transform-box:fill-box;transform-origin:center}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-3.1%) rotate(1deg)}}
+@keyframes blink{0%,46%,49%,94%,98%,100%{transform:scaleY(1)}47.5%,96%{transform:scaleY(.08)}}
+@keyframes cheer{35%{transform:translateY(-12%) rotate(7deg)}70%{transform:translateY(2%) rotate(-3deg)}}
+@keyframes tilt{30%{transform:rotate(-9deg)}70%{transform:rotate(4deg)}}
+@keyframes talk{50%{transform:scale(.8,.45)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}

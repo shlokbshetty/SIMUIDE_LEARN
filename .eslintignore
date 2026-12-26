@@ -1,4 +1,7 @@
 node_modules/
 dist/
 build/
+public/
+curriculum/
+server/
 **/*.min.js

@@ -1,0 +1,172 @@
+{
+  "id": "m3-l1-potentiometer",
+  "wave": 1,
+  "module": 3,
+  "order": 1,
+  "title": "Potentiometer & 10-Bit ADC",
+  "level": "beginner",
+  "estimatedMinutes": 20,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Wire a 3-terminal potentiometer across 5 V and GND with the sliding wiper SIG into A0.",
+    "Convert continuous voltages (0–5 V) into 10-bit integer steps (0–1023) via `analogRead(A0)`.",
+    "Verify Serial Monitor output smoothly follows the potentiometer slider."
+  ],
+  "prerequisites": ["m2-l3-pedestrian-crossing"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "pot1", "type": "wokwi-potentiometer", "label": "Potentiometer Knob" }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "pot1", "type": "wokwi-potentiometer", "top": 80, "left": 350, "attrs": {} }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "A potentiometer places 5 V across its outer legs (`VCC`, `GND`) while its middle terminal (`SIG` wiper) slides from 0 V to 5 V. Arduino Uno pins `A0–A5` connect to a 10-bit Analog-to-Digital Converter (ADC), translating voltage into integers from 0 (0 V) up to 1023 (5 V).",
+    "formula": "ADC = round((V_in / 5.0) × 1023); at 2.5 V, ADC ≈ 512",
+    "terms": [
+      { "term": "Wiper (SIG)", "definition": "Middle rotating contact acting as an adjustable voltage divider between VCC and GND." },
+      { "term": "10-bit ADC", "definition": "Measures analog volts on A0–A5 as 2^10 = 1024 discrete integer values (0–1023)." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Which group of Arduino Uno pins can measure continuous voltages using `analogRead()`?",
+    "choices": ["A0 through A5 only", "D0 through D13", "GND.1 and 5V"],
+    "correctIndex": 0,
+    "explanation": "Only analog channels A0–A5 feed the ATmega328P ADC multiplexer; D2 is digital-only."
+  },
+  "calculate": {
+    "question": "If a 5.0 V potentiometer sits halfway so SIG outputs 2.5 V, what raw integer does 10-bit `analogRead(A0)` return?",
+    "answer": 512,
+    "unit": "ADC",
+    "tolerance": 2,
+    "working": "Midpoint 2.5 V / 5.0 V = 0.50. Multiply by 1023 maximum count: 0.50 × 1023 = 511.5 ≈ 512."
+  },
+  "wiringSteps": [
+    { "from": "pot1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click Potentiometer VCC", "toPrompt": "Click Uno 5V", "why": "Places 5 V at the top end of the resistive track." },
+    { "from": "pot1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Potentiometer GND", "toPrompt": "Click Uno GND.1", "why": "Places 0 V at the bottom end of the track." },
+    { "from": "pot1:SIG", "to": "uno:A0", "color": "blue", "fromPrompt": "Click Potentiometer wiper SIG", "toPrompt": "Click Uno Analog A0", "why": "Routes variable 0–5 V analog voltage into ADC channel 0." }
+  ],
+  "starterCode": "void setup() {\n  // TODO: initialize Serial at 9600 baud\n}\n\nvoid loop() {\n  // TODO: print analogRead(A0) over Serial every 200 ms\n}\n",
+  "solutionCode": "void setup() {\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  Serial.println(analogRead(A0));\n  delay(200);\n}\n",
+  "measure": {
+    "probePoints": ["pot1:SIG", "uno:GND.1"],
+    "expectedReadings": [
+      { "metric": "mid_pot_ADC", "min": 500, "max": 524 },
+      { "metric": "mid_pot_V", "min": 2.45, "max": 2.55 }
+    ],
+    "prompt": "Drag the Potentiometer slider from 0% to 50% to 100% and watch Serial print ~0, ~512, and ~1023."
+  },
+  "explain": {
+    "prompt": "Why does wiring `pot1:SIG` onto digital pin D2 fail to read intermediate knob positions?",
+    "keyConcepts": ["D2 lacks ADC hardware", "only A0-A5 connect to ADC", "digital pin only detects HIGH/LOW thresholds"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "pot1", "type": "wokwi-potentiometer", "top": 80, "left": 350, "attrs": {} }
+    ],
+    "connections": [
+      ["pot1:VCC", "uno:5V", "red", []],
+      ["pot1:GND", "uno:GND.1", "black", []],
+      ["pot1:SIG", "uno:2", "blue", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Convert the raw ADC reading and print Voltage in Volts formatted with 2 decimal places (e.g. `2.50`).",
+    "acceptanceRules": ["Prints floating-point volts matching slider (e.g. 2.50 at midpoint)"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Check which Arduino header pin receives `pot1:SIG`.",
+    "Only pins A0 through A5 on Arduino Uno connect to the Analog-to-Digital Converter.",
+    "Move `pot1:SIG` from D2 over to `uno:A0`. Practice: print `analogRead(A0) * (5.0 / 1023.0)` with `Serial.println(v, 2)`."
+  ],
+  "commonMistakes": ["Wiring wiper SIG to D2 instead of A0", "Swapping SIG and VCC rails"],
+  "leftPane": {
+    "questionPrompt": "Wire a potentiometer wiper to A0 and print raw 10-bit ADC readings (0–1023) to Serial every 200 ms.",
+    "terminalCards": [
+      { "partType": "wokwi-potentiometer", "title": "Potentiometer (VCC, SIG, GND)", "physicalRule": "Outer pins connect across 5V and GND; middle SIG wiper sends variable 0–5 V into A0.", "pins": ["VCC", "SIG", "GND"] }
+    ],
+    "steps": {
+      "theory": { "summary": "10-bit ADC on A0–A5 quantizes 0–5 V into integers 0–1023.", "formula": "ADC = (V / 5.0) × 1023" },
+      "calculate": { "prompt": "What integer does `analogRead(A0)` return near 2.5 V?", "expectedValue": 512, "unit": "ADC", "tolerance": 2 },
+      "build": { "instructions": ["Wire pot1:VCC -> 5V, pot1:GND -> GND.1, pot1:SIG -> A0.", "Print analogRead(A0) in loop()."] },
+      "measure": { "probePoints": ["pot1:SIG", "uno:GND.1"], "expectedReadings": [{ "metric": "mid_pot_ADC", "min": 500, "max": 524 }] },
+      "explain": { "prompt": "Why does D2 fail for analogRead()?", "keyConcepts": ["only A0-A5 have ADC channels"] },
+      "fixFault": { "faultDescription": "Wiper pin pot1:SIG is plugged into digital pin D2 instead of analog channel A0.", "expectedDiagnosis": "Move pot1:SIG to uno:A0." },
+      "challenge": { "prompt": "Print the reading in Volts with 2 decimal places (`Serial.println(v, 2)`).", "acceptanceRules": ["Prints 2-decimal volts"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Check which Arduino header pin receives `pot1:SIG`.",
+      "Only pins A0 through A5 on Arduino Uno connect to the Analog-to-Digital Converter.",
+      "Move `pot1:SIG` from D2 over to `uno:A0`. Practice: print `analogRead(A0) * (5.0 / 1023.0)` with `Serial.println(v, 2)`."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["SIG plugged into D2"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-potentiometer"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "pot1", "type": "wokwi-potentiometer", "top": 80, "left": 350, "attrs": {} }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["pot1:VCC", "uno:5V", "red", []],
+        ["pot1:GND", "uno:GND.1", "black", []],
+        ["pot1:SIG", "uno:A0", "blue", []]
+      ],
+      "wiringSteps": [
+        { "from": "pot1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click Potentiometer VCC", "toPrompt": "Click Uno 5V", "why": "Places 5 V at the top end of the resistive track." },
+        { "from": "pot1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Potentiometer GND", "toPrompt": "Click Uno GND.1", "why": "Places 0 V at the bottom end of the track." },
+        { "from": "pot1:SIG", "to": "uno:A0", "color": "blue", "fromPrompt": "Click Potentiometer wiper SIG", "toPrompt": "Click Uno Analog A0", "why": "Routes variable 0–5 V analog voltage into ADC channel 0." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "pot1", "type": "wokwi-potentiometer", "top": 80, "left": 350, "attrs": {} }
+        ],
+        "connections": [
+          ["pot1:VCC", "uno:5V", "red", []],
+          ["pot1:GND", "uno:GND.1", "black", []],
+          ["pot1:SIG", "uno:2", "blue", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "void setup() {\n  // TODO: initialize Serial at 9600 baud\n}\n\nvoid loop() {\n  // TODO: print analogRead(A0) over Serial every 200 ms\n}\n",
+          "solutionCode": "void setup() {\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  Serial.println(analogRead(A0));\n  delay(200);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "uno", "pin": "A0", "state": "ANALOG" }]
+  }
+}

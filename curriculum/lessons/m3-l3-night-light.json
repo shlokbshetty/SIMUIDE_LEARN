@@ -1,0 +1,198 @@
+{
+  "id": "m3-l3-night-light",
+  "wave": 1,
+  "module": 3,
+  "order": 3,
+  "title": "LDR Night Light & Hysteresis",
+  "level": "beginner",
+  "estimatedMinutes": 20,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Read the analog voltage output (`AO`) of the photoresistor module (brighter light = lower voltage).",
+    "Eliminate dusk LED chatter by implementing separate ON (600) and OFF (500) hysteresis thresholds.",
+    "Verify the lamp stays ON in darkness, OFF in bright light, and holds steady inside the 500–600 band."
+  ],
+  "prerequisites": ["m3-l2-fade-and-rgb"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "ldr1", "type": "wokwi-photoresistor-sensor", "label": "LDR Light Module" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "Night Light LED", "attrs": { "color": "yellow" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "ldr1", "type": "wokwi-photoresistor-sensor", "top": 120, "left": 300, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 320, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 24, "left": 450, "attrs": { "color": "yellow" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "On our LDR module, bright light lowers sensor resistance toward GND so `AO` voltage drops (lower `analogRead(A0)`), whereas darkness raises `AO` voltage toward 5 V (higher reading). Using two thresholds (`v > 600` ON, `v < 500` OFF) adds hysteresis so dusk light fluctuations do not flicker the lamp.",
+    "formula": "Hysteresis band = Turn_ON - Turn_OFF = 600 - 500 = 100 ADC counts",
+    "terms": [
+      { "term": "LDR module AO", "definition": "Analog divider output where darker room reads higher ADC and brighter room reads lower ADC." },
+      { "term": "Hysteresis", "definition": "Gap between turn-on and turn-off thresholds that prevents rapid flickering near a boundary." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "On our LDR module, what happens to `analogRead(A0)` as the room becomes darker?",
+    "choices": ["The reading goes up (higher voltage)", "The reading drops to 0", "It switches only between 0 and 1023"],
+    "correctIndex": 0,
+    "explanation": "Brighter light lowers voltage on this module; darkness raises AO voltage and ADC counts."
+  },
+  "calculate": {
+    "question": "If the night light turns ON above ADC 600 and turns OFF below ADC 500, how wide is the hysteresis band (in ADC counts)?",
+    "answer": 100,
+    "unit": "counts",
+    "tolerance": 2,
+    "working": "Subtract the turn-off threshold from the turn-on threshold: 600 - 500 = 100 counts."
+  },
+  "wiringSteps": [
+    { "from": "ldr1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click LDR VCC", "toPrompt": "Click Uno 5V", "why": "Powers LDR bridge circuit." },
+    { "from": "ldr1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LDR GND", "toPrompt": "Click Uno GND.1", "why": "Grounds LDR module." },
+    { "from": "ldr1:AO", "to": "uno:A0", "color": "blue", "fromPrompt": "Click LDR AO pin", "toPrompt": "Click Uno A0", "why": "Reads light-dependent analog voltage on A0." },
+    { "from": "uno:8", "to": "r1:1", "color": "green", "fromPrompt": "Click Uno D8", "toPrompt": "Click 220 Ω r1:1", "why": "Switches night-light LED." },
+    { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (+)", "why": "Limits current for LED." },
+    { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LED Cathode (−)", "toPrompt": "Click Uno GND.1", "why": "Returns LED current to GND." }
+  ],
+  "starterCode": "bool on = false;\n\nvoid setup() {\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  // TODO: read A0; set on = true if > 600, false if < 500, and write to D8\n}\n",
+  "solutionCode": "bool on = false;\n\nvoid setup() {\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  int v = analogRead(A0);\n  if (v > 600) on = true;\n  if (v < 500) on = false;\n  digitalWrite(8, on);\n}\n",
+  "faultCode": "bool on = false;\n\nvoid setup() {\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  int v = analogRead(A0);\n  if (v < 600) on = true;\n  if (v > 500) on = false;\n  digitalWrite(8, on);\n}\n",
+  "measure": {
+    "probePoints": ["ldr1:AO", "uno:8", "uno:GND.1"],
+    "expectedReadings": [
+      { "metric": "dark_AO_V", "min": 3.2, "max": 4.9 },
+      { "metric": "bright_AO_V", "min": 0.2, "max": 2.2 }
+    ],
+    "prompt": "Slide ambient brightness down (dark -> AO rises > 3.0 V) and verify LED lights cleanly without flicker across the 500–600 band."
+  },
+  "explain": {
+    "prompt": "Why does reversing `<` / `>` (`v < 600` ON) make the night light shine during daylight and switch OFF at night?",
+    "keyConcepts": ["brighter light gives lower voltage on this LDR module", "higher ADC = darker room", "comparison signs inverted"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "ldr1", "type": "wokwi-photoresistor-sensor", "top": 120, "left": 300, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 320, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 24, "left": 450, "attrs": { "color": "yellow" } }
+    ],
+    "connections": [
+      ["ldr1:VCC", "uno:5V", "red", []],
+      ["ldr1:GND", "uno:GND.1", "black", []],
+      ["ldr1:AO", "uno:A0", "blue", []],
+      ["uno:8", "r1:1", "green", []],
+      ["r1:2", "led1:A", "green", []],
+      ["led1:C", "uno:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Move the LED wire to PWM pin `~9` and vary LED brightness smoothly proportional to darkness (`analogWrite(9, map(...))`).",
+    "acceptanceRules": ["Darker room -> higher PWM duty on D9", "Brighter room -> lower PWM duty on D9"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Print the `analogRead(A0)` value in dark vs bright settings.",
+    "On our LDR module, darker conditions produce a HIGHER voltage and ADC value.",
+    "Use `if (v > 600) on = true; if (v < 500) on = false;`. Practice: wire LED to D9 and fade with `analogWrite(9, v / 4)`."
+  ],
+  "commonMistakes": ["Assuming darker gives lower ADC reading (inverted on this module)", "Using a single threshold without hysteresis"],
+  "leftPane": {
+    "questionPrompt": "Build an automatic night light with an LDR on A0 and LED on D8 using a 500–600 hysteresis band.",
+    "terminalCards": [
+      { "partType": "wokwi-photoresistor-sensor", "title": "LDR Module (AO = darker high)", "physicalRule": "VCC->5V, GND->GND, AO->A0. On this module brighter light lowers voltage; darker light raises voltage.", "pins": ["VCC", "GND", "AO", "DO"] }
+    ],
+    "steps": {
+      "theory": { "summary": "Darker raises AO voltage; hysteresis (600 ON / 500 OFF) stops dusk chatter.", "formula": "600 - 500 = 100 counts" },
+      "calculate": { "prompt": "Hysteresis band width for ON=600 and OFF=500?", "expectedValue": 100, "unit": "counts", "tolerance": 2 },
+      "build": { "instructions": ["Wire LDR VCC/GND/AO to 5V/GND.1/A0, D8 -> r1 -> led1 -> GND.1.", "Implement 600/500 hysteresis night light."] },
+      "measure": { "probePoints": ["ldr1:AO", "uno:8"], "expectedReadings": [{ "metric": "dark_AO_V", "min": 3.2, "max": 4.9 }] },
+      "explain": { "prompt": "Why did reversed `<` / `>` make the light stay ON in daylight?", "keyConcepts": ["brighter means lower AO voltage"] },
+      "fixFault": { "faultDescription": "Comparison operators are inverted (`v < 600` turns ON instead of `v > 600`).", "expectedDiagnosis": "Swap `<` and `>`: turn ON for `v > 600` and OFF for `v < 500`." },
+      "challenge": { "prompt": "Use PWM pin D9 to fade brightness proportionally with darkness.", "acceptanceRules": ["Duty rises smoothly as light drops"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Print the `analogRead(A0)` value in dark vs bright settings.",
+      "On our LDR module, darker conditions produce a HIGHER voltage and ADC value.",
+      "Use `if (v > 600) on = true; if (v < 500) on = false;`. Practice: wire LED to D9 and fade with `analogWrite(9, v / 4)`."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Reversed dark/light inequality"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-photoresistor-sensor", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "ldr1", "type": "wokwi-photoresistor-sensor", "top": 120, "left": 300, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 320, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 24, "left": 450, "attrs": { "color": "yellow" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["ldr1:VCC", "uno:5V", "red", []],
+        ["ldr1:GND", "uno:GND.1", "black", []],
+        ["ldr1:AO", "uno:A0", "blue", []],
+        ["uno:8", "r1:1", "green", []],
+        ["r1:2", "led1:A", "green", []],
+        ["led1:C", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "ldr1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click LDR VCC", "toPrompt": "Click Uno 5V", "why": "Powers LDR bridge circuit." },
+        { "from": "ldr1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LDR GND", "toPrompt": "Click Uno GND.1", "why": "Grounds LDR module." },
+        { "from": "ldr1:AO", "to": "uno:A0", "color": "blue", "fromPrompt": "Click LDR AO pin", "toPrompt": "Click Uno A0", "why": "Reads light-dependent analog voltage on A0." },
+        { "from": "uno:8", "to": "r1:1", "color": "green", "fromPrompt": "Click Uno D8", "toPrompt": "Click 220 Ω r1:1", "why": "Switches night-light LED." },
+        { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (+)", "why": "Limits current for LED." },
+        { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LED Cathode (−)", "toPrompt": "Click Uno GND.1", "why": "Returns LED current to GND." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "ldr1", "type": "wokwi-photoresistor-sensor", "top": 120, "left": 300, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 320, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 24, "left": 450, "attrs": { "color": "yellow" } }
+        ],
+        "connections": [
+          ["ldr1:VCC", "uno:5V", "red", []],
+          ["ldr1:GND", "uno:GND.1", "black", []],
+          ["ldr1:AO", "uno:A0", "blue", []],
+          ["uno:8", "r1:1", "green", []],
+          ["r1:2", "led1:A", "green", []],
+          ["led1:C", "uno:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "bool on = false;\n\nvoid setup() {\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  // TODO: read A0; set on = true if > 600, false if < 500, and write to D8\n}\n",
+          "solutionCode": "bool on = false;\n\nvoid setup() {\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  int v = analogRead(A0);\n  if (v > 600) on = true;\n  if (v < 500) on = false;\n  digitalWrite(8, on);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "uno", "pin": "A0", "state": "ANALOG" }, { "partId": "uno", "pin": "8", "state": "OUTPUT" }]
+  }
+}

@@ -1,0 +1,196 @@
+{
+  "id": "m8-l2-esp32-voltage-divider",
+  "wave": 3,
+  "module": 8,
+  "order": 2,
+  "title": "Level Shifting: 5V Sensor to 3.3V ESP32",
+  "level": "intermediate",
+  "estimatedMinutes": 20,
+  "board": "wokwi-esp32-devkit-v1",
+  "fqbn": "esp32:esp32:esp32",
+  "runtime": "scripted",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Safely interface a 5 V HC-SR04 sensor (`VIN`) with a 3.3 V ESP32 GPIO (`D18`) using a 1 kΩ + 2 kΩ resistor divider.",
+    "Verify the divided node voltage stays at or below 3.4 V in the circuit solver."
+  ],
+  "prerequisites": ["m8-l1-esp32-pins-blink"],
+  "parts": [
+    { "id": "esp", "type": "wokwi-esp32-devkit-v1", "label": "ESP32 DevKit v1 (3.3V)" },
+    { "id": "sonar1", "type": "wokwi-hc-sr04", "label": "HC-SR04 Sensor (5V)" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "1 kΩ Top Resistor", "attrs": { "value": "1000" } },
+    { "id": "r2", "type": "wokwi-resistor", "label": "2 kΩ Bottom Resistor", "attrs": { "value": "2000" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+      { "id": "sonar1", "type": "wokwi-hc-sr04", "top": 20, "left": 300, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 170, "left": 300, "attrs": { "value": "1000" } },
+      { "id": "r2", "type": "wokwi-resistor", "top": 230, "left": 300, "attrs": { "value": "2000" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "HC-SR04 requires 5 V (`VIN` USB rail) and outputs a 5 V pulse on `ECHO`. Wiring `ECHO` straight into ESP32 `D18` exceeds the chip's 3.3 V limit and risks pin damage. Placing 1 kΩ (`R1`) in series from `ECHO` to `D18` and 2 kΩ (`R2`) from `D18` to `GND` divides 5 V down to two-thirds: 3.33 V.",
+    "formula": "V_out = V_in × R2 / (R1 + R2) = 5 × 2000 / (1000 + 2000) = 3.33 V",
+    "terms": [
+      { "term": "Voltage Divider", "definition": "Two series resistors splitting input voltage proportionally to the lower resistor's fraction." },
+      { "term": "VIN (USB 5 V)", "definition": "Supplies 5 V from USB while ESP32 GPIOs must remain <= 3.4 V." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Why can ESP32 `D5` drive HC-SR04 `TRIG` directly without a divider while `ECHO` returning to `D18` needs a divider?",
+    "choices": [
+      "TRIG accepts 3.3 V as valid HIGH input, whereas 5 V ECHO exceeds ESP32's 3.3 V GPIO limit",
+      "TRIG is analog while ECHO is negative voltage",
+      "D5 is internally 5 V tolerant only on odd numbers"
+    ],
+    "correctIndex": 0,
+    "explanation": "Most 5 V TTL inputs interpret 3.3 V as HIGH safely, so ESP32->sensor works, while 5 V->ESP32 requires stepping down."
+  },
+  "calculate": {
+    "question": "With 5 V on `ECHO`, `R1 = 1 kΩ` (top) and `R2 = 2 kΩ` (bottom to GND), what voltage appears at `esp:D18`?",
+    "answer": 3.33,
+    "unit": "V",
+    "tolerance": 0.1,
+    "working": "V_out = 5 × (2000 / (1000 + 2000)) = 5 × 2/3 = 3.33 V."
+  },
+  "wiringSteps": [
+    { "from": "sonar1:VCC", "to": "esp:VIN", "color": "red", "fromPrompt": "Click HC-SR04 VCC", "toPrompt": "Click ESP32 VIN (5 V USB)", "why": "Powers the 5 V ultrasonic module." },
+    { "from": "sonar1:GND", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click HC-SR04 GND", "toPrompt": "Click ESP32 GND.1", "why": "Establishes common ground reference." },
+    { "from": "esp:D5", "to": "sonar1:TRIG", "color": "blue", "fromPrompt": "Click ESP32 D5", "toPrompt": "Click HC-SR04 TRIG", "why": "3.3 V trigger pulse drives TRIG cleanly." },
+    { "from": "sonar1:ECHO", "to": "r1:1", "color": "orange", "fromPrompt": "Click HC-SR04 ECHO (5 V)", "toPrompt": "Click 1 kΩ r1:1", "why": "Feeds 5 V ECHO into top of voltage divider." },
+    { "from": "r1:2", "to": "esp:D18", "color": "yellow", "fromPrompt": "Click 1 kΩ r1:2", "toPrompt": "Click ESP32 D18", "why": "Delivers safe divided 3.33 V signal into D18." },
+    { "from": "esp:D18", "to": "r2:1", "color": "yellow", "fromPrompt": "Click ESP32 D18", "toPrompt": "Click 2 kΩ r2:1", "why": "Links divider midpoint to lower resistor." },
+    { "from": "r2:2", "to": "esp:GND.2", "color": "black", "fromPrompt": "Click 2 kΩ r2:2", "toPrompt": "Click ESP32 GND.2", "why": "Completes divider to ground." }
+  ],
+  "starterCode": "void setup() {\n  Serial.begin(115200);\n  pinMode(5, OUTPUT);\n  // TODO: configure GPIO 18 as ECHO input\n}\n\nvoid loop() {\n  digitalWrite(5, LOW); delayMicroseconds(2);\n  digitalWrite(5, HIGH); delayMicroseconds(10); digitalWrite(5, LOW);\n  // TODO: print pulseIn(18, HIGH, 30000) / 58\n  delay(200);\n}\n",
+  "solutionCode": "void setup() {\n  Serial.begin(115200);\n  pinMode(5, OUTPUT);\n  pinMode(18, INPUT);\n}\n\nvoid loop() {\n  digitalWrite(5, LOW); delayMicroseconds(2);\n  digitalWrite(5, HIGH); delayMicroseconds(10); digitalWrite(5, LOW);\n  Serial.println(pulseIn(18, HIGH, 30000) / 58);\n  delay(200);\n}\n",
+  "measure": {
+    "probePoints": ["esp:D18", "esp:GND.2"],
+    "expectedReadings": [{ "metric": "divided_echo_v", "min": 3.0, "max": 3.4 }],
+    "prompt": "Verify `esp:D18` solved node voltage is <= 3.4 V (3.33 V) with 1 kΩ + 2 kΩ divider."
+  },
+  "explain": {
+    "prompt": "Why does the lower resistor `R2`'s share of `(R1 + R2)` control the voltage on ESP32 D18?",
+    "keyConcepts": ["same current flows through R1 and R2", "V_out equals current times R2"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+      { "id": "sonar1", "type": "wokwi-hc-sr04", "top": 20, "left": 300, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 170, "left": 300, "attrs": { "value": "1000" } },
+      { "id": "r2", "type": "wokwi-resistor", "top": 230, "left": 300, "attrs": { "value": "2000" } }
+    ],
+    "connections": [
+      ["sonar1:VCC", "esp:VIN", "red", []],
+      ["sonar1:GND", "esp:GND.1", "black", []],
+      ["esp:D5", "sonar1:TRIG", "blue", []],
+      ["sonar1:ECHO", "esp:D18", "orange", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Find another standard pair of resistor values (`R1`, `R2`) that steps 5 V down into the safe 3.0–3.4 V band on `D18` (e.g. `10kΩ` + `20kΩ` or `1.8kΩ` + `3.3kΩ`).",
+    "acceptanceRules": ["Solved divider voltage at esp:D18 between 2.8 V and 3.4 V"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Check the solved voltage on `esp:D18` and trace `sonar1:ECHO`.",
+    "A resistor divider splits 5 V so `R2 / (R1 + R2) <= 0.66` keeps `D18` safely below 3.4 V.",
+    "Route `ECHO -> r1:1`, `r1:2 -> esp:D18 -> r2:1`, `r2:2 -> esp:GND.2`. Practice: try 10 kΩ and 20 kΩ."
+  ],
+  "commonMistakes": ["Wiring 5V HC-SR04 ECHO directly into ESP32 D18", "Putting R1 (1k) and R2 (2k) in swapped positions yielding only 1.67V"],
+  "leftPane": {
+    "questionPrompt": "Step 5 V HC-SR04 ECHO down to <= 3.4 V on ESP32 D18 using a 1 kΩ + 2 kΩ resistor divider.",
+    "terminalCards": [
+      { "partType": "wokwi-hc-sr04", "title": "5V HC-SR04 ECHO Level Shift", "physicalRule": "VCC->VIN (5V), TRIG<-D5 (3.3V), ECHO (5V) -> 1k -> D18 -> 2k -> GND.", "pins": ["VCC", "TRIG", "ECHO", "GND"] }
+    ],
+    "steps": {
+      "theory": { "summary": "Two series resistors divide 5V ECHO proportionally: V_out = 5 * R2/(R1+R2).", "formula": "5 * 2000 / 3000 = 3.33 V" },
+      "calculate": { "prompt": "Divider output voltage at D18 (V)?", "expectedValue": 3.33, "unit": "V", "tolerance": 0.1 },
+      "build": { "instructions": ["Wire VIN->VCC, GND->GND.1, D5->TRIG, and ECHO -> 1k -> D18 -> 2k -> GND.2."] },
+      "measure": { "probePoints": ["esp:D18", "esp:GND.2"], "expectedReadings": [{ "metric": "divided_echo_v", "min": 3.0, "max": 3.4 }] },
+      "explain": { "prompt": "How does R2 determine D18 voltage?", "keyConcepts": ["fraction of total resistance to ground"] },
+      "fixFault": { "faultDescription": "ECHO is wired straight into `esp:D18` without the 1k/2k divider.", "expectedDiagnosis": "Insert 1 kΩ top and 2 kΩ bottom divider." },
+      "challenge": { "prompt": "Pick an alternate safe divider pair keeping D18 <= 3.4 V.", "acceptanceRules": ["D18 <= 3.4 V"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Check the solved voltage on `esp:D18` and trace `sonar1:ECHO`.",
+      "A resistor divider splits 5 V so `R2 / (R1 + R2) <= 0.66` keeps `D18` safely below 3.4 V.",
+      "Route `ECHO -> r1:1`, `r1:2 -> esp:D18 -> r2:1`, `r2:2 -> esp:GND.2`. Practice: try 10 kΩ and 20 kΩ."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Direct 5V ECHO into D18"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-esp32-devkit-v1", "wokwi-hc-sr04", "wokwi-resistor"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+          { "id": "sonar1", "type": "wokwi-hc-sr04", "top": 20, "left": 300, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 170, "left": 300, "attrs": { "value": "1000" } },
+          { "id": "r2", "type": "wokwi-resistor", "top": 230, "left": 300, "attrs": { "value": "2000" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["sonar1:VCC", "esp:VIN", "red", []],
+        ["sonar1:GND", "esp:GND.1", "black", []],
+        ["esp:D5", "sonar1:TRIG", "blue", []],
+        ["sonar1:ECHO", "r1:1", "orange", []],
+        ["r1:2", "esp:D18", "yellow", []],
+        ["esp:D18", "r2:1", "yellow", []],
+        ["r2:2", "esp:GND.2", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "sonar1:VCC", "to": "esp:VIN", "color": "red", "fromPrompt": "Click HC-SR04 VCC", "toPrompt": "Click ESP32 VIN (5 V USB)", "why": "Powers the 5 V ultrasonic module." },
+        { "from": "sonar1:GND", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click HC-SR04 GND", "toPrompt": "Click ESP32 GND.1", "why": "Establishes common ground reference." },
+        { "from": "esp:D5", "to": "sonar1:TRIG", "color": "blue", "fromPrompt": "Click ESP32 D5", "toPrompt": "Click HC-SR04 TRIG", "why": "3.3 V trigger pulse drives TRIG cleanly." },
+        { "from": "sonar1:ECHO", "to": "r1:1", "color": "orange", "fromPrompt": "Click HC-SR04 ECHO (5 V)", "toPrompt": "Click 1 kΩ r1:1", "why": "Feeds 5 V ECHO into top of voltage divider." },
+        { "from": "r1:2", "to": "esp:D18", "color": "yellow", "fromPrompt": "Click 1 kΩ r1:2", "toPrompt": "Click ESP32 D18", "why": "Delivers safe divided 3.33 V signal into D18." },
+        { "from": "esp:D18", "to": "r2:1", "color": "yellow", "fromPrompt": "Click ESP32 D18", "toPrompt": "Click 2 kΩ r2:1", "why": "Links divider midpoint to lower resistor." },
+        { "from": "r2:2", "to": "esp:GND.2", "color": "black", "fromPrompt": "Click 2 kΩ r2:2", "toPrompt": "Click ESP32 GND.2", "why": "Completes divider to ground." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+          { "id": "sonar1", "type": "wokwi-hc-sr04", "top": 20, "left": 300, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 170, "left": 300, "attrs": { "value": "1000" } },
+          { "id": "r2", "type": "wokwi-resistor", "top": 230, "left": 300, "attrs": { "value": "2000" } }
+        ],
+        "connections": [
+          ["sonar1:VCC", "esp:VIN", "red", []],
+          ["sonar1:GND", "esp:GND.1", "black", []],
+          ["esp:D5", "sonar1:TRIG", "blue", []],
+          ["sonar1:ECHO", "esp:D18", "orange", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "esp32_divider.ino",
+          "starterCode": "void setup() {\n  Serial.begin(115200);\n  pinMode(5, OUTPUT);\n  // TODO: configure GPIO 18 as ECHO input\n}\n\nvoid loop() {\n  digitalWrite(5, LOW); delayMicroseconds(2);\n  digitalWrite(5, HIGH); delayMicroseconds(10); digitalWrite(5, LOW);\n  // TODO: print pulseIn(18, HIGH, 30000) / 58\n  delay(200);\n}\n",
+          "solutionCode": "void setup() {\n  Serial.begin(115200);\n  pinMode(5, OUTPUT);\n  pinMode(18, INPUT);\n}\n\nvoid loop() {\n  digitalWrite(5, LOW); delayMicroseconds(2);\n  digitalWrite(5, HIGH); delayMicroseconds(10); digitalWrite(5, LOW);\n  Serial.println(pulseIn(18, HIGH, 30000) / 58);\n  delay(200);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "esp", "pin": "D5", "state": "OUTPUT" }, { "partId": "esp", "pin": "D18", "state": "INPUT" }]
+  }
+}

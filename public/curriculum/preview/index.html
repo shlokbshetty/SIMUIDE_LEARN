@@ -1,0 +1,3649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SimuIDE Learn — Interactive Hardware & Firmware Lab</title>
+  <link rel="icon" href="assets/mark.svg" />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f4f6f8;
+      --surface-raised: #fafbfc;
+      --canvas-bg: #eef1f5;
+      --ink: #11151c;
+      --ink-2: #3f4756;
+      --muted: #616a7a;
+      --border: rgba(17, 21, 28, 0.09);
+      --border-strong: rgba(17, 21, 28, 0.18);
+
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --accent-soft: #eef4ff;
+
+      --ok: #15803d;
+      --ok-soft: #ecfdf3;
+      --warn: #b45309;
+      --warn-soft: #fff8eb;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+
+      --dark-bg: #101319;
+      --dark-surface: #171c25;
+      --dark-border: rgba(255, 255, 255, 0.12);
+      --dark-ink: #f1f4f9;
+      --dark-muted: #9aa3b4;
+
+      /* Strict 4-Step Type Scale: 12, 14, 18, 24 */
+      --fs-xs: 12px;
+      --fs-sm: 14px;
+      --fs-md: 18px;
+      --fs-lg: 24px;
+
+      --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "Cascadia Code", "Consolas", ui-monospace, monospace;
+
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: var(--fs-sm);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, select, input, textarea {
+      font-family: inherit;
+      font-size: var(--fs-sm);
+      color: inherit;
+    }
+
+    .icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* TOP BAR */
+    .topbar {
+      height: 48px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 16px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-sm);
+      background: var(--ink);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: var(--fs-md);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .lesson-nav { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .lesson-select {
+      height: 32px;
+      max-width: 300px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      font-size: var(--fs-sm);
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .lesson-select:focus-visible,
+    .btn:focus-visible,
+    .seg-btn:focus-visible,
+    .step-pill:focus-visible,
+    .prompt-chip:focus-visible,
+    .tutor-input:focus-visible,
+    .calc-input:focus-visible,
+    .code-btn:focus-visible,
+    .lang-tab:focus-visible,
+    .coach-btn:focus-visible,
+    .choice-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .meta-mono {
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* EXECUTION STATE PILL (Always text + icon, never color alone) */
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .state-pill.is-running { background: var(--ok-soft); border-color: rgba(21, 128, 61, 0.3); color: var(--ok); }
+    .state-pill.is-stale { background: var(--warn-soft); border-color: rgba(180, 83, 9, 0.3); color: var(--warn); }
+    .state-pill.is-error { background: var(--danger-soft); border-color: rgba(185, 28, 28, 0.3); color: var(--danger); }
+    .state-pill.is-busy { background: var(--accent-soft); border-color: rgba(29, 78, 216, 0.3); color: var(--accent); }
+
+    /* CONTROLS */
+    .btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: var(--fs-sm);
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 100ms var(--ease-out);
+    }
+    .btn:hover { background: var(--surface); border-color: rgba(17, 21, 28, 0.28); }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .btn-sm { height: 28px; padding: 0 8px; font-size: var(--fs-xs); }
+
+    .btn-primary { background: var(--ink); border-color: var(--ink); color: #ffffff; }
+    .btn-primary:hover { background: #262c38; border-color: #262c38; }
+
+    .btn-accent { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .btn-accent:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+    .btn-ok { background: var(--ok); border-color: var(--ok); color: #ffffff; }
+    .btn-ok:hover { background: #166534; }
+
+    .btn-warn { background: var(--surface); border-color: var(--border-strong); color: var(--ink); }
+    .btn-warn.is-active { background: var(--danger); border-color: var(--danger); color: #ffffff; }
+
+    .btn-tutorial { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .btn-tutorial:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-tutorial.is-active { background: var(--ok); border-color: var(--ok); }
+
+    .btn-ghost { border-color: transparent; background: transparent; color: var(--muted); }
+    .btn-ghost:hover { background: var(--surface); color: var(--ink); }
+
+    /* MAIN SPLIT WORKSPACE */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(380px, 42%) 1fr;
+      min-height: 0;
+    }
+
+    /* LEFT PANE */
+    .left-pane {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      background: var(--surface);
+      min-height: 0;
+    }
+    .left-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .lesson-header { display: flex; flex-direction: column; gap: 8px; }
+    .lesson-meta-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .meta-pill {
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-weight: 500;
+    }
+    .lesson-title {
+      margin: 0;
+      font-size: var(--fs-lg);
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+
+    .panel-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+    }
+    .section-label { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); margin: 0 0 8px; }
+    .question-text { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.55; max-width: 65ch; }
+
+    .stepper { display: flex; flex-wrap: wrap; gap: 6px; }
+    .step-pill {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+    }
+    .step-pill:hover { border-color: var(--border-strong); color: var(--ink); }
+    .step-pill.is-done { background: var(--ok-soft); border-color: rgba(21, 128, 61, 0.35); color: var(--ok); }
+    .step-pill.is-active,
+    .step-pill.is-active.is-done { background: var(--ink); border-color: var(--ink); color: #ffffff; }
+    .step-pill.is-active.is-done { box-shadow: inset 0 -2px 0 #22c55e; }
+
+    @keyframes stepReveal {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .step-detail { animation: stepReveal 180ms var(--ease-out); }
+    .step-heading { margin: 0 0 8px; font-size: var(--fs-md); font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+    .formula-bar {
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+    .calc-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .calc-input {
+      width: 108px;
+      height: 32px;
+      padding: 0 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      font-family: var(--font-mono);
+      font-size: var(--fs-sm);
+      background: var(--bg);
+      font-variant-numeric: tabular-nums;
+    }
+    .explain-input {
+      width: 100%;
+      min-height: 68px;
+      padding: 8px 12px;
+      margin-top: 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      font-size: var(--fs-sm);
+      background: var(--bg);
+      resize: vertical;
+    }
+    .choice-list { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+    .choice-btn {
+      text-align: left;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      cursor: pointer;
+      font-size: var(--fs-sm);
+    }
+    .choice-btn.is-correct { background: var(--ok-soft); border-color: rgba(21, 128, 61, 0.45); color: var(--ok); }
+    .choice-btn.is-wrong { background: var(--danger-soft); border-color: rgba(185, 28, 28, 0.45); color: var(--danger); }
+
+    .step-list { margin: 8px 0 0; padding-left: 20px; font-size: var(--fs-sm); color: var(--ink-2); }
+    .step-list li + li { margin-top: 4px; }
+
+    .status-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      font-weight: 500;
+    }
+    .tag-ok { background: var(--ok-soft); color: var(--ok); }
+    .tag-warn { background: var(--warn-soft); color: var(--warn); }
+    .tag-danger { background: var(--danger-soft); color: var(--danger); }
+
+    /* TERMINALS & HINTS */
+    .terminal-section { border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .terminal-item { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 16px; }
+    .terminal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    .terminal-name { font-weight: 600; font-size: var(--fs-sm); color: var(--ink); }
+    .terminal-tag { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); }
+    .terminal-rule { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--ink-2); }
+    .pin-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .pin-chip { padding: 2px 8px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--ink); }
+
+    .hints-box { border-top: 1px solid var(--border); padding-top: 16px; }
+    .hints-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .hint-stack { display: flex; flex-direction: column; gap: 8px; }
+    .hint-item { padding: 12px; border-radius: var(--radius-md); background: var(--bg); border: 1px solid var(--border); font-size: var(--fs-sm); color: var(--ink-2); }
+
+    /* AI TUTOR DOCK */
+    .tutor-dock {
+      flex-shrink: 0;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      max-height: 204px;
+    }
+    .tutor-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-raised);
+    }
+    .tutor-id { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: var(--fs-sm); }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .tutor-messages { flex: 1; overflow-y: auto; padding: 8px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .msg { padding: 8px 12px; border-radius: var(--radius-md); font-size: var(--fs-sm); line-height: 1.45; max-width: 94%; }
+    .msg-tutor { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); color: var(--ink); }
+    .msg-user { align-self: flex-end; background: var(--ink); color: #ffffff; }
+    .msg-pass { background: var(--ok-soft); border-color: rgba(21, 128, 61, 0.3); color: var(--ok); }
+    .msg-fail { background: var(--danger-soft); border-color: rgba(185, 28, 28, 0.3); color: var(--danger); }
+
+    .tutor-prompts { display: flex; gap: 8px; padding: 0 16px 8px; overflow-x: auto; }
+    .prompt-chip {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: var(--fs-xs);
+      color: var(--ink-2);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .prompt-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .tutor-input-row { display: flex; gap: 8px; padding: 8px 16px 12px; border-top: 1px solid var(--border); }
+    .tutor-input { flex: 1; height: 32px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); font-size: var(--fs-sm); background: var(--bg); }
+
+    /* RIGHT PANE: ONLY Toggle Circuit Canvas <-> Code Window */
+    .right-pane { display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+    .right-toolbar {
+      min-height: 48px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      overflow-x: auto;
+    }
+    .seg-toggle {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .seg-btn {
+      height: 28px;
+      padding: 0 10px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--muted);
+      font-size: var(--fs-xs);
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+    .seg-btn.is-active { background: var(--ink); color: #ffffff; }
+    .right-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    /* WORKBENCH CANVAS */
+    .canvas-stage { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .canvas-board {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background-color: var(--canvas-bg);
+      background-image: radial-gradient(circle, rgba(17, 21, 28, 0.14) 1px, transparent 1px);
+      background-size: 16px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .wokwi-stage {
+      position: relative;
+      width: 680px;
+      height: 450px;
+      flex-shrink: 0;
+      user-select: none;
+      transform-origin: center center;
+      transition: transform 320ms var(--ease-out);
+    }
+    .wokwi-stage.is-zooming { transition: transform 480ms var(--ease-out); will-change: transform; }
+
+    .part-node {
+      position: absolute;
+      transform-origin: top left;
+      z-index: 2;
+      cursor: grab;
+      border-radius: var(--radius-sm);
+      transition: filter 140ms var(--ease-out);
+    }
+    .part-node:active, .part-node.is-dragging {
+      cursor: grabbing;
+      z-index: 8;
+      filter: drop-shadow(0 8px 16px rgba(17, 21, 28, 0.18));
+    }
+    .part-node.wire-mode { pointer-events: none; }
+    .part-caption {
+      position: absolute;
+      left: 0;
+      top: -20px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--ink);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(2px);
+      transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out);
+    }
+    .part-node:hover .part-caption,
+    .part-node.is-dragging .part-caption { opacity: 1; transform: translateY(0); }
+
+    .wires-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+    .wires-overlay path.wire-hit { pointer-events: stroke; cursor: pointer; stroke: transparent; stroke-width: 12; fill: none; }
+    .pins-overlay { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
+    .pins-overlay.is-active { pointer-events: auto; cursor: crosshair; }
+
+    .canvas-floating-hint {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      padding: 4px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border);
+      font-size: var(--fs-xs);
+      color: var(--muted);
+      z-index: 4;
+      pointer-events: none;
+    }
+    .wokwi-badge {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      color: var(--muted);
+      z-index: 4;
+    }
+
+    .canvas-interactive-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 8px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      font-size: var(--fs-xs);
+    }
+    .meter-strip {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      font-variant-numeric: tabular-nums;
+      flex-wrap: wrap;
+    }
+    .meter-kv strong { color: var(--ink); font-weight: 600; }
+    .meter-kv span { color: var(--muted); }
+
+    /* CODE WINDOW + HIGHLIGHTING + DIAGNOSTICS + SERIAL I/O */
+    .code-stage { flex: 1; display: none; flex-direction: column; min-height: 0; background: var(--dark-bg); color: var(--dark-ink); }
+    .code-stage.is-visible { display: flex; }
+    .canvas-stage.is-hidden { display: none; }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 16px;
+      background: var(--dark-surface);
+      border-bottom: 1px solid var(--dark-border);
+      flex-wrap: wrap;
+    }
+    .lang-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .lang-tab {
+      height: 28px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--dark-border);
+      background: transparent;
+      color: var(--dark-muted);
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .lang-tab.is-active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .code-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .code-btn {
+      height: 28px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--dark-border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--dark-ink);
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .code-btn:hover { background: rgba(255, 255, 255, 0.12); }
+
+    .code-editor-wrap {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+      position: relative;
+    }
+    .line-gutter {
+      padding: 16px 12px 16px 12px;
+      text-align: right;
+      user-select: none;
+      font-family: var(--font-mono);
+      font-size: var(--fs-sm);
+      line-height: 1.55;
+      color: #6b7280;
+      border-right: 1px solid var(--dark-border);
+      overflow: hidden;
+      min-width: 44px;
+      font-variant-numeric: tabular-nums;
+    }
+    .gutter-line { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+    .gutter-err-dot { width: 6px; height: 6px; border-radius: 50%; background: #ef4444; display: inline-block; }
+
+    .code-layer-box {
+      flex: 1;
+      position: relative;
+      min-width: 0;
+      overflow: auto;
+    }
+    .code-highlight,
+    .code-textarea {
+      margin: 0;
+      padding: 16px;
+      font-family: var(--font-mono);
+      font-size: var(--fs-sm);
+      line-height: 1.55;
+      tab-size: 2;
+      white-space: pre;
+      border: none;
+      outline: none;
+    }
+    .code-highlight {
+      position: relative;
+      pointer-events: none;
+      color: var(--dark-ink);
+      min-height: 100%;
+    }
+    .code-textarea {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      resize: none;
+      background: transparent;
+      color: transparent;
+      caret-color: #ffffff;
+      overflow: auto;
+    }
+    .tok-kw { color: #93c5fd; }
+    .tok-fn { color: #fcd34d; }
+    .tok-const { color: #fca5a5; }
+    .tok-num { color: #a7f3d0; }
+    .tok-str { color: #fde68a; }
+    .tok-prep { color: #c4b5fd; }
+    .tok-comment { color: #7e8a9c; }
+
+    .diag-panel {
+      max-height: 112px;
+      overflow-y: auto;
+      padding: 8px 16px;
+      border-top: 1px solid var(--dark-border);
+      background: #1a1215;
+      color: #fecaca;
+      font-size: var(--fs-xs);
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .diag-panel.is-visible { display: flex; }
+    .diag-item { display: flex; flex-direction: column; gap: 2px; }
+    .diag-plain { color: #ffffff; font-weight: 500; }
+    .diag-raw { font-family: var(--font-mono); color: #fca5a5; }
+
+    .serial-wrap {
+      flex-shrink: 0;
+      border-top: 1px solid var(--dark-border);
+      background: #0b0d12;
+      display: flex;
+      flex-direction: column;
+      height: 140px;
+    }
+    .serial-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: var(--fs-xs);
+      color: var(--dark-muted);
+    }
+    .baud-select {
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 4px;
+      border: 1px solid var(--dark-border);
+      background: var(--dark-surface);
+      color: var(--dark-ink);
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+    }
+    .serial-footer {
+      flex: 1;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      color: #6ee7b7;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .serial-input-row {
+      display: flex;
+      gap: 8px;
+      padding: 6px 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .serial-input {
+      flex: 1;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 4px;
+      border: 1px solid var(--dark-border);
+      background: var(--dark-surface);
+      color: var(--dark-ink);
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+    }
+
+    /* COURSE MAP MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 21, 28, 0.52);
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .modal-backdrop.is-open { display: flex; }
+    .course-modal {
+      width: min(880px, 100%);
+      max-height: 85vh;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.24);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-title { margin: 0; font-size: var(--fs-md); font-weight: 600; }
+    .modal-body { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .module-row { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; }
+    .module-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 600; font-size: var(--fs-sm); }
+    .lab-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+    .lab-card {
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface-raised);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .lab-card:hover:not(:disabled) { border-color: var(--accent); }
+    .lab-card:disabled { opacity: 0.5; cursor: not-allowed; }
+    .lab-card-top { display: flex; align-items: center; justify-content: space-between; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); }
+
+    /* MACRO ZOOM SPOTLIGHT TUTORIAL */
+    .spotlight-root {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 260ms var(--ease-out), visibility 260ms ease;
+    }
+    .spotlight-root.is-open { opacity: 1; visibility: visible; pointer-events: auto; }
+    .spotlight-svg { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: crosshair; }
+
+    @keyframes reticleWave {
+      0% { transform: scale(0.95); opacity: 0.9; }
+      80% { transform: scale(1.48); opacity: 0; }
+      100% { transform: scale(1.48); opacity: 0; }
+    }
+    @keyframes dashFlow { to { stroke-dashoffset: -28; } }
+    .reticle-wave { transform-box: fill-box; transform-origin: center; animation: reticleWave 1.6s var(--ease-out) infinite; }
+    .arrow-flow { stroke-dasharray: 8 6; animation: dashFlow 0.75s linear infinite; }
+
+    .spotlight-coach {
+      position: fixed;
+      left: 24px;
+      bottom: 24px;
+      width: min(432px, calc(100vw - 48px));
+      background: var(--dark-bg);
+      color: var(--dark-ink);
+      border: 1px solid var(--dark-border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      z-index: 70;
+    }
+    .coach-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .coach-step-meta { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--dark-ink); }
+    .wire-swatch { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.7); display: inline-block; flex-shrink: 0; }
+    .coach-top-controls { display: flex; align-items: center; gap: 8px; }
+    .coach-progress-track { width: 100%; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-bottom: 12px; }
+    .coach-progress-fill { width: 100%; height: 100%; border-radius: 2px; transform-origin: left center; transition: transform 260ms var(--ease-out), background-color 200ms var(--ease-out); }
+    .coach-title { margin: 0 0 8px; font-size: var(--fs-md); font-weight: 600; line-height: 1.3; color: #ffffff; }
+    .coach-why { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--dark-muted); line-height: 1.45; }
+    .coach-feedback { margin: 0 0 12px; font-size: var(--fs-xs); font-family: var(--font-mono); color: #fcd34d; min-height: 18px; }
+    .coach-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .coach-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--dark-border);
+      background: var(--dark-surface);
+      color: var(--dark-ink);
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .coach-btn:hover { background: #222936; }
+    .coach-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* PICO COMPANION & VOICE MIC */
+    [hidden] { display: none !important; }
+    .pico { position: relative; display: block; aspect-ratio: 1; pointer-events: none; user-select: none; transform-origin: 50% 70%; animation: picoBob 5s ease-in-out infinite; }
+    .pico img, .pico svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .pico .face { transform: translate(var(--look-x, 0px), var(--look-y, 0px)); transition: transform 320ms var(--ease-out); color: #7dffe4; }
+    .pico .eyes { transform-box: fill-box; transform-origin: center; animation: picoBlink 5.8s ease-in-out infinite; }
+    .pico .happy, .pico .oops, .pico .thinking { display: none; }
+    .pico[data-mood="pass"] .happy, .pico[data-mood="fail"] .oops, .pico[data-mood="think"] .thinking { display: block; }
+    .pico[data-mood="pass"] .regular, .pico[data-mood="fail"] .smile, .pico[data-mood="think"] .smile { display: none; }
+    .pico[data-mood="fail"] .face { color: #ffb46e; }
+    .pico[data-mood="pass"] { animation: picoCheer 520ms var(--ease-out); }
+    .pico[data-mood="fail"] { animation: picoTilt 480ms var(--ease-out); }
+    .pico[data-mood="talk"] .smile { animation: picoTalk 320ms ease-in-out 4; transform-box: fill-box; transform-origin: center; }
+    .dock-tv { width: 26px; flex: none; animation: none; }
+    @keyframes picoBob { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-3%) rotate(1deg); } }
+    @keyframes picoBlink { 0%, 46%, 49%, 94%, 98%, 100% { transform: scaleY(1); } 47.5%, 96% { transform: scaleY(0.08); } }
+    @keyframes picoCheer { 35% { transform: translateY(-10%) rotate(6deg); } 70% { transform: translateY(2%) rotate(-3deg); } }
+    @keyframes picoTilt { 30% { transform: rotate(-8deg); } 70% { transform: rotate(4deg); } }
+    @keyframes picoTalk { 50% { transform: scale(0.8, 0.45); } }
+
+    .companion {
+      position: absolute;
+      left: 16px;
+      top: 16px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      max-width: calc(100% - 32px);
+      transition: transform 280ms var(--ease-out);
+    }
+    .companion.is-dragging { transition: none; }
+    #pet {
+      width: 68px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: grab;
+      touch-action: none;
+      pointer-events: auto;
+      flex: none;
+    }
+    #pet:active { cursor: grabbing; }
+    .companion-bubble {
+      pointer-events: auto;
+      max-width: 224px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 8px 12px;
+      font-size: var(--fs-xs);
+      line-height: 1.4;
+      color: var(--ink);
+      box-shadow: 0 4px 12px rgba(17, 21, 28, 0.08);
+    }
+    .companion-bubble button {
+      margin-top: 4px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      font-size: var(--fs-xs);
+      font-weight: 600;
+      cursor: pointer;
+      display: block;
+    }
+    .voice-btn { min-width: 48px; }
+    .voice-btn.is-listening { background: var(--danger); border-color: var(--danger); color: #ffffff; }
+
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+      .left-pane { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="../../learn.html" style="text-decoration:none;color:inherit;" title="Back to SimuIDE Learn home">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+        </div>
+        <span class="brand-title">SimuIDE Learn</span>
+      </a>
+
+      <div class="lesson-nav">
+        <button class="btn" id="courseMapBtn" type="button">Course map</button>
+        <button class="btn" id="prevLessonBtn" type="button" aria-label="Previous lesson">Prev</button>
+        <select class="lesson-select" id="lessonSelect" aria-label="Select lesson"></select>
+        <button class="btn" id="nextLessonBtn" type="button" aria-label="Next lesson">Next</button>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="state-pill" id="execStatePill">Ready</span>
+        <span class="meta-mono" id="simSpeedMeta">Idle</span>
+        <button class="btn btn-primary" id="runCheckTopBtn" type="button">Grade lab</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="left-pane" aria-label="Lesson and Terminal Guide">
+        <div class="left-scroll">
+          <header class="lesson-header">
+            <div class="lesson-meta-row">
+              <span class="meta-pill" id="moduleBadge">Module 1</span>
+              <span id="timeMeta">20 min</span>
+              <span id="boardMeta">wokwi-arduino-uno</span>
+            </div>
+            <h1 class="lesson-title" id="lessonTitle">Loading curriculum...</h1>
+          </header>
+
+          <div class="panel-card">
+            <div class="section-label">Mission</div>
+            <p class="question-text" id="questionPrompt"></p>
+          </div>
+
+          <div class="stepper" id="stepper" aria-label="7-Step Lesson Loop"></div>
+          <div class="panel-card step-detail" id="stepDetail"></div>
+
+          <div class="terminal-section" id="terminalList"></div>
+
+          <div class="hints-box">
+            <div class="hints-header">
+              <div class="section-label" style="margin:0;">Hints</div>
+              <button class="btn" id="revealHintBtn" type="button">Next hint (0/4)</button>
+            </div>
+            <div class="hint-stack" id="hintStack"></div>
+          </div>
+        </div>
+
+        <div class="tutor-dock">
+          <div class="tutor-header">
+            <div class="tutor-id">
+              <span class="pico dock-tv"></span>
+              <span>Pico</span>
+              <span class="meta-mono" id="tutorProgressBadge">AI tutor not connected</span>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="explainMeBtn" type="button">Explain progress</button>
+          </div>
+          <div class="tutor-messages" id="tutorMessages"></div>
+          <div class="tutor-prompts">
+            <button class="prompt-chip" type="button" data-q="How am I doing on this circuit?">Check progress</button>
+            <button class="prompt-chip" type="button" data-q="Which terminal is positive vs negative?">Pin polarity</button>
+            <button class="prompt-chip" type="button" data-q="Why did the planted fault break it?">Explain fault</button>
+            <button class="prompt-chip" type="button" data-q="Write the code">Write code</button>
+          </div>
+          <form class="tutor-input-row" id="tutorForm">
+            <input class="tutor-input" id="tutorInput" type="text" placeholder="Ask Pico or click Mic to speak" />
+            <button class="btn btn-sm voice-btn" id="voiceMicBtn" type="button" title="Ask or command Pico by voice" aria-pressed="false">Mic</button>
+            <button class="btn btn-primary btn-sm" type="submit">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="right-pane" aria-label="Circuit Workbench and Code Window">
+        <div class="right-toolbar">
+          <div class="seg-toggle" role="tablist" aria-label="Right Pane Mode">
+            <button class="seg-btn is-active" id="modeCanvasBtn" type="button" role="tab" aria-selected="true">Circuit canvas</button>
+            <button class="seg-btn" id="modeCodeBtn" type="button" role="tab" aria-selected="false">Code window</button>
+          </div>
+
+          <div class="right-controls">
+            <div class="seg-toggle" role="group" aria-label="Canvas Tool">
+              <button class="seg-btn is-active" id="toolMoveBtn" type="button">Move</button>
+              <button class="seg-btn" id="toolWireBtn" type="button">Wire</button>
+              <button class="seg-btn" id="toolProbeBtn" type="button">Probe</button>
+            </div>
+            <button class="btn btn-sm" id="undoBtn" type="button" title="Undo (Ctrl+Z)">Undo</button>
+            <button class="btn btn-sm" id="redoBtn" type="button" title="Redo (Ctrl+Y)">Redo</button>
+            <button class="btn btn-sm" id="zoomOutBtn" type="button" title="Zoom out">-</button>
+            <button class="btn btn-sm" id="zoomInBtn" type="button" title="Zoom in">+</button>
+            <button class="btn btn-sm btn-tutorial" id="startTutorialBtn" type="button">Guided tutorial</button>
+            <button class="btn btn-sm" id="resetLayoutBtn" type="button">Reset</button>
+            <button class="btn btn-sm btn-warn" id="faultToggleBtn" type="button">Load fault</button>
+            <button class="btn btn-sm btn-ok" id="simRunBtn" type="button">Run</button>
+          </div>
+        </div>
+        <div id="esp32Banner" hidden style="padding:8px 16px;background:#fef3c7;color:#78350f;border-bottom:1px solid #f59e0b;font-size:12.5px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <span>Preview: your ESP32 code is not being executed.</span>
+          <span class="meta-mono" style="color:#92400e;">Wiring &amp; static checks active</span>
+        </div>
+
+        <div class="canvas-stage" id="canvasStage">
+          <div class="canvas-board" id="canvasBoard">
+            <div class="wokwi-stage" id="wokwiStage">
+              <div id="partsLayer"></div>
+              <svg class="wires-overlay" id="wiresOverlay" viewBox="0 0 680 450"></svg>
+              <svg class="pins-overlay" id="pinsOverlay" viewBox="0 0 680 450"></svg>
+            </div>
+            <div class="canvas-floating-hint" id="canvasHint">Drag parts on 8px grid · Click wire + Delete to remove · Guided tutorial highlights pins</div>
+            <div class="wokwi-badge">@wokwi/elements@1.9.2 (MIT) + avr8js</div>
+            <div id="companion" class="companion">
+              <button id="pet" type="button" title="Drag Pico or click to ask" aria-label="Pico companion"><span class="pico"></span></button>
+              <div class="companion-bubble" aria-live="polite">
+                <span id="petText">Find D8 on the Uno header.</span>
+                <button type="button" id="petGuide">Guide me</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="canvas-interactive-bar">
+            <div class="meter-strip" id="meterStrip"></div>
+            <div id="interactiveControls" style="display:flex;align-items:center;gap:8px;"></div>
+          </div>
+        </div>
+
+        <div class="code-stage" id="codeStage">
+          <div class="code-header">
+            <div class="lang-tabs" id="langTabs"></div>
+            <div class="code-tools">
+              <button class="code-btn" id="undoAiCodeBtn" type="button" hidden>Undo AI write</button>
+              <button class="code-btn" id="showStarterBtn" type="button">Show starter</button>
+              <button class="code-btn" id="resetCodeBtn" type="button">Reset code</button>
+              <button class="code-btn" id="stopCodeBtn" type="button">Stop</button>
+              <button class="code-btn" id="compileCheckBtn" type="button" style="background:var(--accent);border-color:var(--accent);color:#fff;">Run</button>
+            </div>
+          </div>
+          <div class="code-editor-wrap">
+            <div class="line-gutter" id="lineGutter"></div>
+            <div class="code-layer-box" id="codeLayerBox">
+              <pre class="code-highlight" id="codeHighlight" aria-hidden="true"></pre>
+              <textarea class="code-textarea" id="codeEditor" spellcheck="false" aria-label="Firmware code editor"></textarea>
+            </div>
+          </div>
+          <div class="diag-panel" id="diagPanel" aria-live="polite"></div>
+          <div class="serial-wrap">
+            <div class="serial-bar">
+              <span>Serial Monitor</span>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <label>Baud <select class="baud-select" id="baudSelect"><option value="9600">9600</option><option value="115200">115200</option></select></label>
+                <button class="code-btn" id="serialClearBtn" type="button" style="height:24px;padding:0 8px;">Clear</button>
+              </div>
+            </div>
+            <div class="serial-footer" id="serialFooter">Serial monitor ready. Click Run to compile and start avr8js.</div>
+            <form class="serial-input-row" id="serialForm">
+              <input class="serial-input" id="serialInput" type="text" placeholder="Send text to Uno Serial RX" />
+              <button class="code-btn" type="submit">Send</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- COURSE MAP MODAL -->
+  <div class="modal-backdrop" id="courseMapModal" aria-hidden="true">
+    <div class="course-modal" role="dialog" aria-labelledby="courseMapTitle">
+      <div class="modal-head">
+        <h2 class="modal-title" id="courseMapTitle">Course Map (M0 – M9)</h2>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+            <input type="checkbox" id="teacherModeToggle" />
+            <span>Teacher mode (unlock all)</span>
+          </label>
+          <button class="btn btn-sm" id="resetProgressBtn" type="button">Reset progress</button>
+          <button class="btn btn-accent btn-sm" id="resumeLabBtn" type="button">Resume latest</button>
+          <button class="btn btn-sm" id="closeCourseMapBtn" type="button">Close</button>
+        </div>
+      </div>
+      <div class="modal-body" id="courseMapBody"></div>
+    </div>
+  </div>
+
+  <!-- MACRO ZOOM SPOTLIGHT TUTORIAL -->
+  <div class="spotlight-root" id="spotlightRoot" aria-hidden="true">
+    <svg class="spotlight-svg" id="spotlightSvg"></svg>
+    <div class="spotlight-coach" id="spotlightCoach">
+      <div class="coach-top">
+        <span class="coach-step-meta">
+          <span class="wire-swatch" id="coachSwatch"></span>
+          <span id="coachStepLabel">Wire 1 / 3 · Start pin</span>
+        </span>
+        <div class="coach-top-controls">
+          <button class="coach-btn" id="coachZoomBtn" type="button">Macro 1.9x</button>
+          <button class="coach-btn" id="coachExitBtn" type="button">Exit (Esc)</button>
+        </div>
+      </div>
+      <div class="coach-progress-track">
+        <div class="coach-progress-fill" id="coachProgressFill" style="transform: scaleX(0.15);"></div>
+      </div>
+      <h2 class="coach-title" id="coachTitle">Click highlighted terminal</h2>
+      <p class="coach-why" id="coachWhy">Wire reason.</p>
+      <div class="coach-feedback" id="coachFeedback"></div>
+      <div class="coach-actions">
+        <button class="coach-btn" id="coachPrevBtn" type="button">Back</button>
+        <span class="meta-mono" style="color:var(--dark-muted);">Click the glowing circle on canvas to advance</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="./vendor/wokwi-elements.bundle.min.js"></script>
+  <script src="./lessons-bundle.js"></script>
+  <script src="./wiring-check.js"></script>
+  <script src="./pico.js"></script>
+  <script src="./tutor.js"></script>
+  <script type="module">
+    import { SimuEngine } from "./lab-engine.mjs";
+
+    (function () {
+      const data = window.SIMUIDE_CURRICULUM;
+      if (!data || !Array.isArray(data.lessons) || data.lessons.length === 0) {
+        document.getElementById("lessonTitle").textContent = "Run node curriculum/scripts/build-preview-data.mjs";
+        return;
+      }
+
+      const GRID = 8;
+      const SNAP_THRESHOLD = 22;
+      const ESCAPE_DIST = 18;
+      const WIRE_PAD = 6;
+
+      const STEP_DEFS = [
+        { key: "theory", label: "1. Theory" },
+        { key: "calculate", label: "2. Calc" },
+        { key: "build", label: "3. Build" },
+        { key: "measure", label: "4. Measure" },
+        { key: "explain", label: "5. Explain" },
+        { key: "fixFault", label: "6. Fault" },
+        { key: "challenge", label: "7. Challenge" }
+      ];
+
+      const LANG_LABELS = {
+        "arduino-cpp": "Arduino C++",
+        "bare-metal-c": "Bare-Metal C",
+        "avr-assembly": "AVR Assembly",
+        "esp-idf-c": "ESP-IDF C",
+        "micropython": "MicroPython"
+      };
+
+      const COLOR_HEX = {
+        red: "#ef4444",
+        orange: "#f97316",
+        yellow: "#eab308",
+        green: "#22c55e",
+        blue: "#3b82f6",
+        black: "#111827"
+      };
+
+      const STAGE_LAYOUTS = {
+        "m0-l1-breadboard": { uno: [24, 120], bb: [312, 184], r1: [360, 80], led1: [512, 48] },
+        "m0-l2-complete-circuit": { uno: [24, 120], bb: [312, 200], r1: [336, 64], led1: [440, 48], btn1: [544, 72] },
+        "m0-l3-ohm-series-parallel": { uno: [24, 120], bb: [312, 208], r1: [336, 56], led1: [448, 40], r2: [336, 128], led2: [448, 112] },
+        "m1-l1-blink-external-led": { uno: [24, 120], bb: [312, 184], r1: [336, 72], led1: [472, 64] },
+        "m1-l2-traffic-light": { uno: [24, 120], bb: [312, 208], r1: [336, 32], ledRed: [440, 16], r2: [336, 88], ledYellow: [440, 72], r3: [336, 144], ledGreen: [440, 128] },
+        "m1-l3-led-chaser": { uno: [24, 120], bb: [312, 224], r1: [320, 16], led1: [432, 8], r2: [320, 56], led2: [432, 48], r3: [320, 96], led3: [432, 88], r4: [320, 136], led4: [432, 128], r5: [320, 176], led5: [432, 168] },
+        "m2-l1-button-pullup": { uno: [24, 120], bb: [312, 216], btn1: [336, 48], r1: [336, 144], led1: [456, 128] },
+        "m2-l2-debounced-toggle": { uno: [24, 120], bb: [312, 216], btn1: [336, 48], r1: [336, 144], led1: [456, 128] },
+        "m2-l3-pedestrian-crossing": { uno: [24, 120], bb: [312, 224], r1: [320, 16], ledRed: [432, 8], r2: [320, 64], ledYellow: [432, 56], r3: [320, 112], ledGreen: [432, 104], r4: [320, 160], ledWalk: [432, 152], btn1: [536, 64] },
+        "m3-l1-potentiometer": { uno: [24, 120], pot1: [416, 112] },
+        "m3-l2-fade-and-rgb": { uno: [24, 120], r1: [320, 32], r2: [320, 80], r3: [320, 128], rgb1: [464, 48], pot1: [432, 224] },
+        "m3-l3-night-light": { uno: [24, 120], r1: [336, 40], led1: [464, 24], ldr1: [352, 184] },
+        "m4-l1-melody-buzzer": { uno: [24, 120], bz1: [400, 144] },
+        "m4-l2-servo-dial": { uno: [24, 120], servo1: [368, 48], pot1: [384, 240] },
+        "m4-l3-parking-sensor": { uno: [24, 120], sonar1: [352, 48], bz1: [400, 232] },
+        "m5-l1-dht22": { uno: [24, 120], dht1: [400, 112] },
+        "m5-l2-lcd-i2c": { uno: [24, 120], lcd1: [320, 96] },
+        "m5-l3-oled-weather": { uno: [24, 120], oled1: [360, 40], dht1: [416, 224] },
+        "m6-l1-intruder-alarm": { uno: [24, 120], pir1: [352, 40], r1: [360, 192], led1: [480, 176], bz1: [400, 272] },
+        "m6-l2-keypad-door-lock": { uno: [24, 120], pad1: [320, 40], servo1: [504, 184] },
+        "m6-l3-gas-alarm-relay": { uno: [24, 120], gas1: [336, 32], relay1: [464, 48], r1: [344, 184], led1: [472, 168], bz1: [544, 264] },
+        "m7-l1-port-registers": { uno: [24, 120], r1: [352, 72], led1: [480, 64] },
+        "m7-l2-timers-interrupts": { uno: [24, 120], r1: [336, 32], led1: [464, 24], r2: [336, 112], led2: [464, 104], btn1: [368, 200] },
+        "m7-l3-inline-assembly": { uno: [24, 120], r1: [352, 72], led1: [480, 64] },
+        "m8-l1-esp32-pins-blink": { esp: [48, 112], r1: [352, 72], led1: [480, 64] },
+        "m8-l2-esp32-voltage-divider": { esp: [48, 112], sonar1: [352, 48], r1: [352, 200], r2: [480, 200] },
+        "m8-l3-esp32-adc-pwm": { esp: [48, 112], pot1: [384, 48], r1: [352, 216], led1: [480, 208] },
+        "m9-l1-wifi-web-led": { esp: [48, 112], r1: [352, 72], led1: [480, 64] },
+        "m9-l2-camera-doorbell": { esp: [48, 112], cam1: [352, 32], btn1: [360, 176], r1: [480, 160], led1: [512, 232] },
+        "m9-l3-mqtt-capstone": { esp: [48, 112], dht1: [384, 48], r1: [352, 208], led1: [480, 200] }
+      };
+
+      const compiler = SimuEngine.createCompiler();
+      const simulator = SimuEngine.createSimulator("/src/sim/sim-worker.mjs");
+      const tutor = SimuEngine.createTutor();
+      let store = SimuEngine.loadProgressStore();
+
+      const state = {
+        lessonIndex: 0,
+        activeStep: "theory",
+        rightMode: "canvas",
+        canvasTool: "move",
+        activeLang: "arduino-cpp",
+        partPositions: {},
+        partAttrOverrides: {},
+        userWires: {},
+        undoStack: [],
+        redoStack: [],
+        codeUndoStack: {},
+        selectedWireIdx: null,
+        wireStartPin: null,
+        wirePreview: null,
+        probeStartPin: null,
+        probeEndPin: null,
+        probeReadingV: null,
+        hoveredPin: null,
+        panX: 0,
+        panY: 0,
+        manualZoom: 1,
+        hintsShown: 0,
+        faultPlanted: false,
+        execState: "Ready",
+        codeStale: false,
+        diagnostics: [],
+        errorLines: new Set(),
+        pinStates: {},
+        pwmDuties: {},
+        simSpeedPct: 0,
+        simMs: 0,
+        serialLog: "",
+        checkChoice: null,
+        calcValue: "",
+        calcResult: null,
+        explainText: "",
+        buttonPressed: false,
+        buttonBounce: false,
+        potPct: 50,
+        ldrPct: 20,
+        sonarCm: 22,
+        tempC: 25,
+        humPct: 60,
+        gasPpm: 200,
+        pirTriggered: false,
+        relayActive: false,
+        buzzerMuted: false,
+        peripherals: {},
+        demoPinStates: {},
+        cameraPreviewSrc: "",
+        completedSteps: new Set(),
+        messages: [],
+        blinkMonitor: SimuEngine.createBlinkMonitor({ pin: "8", onMs: 1000, offMs: 1000 }),
+        challengeMonitor: SimuEngine.createBlinkMonitor({ pin: "8", onMs: 200, offMs: 800 }),
+        trafficMonitor: SimuEngine.createTrafficMonitor({ redPin: "10", yellowPin: "9", greenPin: "8", requireRedYellow: false }),
+        trafficChalMonitor: SimuEngine.createTrafficMonitor({ redPin: "10", yellowPin: "9", greenPin: "8", requireRedYellow: true }),
+        chaserMonitor: SimuEngine.createChaserMonitor({ pins: ["2", "3", "4", "5", "6"], bounce: false }),
+        chaserChalMonitor: SimuEngine.createChaserMonitor({ pins: ["2", "3", "4", "5", "6"], bounce: true }),
+        tutorial: {
+          active: false,
+          hasStarted: false,
+          stepIndex: 0,
+          subStep: "from",
+          zoomEnabled: true,
+          feedback: ""
+        }
+      };
+
+      const el = {
+        select: document.getElementById("lessonSelect"),
+        courseMapBtn: document.getElementById("courseMapBtn"),
+        courseMapModal: document.getElementById("courseMapModal"),
+        courseMapBody: document.getElementById("courseMapBody"),
+        teacherModeToggle: document.getElementById("teacherModeToggle"),
+        resumeLabBtn: document.getElementById("resumeLabBtn"),
+        closeCourseMapBtn: document.getElementById("closeCourseMapBtn"),
+        prevBtn: document.getElementById("prevLessonBtn"),
+        nextBtn: document.getElementById("nextLessonBtn"),
+        execStatePill: document.getElementById("execStatePill"),
+        simSpeedMeta: document.getElementById("simSpeedMeta"),
+        moduleBadge: document.getElementById("moduleBadge"),
+        timeMeta: document.getElementById("timeMeta"),
+        boardMeta: document.getElementById("boardMeta"),
+        lessonTitle: document.getElementById("lessonTitle"),
+        questionPrompt: document.getElementById("questionPrompt"),
+        stepper: document.getElementById("stepper"),
+        stepDetail: document.getElementById("stepDetail"),
+        terminalList: document.getElementById("terminalList"),
+        revealHintBtn: document.getElementById("revealHintBtn"),
+        hintStack: document.getElementById("hintStack"),
+        tutorMessages: document.getElementById("tutorMessages"),
+        tutorForm: document.getElementById("tutorForm"),
+        tutorInput: document.getElementById("tutorInput"),
+        tutorProgressBadge: document.getElementById("tutorProgressBadge"),
+        voiceMicBtn: document.getElementById("voiceMicBtn"),
+        undoAiCodeBtn: document.getElementById("undoAiCodeBtn"),
+        pet: document.getElementById("pet"),
+        petText: document.getElementById("petText"),
+        petGuide: document.getElementById("petGuide"),
+        companion: document.getElementById("companion"),
+        explainMeBtn: document.getElementById("explainMeBtn"),
+        modeCanvasBtn: document.getElementById("modeCanvasBtn"),
+        modeCodeBtn: document.getElementById("modeCodeBtn"),
+        toolMoveBtn: document.getElementById("toolMoveBtn"),
+        toolWireBtn: document.getElementById("toolWireBtn"),
+        toolProbeBtn: document.getElementById("toolProbeBtn"),
+        undoBtn: document.getElementById("undoBtn"),
+        redoBtn: document.getElementById("redoBtn"),
+        zoomOutBtn: document.getElementById("zoomOutBtn"),
+        zoomInBtn: document.getElementById("zoomInBtn"),
+        startTutorialBtn: document.getElementById("startTutorialBtn"),
+        resetLayoutBtn: document.getElementById("resetLayoutBtn"),
+        canvasStage: document.getElementById("canvasStage"),
+        canvasBoard: document.getElementById("canvasBoard"),
+        codeStage: document.getElementById("codeStage"),
+        faultToggleBtn: document.getElementById("faultToggleBtn"),
+        simRunBtn: document.getElementById("simRunBtn"),
+        runCheckTopBtn: document.getElementById("runCheckTopBtn"),
+        wokwiStage: document.getElementById("wokwiStage"),
+        partsLayer: document.getElementById("partsLayer"),
+        wiresOverlay: document.getElementById("wiresOverlay"),
+        pinsOverlay: document.getElementById("pinsOverlay"),
+        esp32Banner: document.getElementById("esp32Banner"),
+        canvasHint: document.getElementById("canvasHint"),
+        meterStrip: document.getElementById("meterStrip"),
+        interactiveControls: document.getElementById("interactiveControls"),
+        langTabs: document.getElementById("langTabs"),
+        showStarterBtn: document.getElementById("showStarterBtn"),
+        resetCodeBtn: document.getElementById("resetCodeBtn"),
+        stopCodeBtn: document.getElementById("stopCodeBtn"),
+        compileCheckBtn: document.getElementById("compileCheckBtn"),
+        codeLayerBox: document.getElementById("codeLayerBox"),
+        codeHighlight: document.getElementById("codeHighlight"),
+        codeEditor: document.getElementById("codeEditor"),
+        lineGutter: document.getElementById("lineGutter"),
+        diagPanel: document.getElementById("diagPanel"),
+        baudSelect: document.getElementById("baudSelect"),
+        serialClearBtn: document.getElementById("serialClearBtn"),
+        serialFooter: document.getElementById("serialFooter"),
+        serialForm: document.getElementById("serialForm"),
+        serialInput: document.getElementById("serialInput"),
+        spotlightRoot: document.getElementById("spotlightRoot"),
+        spotlightSvg: document.getElementById("spotlightSvg"),
+        spotlightCoach: document.getElementById("spotlightCoach"),
+        coachSwatch: document.getElementById("coachSwatch"),
+        coachStepLabel: document.getElementById("coachStepLabel"),
+        coachProgressFill: document.getElementById("coachProgressFill"),
+        coachTitle: document.getElementById("coachTitle"),
+        coachWhy: document.getElementById("coachWhy"),
+        coachFeedback: document.getElementById("coachFeedback"),
+        coachZoomBtn: document.getElementById("coachZoomBtn"),
+        coachExitBtn: document.getElementById("coachExitBtn"),
+        coachPrevBtn: document.getElementById("coachPrevBtn")
+      };
+
+      function currentLesson() { return data.lessons[state.lessonIndex]; }
+
+      function setExecState(label, cssKind = "") {
+        state.execState = label;
+        el.execStatePill.textContent = state.codeStale && label === "Running" ? "Running (out of date)" : label;
+        el.execStatePill.className = "state-pill" +
+          (state.codeStale && label === "Running" ? " is-stale" : cssKind ? " " + cssKind : "");
+      }
+
+      function persistStepDone(lessonId) {
+        store.stepDoneByLesson[lessonId] = [...state.completedSteps];
+        if (STEP_DEFS.every((s) => state.completedSteps.has(s.key))) {
+          if (!store.completedLabs.includes(lessonId)) store.completedLabs.push(lessonId);
+        }
+        SimuEngine.saveProgressStore(store);
+      }
+
+      function markStepDone(key) {
+        const lesson = currentLesson();
+        state.completedSteps.add(key);
+        persistStepDone(lesson.id);
+        renderStepperAndBody();
+      }
+
+      function getWiringSteps(lesson) {
+        if (Array.isArray(lesson.rightPane?.canvas?.wiringSteps) && lesson.rightPane.canvas.wiringSteps.length > 0) {
+          return lesson.rightPane.canvas.wiringSteps;
+        }
+        return lesson.wiringSteps || [];
+      }
+
+      function populateLessonSelect() {
+        el.select.innerHTML = "";
+        data.lessons.forEach((l, idx) => {
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          opt.textContent = `M${l.module}·L${l.order} — ${l.title}`;
+          el.select.appendChild(opt);
+        });
+      }
+      populateLessonSelect();
+
+      function renderCourseMap() {
+        el.teacherModeToggle.checked = Boolean(store.teacherMode);
+        el.courseMapBody.innerHTML = "";
+        for (let m = 0; m <= 9; m++) {
+          const mLessons = data.lessons.filter((l) => l.module === m);
+          if (mLessons.length === 0) continue;
+          const row = document.createElement("div");
+          row.className = "module-row";
+          row.innerHTML = `<div class="module-head"><span>Module ${m}</span><span class="meta-mono">${mLessons.length} lab(s)</span></div><div class="lab-cards"></div>`;
+          const grid = row.querySelector(".lab-cards");
+          mLessons.forEach((lesson) => {
+            const idx = data.lessons.indexOf(lesson);
+            const status = SimuEngine.getLessonStatus(lesson, data.lessons, store);
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "lab-card";
+            btn.disabled = status === "locked";
+            btn.innerHTML = `
+              <div class="lab-card-top">
+                <span>M${lesson.module}·L${lesson.order}</span>
+                <span class="status-tag ${status === "done" ? "tag-ok" : status === "open" ? "" : "tag-warn"}">${status.toUpperCase()}</span>
+              </div>
+              <strong style="font-size:13px;">${escapeHtml(lesson.title)}</strong>
+              <span class="meta-mono">${escapeHtml(lesson.runtime || "avr8js")} · ${escapeHtml(lesson.board)}</span>
+            `;
+            btn.addEventListener("click", () => {
+              el.courseMapModal.classList.remove("is-open");
+              loadLesson(idx);
+            });
+            grid.appendChild(btn);
+          });
+          el.courseMapBody.appendChild(row);
+        }
+      }
+
+      function addTutorMessage(role, text, tone = "") {
+        state.messages.push({ role, text, tone });
+        renderMessages();
+      }
+
+      function initLessonWires(lesson) {
+        if (!state.userWires[lesson.id]) {
+          // Student starts Golden Lab clean (starterDiagram.connections empty) or existing lesson defaults
+          const starter = lesson.rightPane.canvas.starterDiagram.connections || [];
+          const base = lesson.runtime === "avr8js" ? starter : (lesson.rightPane.canvas.targetConnections || []);
+          state.userWires[lesson.id] = base.map((c) => [...c]);
+        }
+      }
+
+      function pushUndoSnapshot() {
+        const lesson = currentLesson();
+        state.undoStack.push({
+          wires: JSON.parse(JSON.stringify(state.userWires[lesson.id] || [])),
+          positions: JSON.parse(JSON.stringify(state.partPositions[lesson.id] || {}))
+        });
+        if (state.undoStack.length > 40) state.undoStack.shift();
+        state.redoStack = [];
+      }
+
+      function undoCanvas() {
+        if (state.undoStack.length === 0) return;
+        const lesson = currentLesson();
+        state.redoStack.push({
+          wires: JSON.parse(JSON.stringify(state.userWires[lesson.id] || [])),
+          positions: JSON.parse(JSON.stringify(state.partPositions[lesson.id] || {}))
+        });
+        const prev = state.undoStack.pop();
+        state.userWires[lesson.id] = prev.wires;
+        state.partPositions[lesson.id] = prev.positions;
+        state.selectedWireIdx = null;
+        renderCanvas();
+      }
+
+      function redoCanvas() {
+        if (state.redoStack.length === 0) return;
+        const lesson = currentLesson();
+        state.undoStack.push({
+          wires: JSON.parse(JSON.stringify(state.userWires[lesson.id] || [])),
+          positions: JSON.parse(JSON.stringify(state.partPositions[lesson.id] || {}))
+        });
+        const next = state.redoStack.pop();
+        state.userWires[lesson.id] = next.wires;
+        state.partPositions[lesson.id] = next.positions;
+        state.selectedWireIdx = null;
+        renderCanvas();
+      }
+
+      function loadLesson(idx) {
+        stopTutorial(false);
+        stopSimulation();
+        state.lessonIndex = Math.max(0, Math.min(data.lessons.length - 1, idx));
+        const lesson = currentLesson();
+        store.lastLessonId = lesson.id;
+        SimuEngine.saveProgressStore(store);
+
+        initLessonWires(lesson);
+        el.select.value = String(state.lessonIndex);
+        state.activeStep = "theory";
+        state.rightMode = lesson.rightPane.defaultMode || "canvas";
+        state.activeLang = lesson.rightPane.code.defaultLanguage || lesson.supportedLanguages[0];
+        state.undoStack = [];
+        state.redoStack = [];
+        state.selectedWireIdx = null;
+        state.wireStartPin = null;
+        state.wirePreview = null;
+        state.probeStartPin = null;
+        state.probeEndPin = null;
+        state.probeReadingV = null;
+        state.hoveredPin = null;
+        state.panX = 0;
+        state.panY = 0;
+        state.manualZoom = 1;
+        state.hintsShown = 0;
+        state.faultPlanted = false;
+        state.codeStale = false;
+        state.diagnostics = [];
+        state.errorLines = new Set();
+        state.pinStates = {};
+        state.pwmDuties = {};
+        state.demoPinStates = {};
+        state.cameraPreviewSrc = "";
+        state.serialLog = "";
+        const isEsp = lesson.board === "wokwi-esp32-devkit-v1" || lesson.runtime === "scripted";
+        if (el.esp32Banner) {
+          el.esp32Banner.hidden = !isEsp;
+          el.esp32Banner.style.display = isEsp ? "flex" : "none";
+        }
+        state.checkChoice = null;
+        state.calcValue = store.calcByLesson[lesson.id] ?? "";
+        state.calcResult = null;
+        state.explainText = store.explainByLesson[lesson.id] ?? "";
+        state.completedSteps = new Set(store.stepDoneByLesson[lesson.id] || []);
+        state.tutorial.hasStarted = false;
+        state.tutorial.stepIndex = 0;
+        state.tutorial.subStep = "from";
+
+        const rules = lesson.checkerRules?.behaviour;
+        state.blinkMonitor = SimuEngine.createBlinkMonitor(rules || { pin: "8", onMs: 1000, offMs: 1000 });
+        state.challengeMonitor = SimuEngine.createBlinkMonitor(lesson.challenge?.targetTiming || { pin: "8", onMs: 200, offMs: 800 });
+        state.trafficMonitor = SimuEngine.createTrafficMonitor({ redPin: "10", yellowPin: "9", greenPin: "8", requireRedYellow: false });
+        state.trafficChalMonitor = SimuEngine.createTrafficMonitor({ redPin: "10", yellowPin: "9", greenPin: "8", requireRedYellow: true });
+        state.chaserMonitor = SimuEngine.createChaserMonitor({ pins: ["2", "3", "4", "5", "6"], bounce: false });
+        state.chaserChalMonitor = SimuEngine.createChaserMonitor({ pins: ["2", "3", "4", "5", "6"], bounce: true });
+        state.buttonPressed = false;
+        state.buttonBounce = Boolean(lesson.parts?.some((p) => p.type === "wokwi-pushbutton" && p.attrs?.bounce));
+        el.undoAiCodeBtn.hidden = !state.codeUndoStack[`${lesson.id}::${state.activeLang}`]?.length;
+
+        setExecState("Ready");
+        el.simSpeedMeta.textContent = "Idle";
+        el.diagPanel.classList.remove("is-visible");
+        el.diagPanel.innerHTML = "";
+        el.serialFooter.textContent = lesson.runtime === "avr8js"
+          ? "Serial monitor ready (avr8js Web Worker). Wire the circuit, edit code, and click Run."
+          : (lesson.runtime === "scripted"
+              ? "Preview: your ESP32 code is not being executed locally."
+              : "Hardware circuit lesson (no MCU firmware required).");
+
+        if (el.petText && globalThis.SimuTutor?.intro) {
+          el.petText.textContent = globalThis.SimuTutor.intro({ lesson, stepIndex: 0, wiringSteps: getWiringSteps(lesson), wires: state.userWires[lesson.id] || [], wireIndex: 0 });
+        }
+        state.messages = [{ role: "tutor", text: `Loaded "${lesson.title}". Start with Theory check question, or open Guided tutorial to wire step-by-step.`, tone: "" }];
+        renderAll();
+      }
+
+      function setRightMode(mode) {
+        state.rightMode = mode;
+        const isCanvas = mode === "canvas";
+        el.modeCanvasBtn.classList.toggle("is-active", isCanvas);
+        el.modeCanvasBtn.setAttribute("aria-selected", String(isCanvas));
+        el.modeCodeBtn.classList.toggle("is-active", !isCanvas);
+        el.modeCodeBtn.setAttribute("aria-selected", String(!isCanvas));
+        el.canvasStage.classList.toggle("is-hidden", !isCanvas);
+        el.codeStage.classList.toggle("is-visible", !isCanvas);
+        if (isCanvas) requestAnimationFrame(drawWires);
+      }
+
+      function setCanvasTool(tool) {
+        state.canvasTool = tool;
+        state.wireStartPin = null;
+        state.wirePreview = null;
+        el.toolMoveBtn.classList.toggle("is-active", tool === "move");
+        el.toolWireBtn.classList.toggle("is-active", tool === "wire");
+        el.toolProbeBtn.classList.toggle("is-active", tool === "probe");
+        const interactivePins = tool === "wire" || tool === "probe";
+        el.pinsOverlay.classList.toggle("is-active", interactivePins);
+        document.querySelectorAll(".part-node").forEach((n) => n.classList.toggle("wire-mode", interactivePins));
+        el.canvasHint.textContent = tool === "wire"
+          ? "Wire mode: Click two pins to wire · Click a wire + Delete to remove"
+          : tool === "probe"
+            ? "Probe mode: Click two pins (e.g. uno:8 then uno:GND.1) to measure differential voltage"
+            : "Move mode: Drag parts (8px grid), drag empty mat to pan, click wire + Delete to remove";
+        drawPinsOverlay();
+      }
+
+      function updateStageTransform() {
+        if (state.tutorial.active) return;
+        el.wokwiStage.classList.remove("is-zooming");
+        el.wokwiStage.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${state.manualZoom})`;
+      }
+
+      function renderLeftHeaderAndStepper(lesson) {
+        el.moduleBadge.textContent = `Module ${lesson.module}`;
+        el.timeMeta.textContent = `${lesson.estimatedMinutes || 20} min`;
+        el.boardMeta.textContent = lesson.board;
+        el.lessonTitle.textContent = lesson.title;
+        el.questionPrompt.textContent = lesson.leftPane.questionPrompt;
+
+        el.stepper.innerHTML = "";
+        STEP_DEFS.forEach((s) => {
+          const isDone = state.completedSteps.has(s.key);
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "step-pill" +
+            (state.activeStep === s.key ? " is-active" : "") +
+            (isDone ? " is-done" : "");
+          b.textContent = isDone ? `${s.label} ✓` : s.label;
+          b.addEventListener("click", () => {
+            state.activeStep = s.key;
+            if (s.key === "fixFault" && !state.faultPlanted) loadFaultIntoCanvas();
+            renderStepperAndBody();
+          });
+          el.stepper.appendChild(b);
+        });
+      }
+
+      function renderStepDetail(lesson) {
+        const s = lesson.leftPane.steps[state.activeStep];
+        let html = "";
+        if (state.activeStep === "theory") {
+          const cq = lesson.checkQuestion;
+          const choicesHtml = cq ? `<div class="choice-list">${cq.choices.map((ch, ci) => {
+            const cls = state.checkChoice === null ? "" : (ci === cq.correctIndex && state.checkChoice === ci ? " is-correct" : state.checkChoice === ci ? " is-wrong" : "");
+            return `<button class="choice-btn${cls}" data-choice="${ci}" type="button">${escapeHtml(ch)}</button>`;
+          }).join("")}</div>
+          ${state.checkChoice === cq.correctIndex ? `<div class="formula-bar" style="color:var(--ok);">${escapeHtml(cq.explanation)}</div>` : ""}` : "";
+          html = `<h2 class="step-heading">Step 1 · Core concept</h2>
+            <p class="question-text">${escapeHtml(lesson.theory?.summary || s.summary)}</p>
+            <div class="formula-bar">${escapeHtml(lesson.theory?.formula || s.formula)}</div>
+            ${cq ? `<p class="question-text" style="margin-top:12px;"><strong>Check question:</strong> ${escapeHtml(cq.prompt)}</p>${choicesHtml}` : ""}`;
+        } else if (state.activeStep === "calculate") {
+          const expected = lesson.calculate?.answer ?? s.expectedValue;
+          const unit = lesson.calculate?.unit ?? s.unit;
+          const tol = lesson.calculate?.tolerance ?? s.tolerance ?? 0.5;
+          const working = lesson.calculate?.working || "";
+          const badge = state.calcResult === null ? "" :
+            state.calcResult ? `<span class="status-tag tag-ok">Within 5% (~${expected} ${unit})</span>`
+                             : `<span class="status-tag tag-warn">Recheck (${expected} ±${tol} ${unit})</span>`;
+          const isStrCalc = typeof expected === "string";
+          html = `<h2 class="step-heading">Step 2 · Predict before powering</h2>
+            <p class="question-text">${escapeHtml(lesson.calculate?.question || s.prompt)}</p>
+            <div class="calc-row">
+              <input class="calc-input" id="calcGuessInput" type="${isStrCalc ? "text" : "number"}" step="any" placeholder="${isStrCalc ? "e.g. 192.168.4.1" : "Value"}" value="${escapeHtml(state.calcValue)}" />
+              <span class="meta-mono">${escapeHtml(unit)}</span>
+              <button class="btn btn-primary btn-sm" id="checkCalcBtn" type="button">Check</button>
+              ${badge}
+            </div>
+            ${state.calcResult && working ? `<div class="formula-bar">${escapeHtml(working)}</div>` : ""}`;
+        } else if (state.activeStep === "build") {
+          const items = (s.instructions || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
+          let progressTxt = "Wire circuit and click Run to verify behaviour";
+          if (lesson.id === "m1-l1-blink-external-led") {
+            const st = state.blinkMonitor.status();
+            progressTxt = `Wiring + Behaviour Test (${st.count}/${st.requiredCycles} cycles @ 1000ms ±5%)`;
+          } else if (lesson.id === "m1-l2-traffic-light") {
+            const st = state.trafficMonitor.status();
+            progressTxt = `Traffic Order Red->Green->Yellow (${st.count}/${st.requiredCycles} phases)`;
+          } else if (lesson.id === "m1-l3-led-chaser") {
+            const st = state.chaserMonitor.status();
+            progressTxt = `Chaser Sweep D2->D6 (${st.count}/${st.requiredCycles} steps)`;
+          } else if (lesson.runtime === "none") {
+            progressTxt = "Static DC Circuit · Click Run to verify circuit continuity & current";
+          }
+          html = `<h2 class="step-heading">Step 3 · Wire & run code</h2>
+            <ol class="step-list">${items}</ol>
+            <div class="formula-bar">${escapeHtml(progressTxt)}</div>
+            <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-tutorial btn-sm" id="launchStep3TutorialBtn" type="button">${state.tutorial.hasStarted ? "Resume guided wiring" : "Start guided wiring"}</button>
+              <button class="btn btn-sm" id="openCodeFromStep3Btn" type="button">Open code window</button>
+            </div>`;
+        } else if (state.activeStep === "measure") {
+          const probeTxt = state.probeStartPin && state.probeEndPin
+            ? `Measured ${state.probeStartPin.componentId}:${state.probeStartPin.pinName} → ${state.probeEndPin.componentId}:${state.probeEndPin.pinName}: ${state.probeReadingV} V`
+            : "Select Probe tool and click two pins (e.g. uno:8 then uno:GND.1), or read live meter.";
+          html = `<h2 class="step-heading">Step 4 · Measure</h2>
+            <p class="question-text">${escapeHtml(lesson.measure?.prompt || "Probe two points and record the value.")}</p>
+            <div class="formula-bar" id="probeSummaryBar">${escapeHtml(probeTxt)}</div>
+            <div style="margin-top:12px;display:flex;gap:8px;">
+              <button class="btn btn-sm" id="activateProbeBtn" type="button">Use Probe tool</button>
+              <button class="btn btn-primary btn-sm" id="recordMeasureBtn" type="button">Record reading</button>
+            </div>`;
+        } else if (state.activeStep === "explain") {
+          html = `<h2 class="step-heading">Step 5 · Explain</h2>
+            <p class="question-text">${escapeHtml(lesson.explain?.prompt || s.prompt)}</p>
+            <textarea class="explain-input" id="explainTextarea" placeholder="Why does measured current/voltage match your prediction?">${escapeHtml(state.explainText)}</textarea>
+            <div style="margin-top:8px;">
+              <button class="btn btn-primary btn-sm" id="saveExplainBtn" type="button">Save explanation</button>
+            </div>`;
+        } else if (state.activeStep === "fixFault") {
+          html = `<h2 class="step-heading">Step 6 · Fix fault</h2>
+            <p class="question-text"><strong>Symptom:</strong> ${escapeHtml(s.faultDescription)}</p>
+            <p class="question-text" style="margin-top:8px;">Swap the faulty connections on the canvas (click wire + Delete, or Reset to rewire), then click Run.</p>
+            <div style="margin-top:12px;display:flex;gap:8px;">
+              <button class="btn btn-warn btn-sm" id="step6LoadFaultBtn" type="button">Reload fault circuit</button>
+              <button class="btn btn-primary btn-sm" id="step6VerifyFixBtn" type="button">Check repair</button>
+            </div>`;
+        } else if (state.activeStep === "challenge") {
+          const rules = (lesson.challenge?.acceptanceRules || s.acceptanceRules || []).map((r) => `<li>${escapeHtml(r)}</li>`).join("");
+          let cTxt = "Guided tutorial disabled · Click Run to test your solution";
+          if (lesson.id === "m1-l1-blink-external-led") {
+            const cStat = state.challengeMonitor.status();
+            cTxt = `Challenge behaviour (${cStat.count}/${cStat.requiredCycles} cycles @ 200ms ON / 800ms OFF ±5%) · Guided tutorial disabled`;
+          } else if (lesson.id === "m1-l2-traffic-light") {
+            const cStat = state.trafficChalMonitor.status();
+            cTxt = `Challenge Red -> Red+Yellow -> Green -> Yellow (${cStat.count}/${cStat.requiredCycles} phases)`;
+          } else if (lesson.id === "m1-l3-led-chaser") {
+            const cStat = state.chaserChalMonitor.status();
+            cTxt = `Challenge Bounce Sweep 2->6->2 (${cStat.count}/${cStat.requiredCycles} steps)`;
+          }
+          html = `<h2 class="step-heading">Step 7 · Unassisted challenge</h2>
+            <p class="question-text">${escapeHtml(lesson.challenge?.prompt || s.prompt)}</p>
+            <ul class="step-list">${rules}</ul>
+            <div class="formula-bar">${escapeHtml(cTxt)}</div>`;
+        }
+        el.stepDetail.innerHTML = html;
+
+        // Wire interactive step handlers cleanly
+        document.querySelectorAll(".choice-btn").forEach((b) => {
+          b.addEventListener("click", () => {
+            const idx = Number(b.getAttribute("data-choice"));
+            state.checkChoice = idx;
+            if (idx === lesson.checkQuestion.correctIndex) {
+              markStepDone("theory");
+              addTutorMessage("tutor", `Correct: ${lesson.checkQuestion.explanation}`, "pass");
+            } else {
+              addTutorMessage("tutor", "Not quite — re-read setup() vs loop() in Theory above.", "fail");
+              renderStepDetail(lesson);
+            }
+          });
+        });
+
+        document.getElementById("checkCalcBtn")?.addEventListener("click", () => {
+          const raw = document.getElementById("calcGuessInput").value.trim();
+          if (!raw) return;
+          state.calcValue = raw;
+          store.calcByLesson[lesson.id] = raw;
+          SimuEngine.saveProgressStore(store);
+          const expected = lesson.calculate?.answer ?? s.expectedValue;
+          let ok = false;
+          if (typeof expected === "string") {
+            ok = raw.toLowerCase() === expected.trim().toLowerCase();
+          } else {
+            const num = parseFloat(raw);
+            if (Number.isNaN(num)) return;
+            const tol = lesson.calculate?.tolerance ?? s.tolerance ?? 0.5;
+            ok = Math.abs(num - expected) <= tol;
+          }
+          state.calcResult = ok;
+          if (ok) {
+            markStepDone("calculate");
+            addTutorMessage("tutor", `Prediction accepted (${raw}). Next: wire circuit & edit code in Build.`, "pass");
+          } else {
+            addTutorMessage("tutor", `Prediction ${raw} does not match expected. Re-read the formula in Step 1.`, "fail");
+            renderStepDetail(lesson);
+          }
+        });
+
+        document.getElementById("launchStep3TutorialBtn")?.addEventListener("click", startTutorial);
+        document.getElementById("openCodeFromStep3Btn")?.addEventListener("click", () => setRightMode("code"));
+        document.getElementById("activateProbeBtn")?.addEventListener("click", () => setCanvasTool("probe"));
+        document.getElementById("recordMeasureBtn")?.addEventListener("click", () => {
+          if (state.execState !== "Running" && lesson.runtime === "avr8js") {
+            addTutorMessage("tutor", "Click Run first so the simulator produces live voltage measurements.", "fail");
+            return;
+          }
+          markStepDone("measure");
+          addTutorMessage("tutor", "Measurement recorded. Move to Step 5 (Explain).", "pass");
+        });
+        document.getElementById("saveExplainBtn")?.addEventListener("click", () => {
+          const txt = document.getElementById("explainTextarea").value.trim();
+          if (txt.length < 10) {
+            addTutorMessage("tutor", "Write at least one sentence explaining why the reading matches theory.", "fail");
+            return;
+          }
+          state.explainText = txt;
+          store.explainByLesson[lesson.id] = txt;
+          markStepDone("explain");
+          addTutorMessage("tutor", "Explanation saved. Move to Step 6 (Fix fault).", "pass");
+        });
+        document.getElementById("step6LoadFaultBtn")?.addEventListener("click", loadFaultIntoCanvas);
+        document.getElementById("step6VerifyFixBtn")?.addEventListener("click", () => runFullVerifyAndExecute());
+      }
+
+      function renderStepperAndBody() {
+        const lesson = currentLesson();
+        renderLeftHeaderAndStepper(lesson);
+        renderStepDetail(lesson);
+        el.startTutorialBtn.disabled = state.activeStep === "challenge";
+        el.startTutorialBtn.textContent = state.tutorial.hasStarted ? "Resume guide" : "Guided tutorial";
+      }
+
+      function renderTerminalsAndHints(lesson) {
+        el.terminalList.innerHTML = `<div class="section-label" style="margin:0;">Component terminals &amp; polarity</div>`;
+        lesson.leftPane.terminalCards.forEach((card) => {
+          const div = document.createElement("div");
+          div.className = "terminal-item";
+          const pinsHtml = (card.pins || []).map((p) => `<span class="pin-chip">${escapeHtml(p)}</span>`).join("");
+          div.innerHTML = `
+            <div class="terminal-head">
+              <span class="terminal-name">${escapeHtml(card.title || card.partType)}</span>
+              <span class="terminal-tag">${escapeHtml(card.partType)}</span>
+            </div>
+            <p class="terminal-rule">${escapeHtml(card.physicalRule)}</p>
+            <div class="pin-chips">${pinsHtml}</div>
+          `;
+          el.terminalList.appendChild(div);
+        });
+
+        el.revealHintBtn.textContent = state.hintsShown >= 4 ? "All hints shown (4/4)" : `Next hint (${state.hintsShown}/4)`;
+        el.revealHintBtn.disabled = state.hintsShown >= 4 || state.activeStep === "challenge";
+        el.hintStack.innerHTML = "";
+        for (let i = 0; i < state.hintsShown; i++) {
+          const h = document.createElement("div");
+          h.className = "hint-item";
+          h.innerHTML = `<strong>Level ${i + 1}:</strong> ${escapeHtml(lesson.leftPane.hints[i])}`;
+          el.hintStack.appendChild(h);
+        }
+      }
+
+      function renderMessages() {
+        el.tutorMessages.innerHTML = "";
+        state.messages.forEach((m) => {
+          const div = document.createElement("div");
+          div.className = "msg " + (m.role === "user" ? "msg-user" : "msg-tutor") +
+            (m.tone === "pass" ? " msg-pass" : m.tone === "fail" ? " msg-fail" : "");
+          div.textContent = m.text;
+          el.tutorMessages.appendChild(div);
+        });
+        el.tutorMessages.scrollTop = el.tutorMessages.scrollHeight;
+      }
+
+      // Wire Color & Legacy Channel-Aware Router
+      function getWireColor(fromName, toName) {
+        const names = [String(fromName).toUpperCase(), String(toName).toUpperCase()];
+        for (const n of names) { if (n.includes("GND") || n.includes("TN.") || n.includes("BN.") || n === "VSS") return "black"; }
+        for (const n of names) { if (n.includes("5V") || n.includes("3V3") || n.includes("VCC") || n.includes("VIN") || n.includes("TP.")) return "red"; }
+        return "green";
+      }
+
+      function escapeDir(px, py, r) {
+        const dl = px - r.x, dr = r.x + r.w - px, dt = py - r.y, db = r.y + r.h - py;
+        const m = Math.min(dl, dr, dt, db);
+        if (m === dt) return { dx: 0, dy: -1 };
+        if (m === db) return { dx: 0, dy: 1 };
+        if (m === dl) return { dx: -1, dy: 0 };
+        return { dx: 1, dy: 0 };
+      }
+
+      function segCrossesRect(ax, ay, bx, by, r) {
+        const xMin = Math.min(ax, bx), xMax = Math.max(ax, bx);
+        const yMin = Math.min(ay, by), yMax = Math.max(ay, by);
+        if (xMax <= r.x || xMin >= r.x + r.w || yMax <= r.y || yMin >= r.y + r.h) return false;
+        if (Math.abs(ay - by) < 0.5) return ay > r.y && ay < r.y + r.h;
+        if (Math.abs(ax - bx) < 0.5) return ax > r.x && ax < r.x + r.w;
+        return false;
+      }
+
+      function buildPath(pts) {
+        if (pts.length < 2) return "";
+        let d = `M ${pts[0].x} ${pts[0].y}`;
+        for (let i = 1; i < pts.length; i++) {
+          const p = pts[i - 1], c = pts[i], n = pts[i + 1];
+          if (n) {
+            const dx1 = c.x - p.x, dy1 = c.y - p.y;
+            const dx2 = n.x - c.x, dy2 = n.y - c.y;
+            const l1 = Math.hypot(dx1, dy1), l2 = Math.hypot(dx2, dy2);
+            const radius = Math.min(5, l1 / 2, l2 / 2);
+            if (radius > 0.5 && l1 > 1 && l2 > 1) {
+              d += ` L ${c.x - (dx1 / l1) * radius} ${c.y - (dy1 / l1) * radius}`;
+              d += ` Q ${c.x} ${c.y} ${c.x + (dx2 / l2) * radius} ${c.y + (dy2 / l2) * radius}`;
+              continue;
+            }
+          }
+          d += ` L ${c.x} ${c.y}`;
+        }
+        return d;
+      }
+
+      function routeWire(start, end, obstacles, used) {
+        function lead(pin) {
+          const r = pin.rect;
+          if (!r) return pin;
+          const { dx, dy } = escapeDir(pin.x, pin.y, r);
+          if (r.breadboard) return { x: pin.x + dx * 5, y: pin.y + dy * 5 };
+          let offset = ESCAPE_DIST;
+          while (offset < 50) {
+            const x = pin.x + dx * offset, y = pin.y + dy * offset;
+            if (x < 6 || y < 6 || x > 674 || y > 444) break;
+            if (!used.some(([a, b]) => dx ? a.x === b.x && Math.abs(a.x - x) < 6 : a.y === b.y && Math.abs(a.y - y) < 6)) break;
+            offset += 8;
+          }
+          return { x: dx ? Math.max(4, Math.min(676, pin.x + dx * offset)) : pin.x, y: dy ? Math.max(4, Math.min(446, pin.y + dy * offset)) : pin.y };
+        }
+        const a = lead(start), b = lead(end);
+        const xs = new Set([a.x, b.x, (a.x + b.x) / 2]);
+        const ys = new Set([a.y, b.y, (a.y + b.y) / 2]);
+        obstacles.forEach((r) => { xs.add(r.x).add(r.x + r.w); ys.add(r.y).add(r.y + r.h); });
+        used.forEach(([p, q]) => { if (p.x === q.x) xs.add(p.x - 8).add(p.x + 8); else ys.add(p.y - 8).add(p.y + 8); });
+        let best, minCost = Infinity;
+        function consider(corners) {
+          const points = [start, a, ...corners, b, end].filter((p, i, all) => i === 0 || p.x !== all[i - 1].x || p.y !== all[i - 1].y);
+          let cost = 0;
+          for (let i = 1; i < points.length; i++) {
+            const p = points[i - 1], q = points[i], prev = points[i - 2];
+            const dx = q.x - p.x, dy = q.y - p.y;
+            cost += Math.abs(dx) + Math.abs(dy);
+            if (prev) {
+              const dot = (p.x - prev.x) * dx + (p.y - prev.y) * dy;
+              if (dot < 0) cost += 5000;
+              if (dot === 0) cost += 12;
+            }
+            if (p !== start && q !== end && obstacles.some((r) => segCrossesRect(p.x, p.y, q.x, q.y, r))) cost += 10000;
+            for (const [u, v] of used) {
+              const ox = Math.min(Math.max(p.x, q.x), Math.max(u.x, v.x)) - Math.max(Math.min(p.x, q.x), Math.min(u.x, v.x));
+              const oy = Math.min(Math.max(p.y, q.y), Math.max(u.y, v.y)) - Math.max(Math.min(p.y, q.y), Math.min(u.y, v.y));
+              if ((ox > 0 && oy > -5) || (oy > 0 && ox > -5)) cost += 500;
+              else if (ox >= 0 && oy >= 0) cost += 16;
+            }
+            if (cost >= minCost) return;
+          }
+          best = points;
+          minCost = cost;
+        }
+        xs.forEach((x) => { if (x >= 4 && x <= 676) consider([{ x, y: a.y }, { x, y: b.y }]); });
+        ys.forEach((y) => { if (y >= 4 && y <= 446) consider([{ x: a.x, y }, { x: b.x, y }]); });
+        best ??= [start, { x: end.x, y: start.y }, end];
+        for (let i = 1; i < best.length; i++) used.push([best[i - 1], best[i]]);
+        return buildPath(best);
+      }
+
+      let mountedNodes = new Map();
+
+      function createCustomBreadboardSvg() {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("width", "344");
+        svg.setAttribute("height", "192");
+        svg.setAttribute("viewBox", "0 0 344 192");
+        const marks = [];
+        svg.pinInfo = [];
+        function socket(name, x, y) {
+          svg.pinInfo.push({ name, x, y });
+          marks.push(`<rect x="${x - 1.9}" y="${y - 1.9}" width="3.8" height="3.8" rx=".65" fill="#384351" stroke="#d4d1c8" stroke-width="1.2"/>`);
+        }
+        for (const [prefix, y] of [["t", 16], ["b", 166]]) {
+          for (let i = 0; i < 25; i++) {
+            const x = 32 + (i + Math.floor(i / 5)) * 10;
+            socket(`${prefix}p.${i + 1}`, x, y);
+            socket(`${prefix}n.${i + 1}`, x, y + 10);
+          }
+          marks.push(`<path d="M22 ${y - 6}h300" stroke="#e24e47" stroke-width="1.4"/><path d="M22 ${y + 16}h300" stroke="#4482bf" stroke-width="1.4"/>`);
+        }
+        for (let c = 1; c <= 30; c++) {
+          const x = 27 + (c - 1) * 10;
+          if (c === 1 || c % 5 === 0) marks.push(`<text x="${x}" y="41">${c}</text><text x="${x}" y="157">${c}</text>`);
+          Array.from("abcdefghij").forEach((row, i) => {
+            const y = 48 + i * 9 + (i >= 5 ? 15 : 0);
+            socket(`${c}${i < 5 ? "t" : "b"}.${row}`, x, y);
+          });
+        }
+        svg.innerHTML = `<rect x=".5" y=".5" width="343" height="191" rx="6" fill="#faf9f5" stroke="#c2c5c5"/><rect x="4" y="91" width="336" height="10" rx="2" fill="#e4e3dc"/><g font-family="monospace" font-size="8" fill="#50575c" text-anchor="middle">${marks.join("")}</g>`;
+        return svg;
+      }
+
+      function createCustomRelaySvg(active) {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("width", "152");
+        svg.setAttribute("height", "80");
+        svg.setAttribute("viewBox", "0 0 152 80");
+        svg.pinInfo = ["VCC", "GND", "IN", "COM", "NO", "NC"].map((name, i) => ({ name, x: 16 + 24 * i, y: 70 }));
+        svg.innerHTML = `<rect width="152" height="80" rx="6" fill="#1e3a5f" stroke="#142945"/><rect x="12" y="8" width="96" height="36" rx="3" fill="#2563eb"/><text x="60" y="30" fill="#fff" font-size="11" font-weight="700" font-family="monospace" text-anchor="middle">5V RELAY</text><circle cx="130" cy="26" r="5" fill="${active ? "#22c55e" : "#64748b"}"/>${svg.pinInfo.map(({ name, x, y }) => `<text x="${x}" y="59" fill="#e5eef7" font-size="9" font-family="monospace" text-anchor="middle">${name}</text><circle cx="${x}" cy="${y}" r="3.5" fill="#141b25" stroke="#d6c595" stroke-width="2"/>`).join("")}`;
+        return svg;
+      }
+
+      function createCustomCameraSvg() {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("width", "120");
+        svg.setAttribute("height", "92");
+        svg.setAttribute("viewBox", "0 0 120 92");
+        svg.pinInfo = ["VCC", "GND", "TRIG", "OUT"].map((name, i) => ({ name, x: 18 + 28 * i, y: 82 }));
+        svg.innerHTML = `<rect width="120" height="92" rx="8" fill="#1e293b" stroke="#334155"/><circle cx="60" cy="36" r="21" fill="#0f172a" stroke="#64748b" stroke-width="2.5"/><circle cx="60" cy="36" r="10" fill="#38bdf8" opacity="0.55"/><circle cx="98" cy="18" r="4" fill="#e2e8f0"/><text x="16" y="18" fill="#94a3b8" font-size="9" font-family="monospace">CAM DEMO</text>${svg.pinInfo.map(({ name, x, y }) => `<text x="${x}" y="71" fill="#e2e8f0" font-size="8.5" font-family="monospace" text-anchor="middle">${name}</text><circle cx="${x}" cy="${y}" r="3.5" fill="#0f172a" stroke="#cbd5e1" stroke-width="1.8"/>`).join("")}`;
+        return svg;
+      }
+
+      function getPartPos(lessonId, part) {
+        const saved = state.partPositions[lessonId]?.[part.id];
+        if (saved) return saved;
+        const preset = STAGE_LAYOUTS[lessonId]?.[part.id];
+        if (preset) return { x: preset[0], y: preset[1] };
+        return {
+          x: 72 + Math.round((part.left || 0) * 1.2 / GRID) * GRID,
+          y: part.type === "wokwi-arduino-uno" ? 120 : 80 + Math.round((part.top || 0) * 1.6 / GRID) * GRID
+        };
+      }
+
+      function setPartPos(lessonId, partId, x, y) {
+        if (!state.partPositions[lessonId]) state.partPositions[lessonId] = {};
+        state.partPositions[lessonId][partId] = { x, y };
+      }
+
+      function getAllPins() {
+        const pins = [];
+        mountedNodes.forEach(({ part, compEl, wrap }) => {
+          const left = parseFloat(wrap.style.left || "0");
+          const top = parseFloat(wrap.style.top || "0");
+          (compEl.pinInfo || []).forEach((p) => {
+            pins.push({
+              componentId: part.id,
+              partType: part.type,
+              pinName: checkLessonWiring.lessonPin(part.type, p.name),
+              x: left + p.x,
+              y: top + p.y
+            });
+          });
+        });
+        return pins;
+      }
+
+      function findNearestPin(pos, pins, maxDist = SNAP_THRESHOLD) {
+        let best = null;
+        let bestDist = maxDist;
+        for (const pin of pins) {
+          const d = Math.hypot(pin.x - pos.x, pin.y - pos.y);
+          if (d < bestDist) { bestDist = d; best = pin; }
+        }
+        return best;
+      }
+
+      let dragState = null;
+      let panState = null;
+
+      function attachDraggable(wrap, part, lessonId) {
+        wrap.addEventListener("pointerdown", (e) => {
+          if (state.canvasTool !== "move" || state.tutorial.active) return;
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          pushUndoSnapshot();
+          dragState = {
+            lessonId,
+            partId: part.id,
+            wrap,
+            startMouseX: e.clientX,
+            startMouseY: e.clientY,
+            origX: parseFloat(wrap.style.left || "0"),
+            origY: parseFloat(wrap.style.top || "0"),
+            moved: false
+          };
+          wrap.classList.add("is-dragging");
+          try { wrap.setPointerCapture?.(e.pointerId); } catch {}
+        });
+      }
+
+      el.canvasBoard.addEventListener("pointerdown", (e) => {
+        if (state.canvasTool !== "move" || state.tutorial.active || e.button !== 0) return;
+        if (e.target.closest(".part-node") || e.target.closest(".wire-hit")) return;
+        panState = { startX: e.clientX, startY: e.clientY, origPanX: state.panX, origPanY: state.panY };
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (panState) {
+          state.panX = panState.origPanX + (e.clientX - panState.startX);
+          state.panY = panState.origPanY + (e.clientY - panState.startY);
+          updateStageTransform();
+          return;
+        }
+        if (!dragState) return;
+        const stageScale = el.wokwiStage.getBoundingClientRect().width / 680 || 1;
+        const dx = (e.clientX - dragState.startMouseX) / stageScale;
+        const dy = (e.clientY - dragState.startMouseY) / stageScale;
+        if (!dragState.moved && Math.hypot(dx, dy) < 4) return;
+        dragState.moved = true;
+        const maxX = 680 - dragState.wrap.offsetWidth - GRID;
+        const maxY = 450 - dragState.wrap.offsetHeight - GRID;
+        const newX = Math.max(GRID, Math.min(Math.floor(maxX / GRID), Math.round((dragState.origX + dx) / GRID)) * GRID);
+        const newY = Math.max(3 * GRID, Math.min(Math.floor(maxY / GRID), Math.round((dragState.origY + dy) / GRID)) * GRID);
+        dragState.wrap.style.left = `${newX}px`;
+        dragState.wrap.style.top = `${newY}px`;
+        setPartPos(dragState.lessonId, dragState.partId, newX, newY);
+        drawWires();
+        drawPinsOverlay();
+      });
+
+      function stopDragOrPan() {
+        if (panState) panState = null;
+        if (dragState) {
+          if (!dragState.moved) state.undoStack.pop();
+          dragState.wrap.classList.remove("is-dragging");
+          dragState = null;
+        }
+      }
+      window.addEventListener("pointerup", stopDragOrPan);
+      window.addEventListener("pointercancel", stopDragOrPan);
+
+      el.canvasBoard.addEventListener("wheel", (e) => {
+        if (state.tutorial.active) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.1 : -0.1;
+        state.manualZoom = Math.min(2.2, Math.max(0.7, Number((state.manualZoom + delta).toFixed(2))));
+        updateStageTransform();
+      }, { passive: false });
+
+      function getCurrentPartsAndWires(lesson) {
+        const baseParts = lesson.rightPane.canvas.starterDiagram.parts || [];
+        const overrides = state.partAttrOverrides[lesson.id] || {};
+        const parts = baseParts.map((p) => overrides[p.id] ? { ...p, attrs: { ...(p.attrs || {}), ...overrides[p.id] } } : p);
+        const wires = state.userWires[lesson.id] || [];
+        return { parts, wires };
+      }
+
+      function renderInteractiveControls(lesson, parts) {
+        const pieces = [];
+        const btnPart = parts.find((p) => p.type === "wokwi-pushbutton" || p.type === "wokwi-pushbutton-6mm");
+        if (btnPart) {
+          pieces.push(`<button class="btn btn-sm${state.buttonPressed ? " btn-primary" : ""}" id="ctrlBtnPress" type="button">${state.buttonPressed ? "Button: HELD" : "Hold button"}</button>`);
+          if (lesson.runtime === "avr8js") {
+            pieces.push(`<label class="meta-mono" style="display:flex;align-items:center;gap:4px;"><input type="checkbox" id="ctrlBounceChk"${state.buttonBounce ? " checked" : ""} />5ms bounce</label>`);
+          }
+        }
+        if (parts.some((p) => p.type === "wokwi-potentiometer")) {
+          const v = new SimuEngine.PotentiometerModel({ fraction: state.potPct / 100 }).getVoltage();
+          pieces.push(`<label class="meta-mono" style="display:flex;align-items:center;gap:6px;">Pot <input type="range" id="ctrlPotRange" min="0" max="100" value="${state.potPct}" style="width:96px;" /><span id="ctrlPotVal">${v.toFixed(2)}V</span></label>`);
+        }
+        if (parts.some((p) => p.type === "wokwi-photoresistor-sensor")) {
+          const ldr = new SimuEngine.LdrSensorModel({ brightnessPct: state.ldrPct });
+          pieces.push(`<label class="meta-mono" style="display:flex;align-items:center;gap:6px;">Light <input type="range" id="ctrlLdrRange" min="0" max="100" value="${state.ldrPct}" style="width:96px;" /><span id="ctrlLdrVal">${state.ldrPct}% (${ldr.getVoltage().toFixed(2)}V)</span></label>`);
+        }
+        if (parts.some((p) => p.type === "wokwi-hc-sr04")) {
+          pieces.push(`<label class="meta-mono" style="display:flex;align-items:center;gap:6px;">Dist <input type="range" id="ctrlDistRange" min="2" max="120" value="${state.sonarCm}" style="width:96px;" /><span id="ctrlDistVal">${state.sonarCm} cm</span></label>`);
+        }
+        if (parts.some((p) => p.type === "wokwi-dht22")) {
+          pieces.push(`<label class="meta-mono" style="display:flex;align-items:center;gap:4px;">T <input type="range" id="ctrlTempRange" min="-10" max="50" step="0.5" value="${state.tempC}" style="width:68px;" /><span id="ctrlTempVal">${state.tempC}°C</span></label>`);
+          pieces.push(`<label class="meta-mono" style="display:flex;align-items:center;gap:4px;">RH <input type="range" id="ctrlHumRange" min="10" max="95" value="${state.humPct}" style="width:64px;" /><span id="ctrlHumVal">${state.humPct}%</span></label>`);
+        }
+        if (parts.some((p) => p.type === "wokwi-pir-motion-sensor")) {
+          pieces.push(`<button class="btn btn-sm${state.pirTriggered ? " btn-primary" : ""}" id="ctrlPirBtn" type="button">${state.pirTriggered ? "Motion: HIGH (3s)" : "Trigger motion"}</button>`);
+        }
+        if (parts.some((p) => p.type === "wokwi-gas-sensor")) {
+          const gv = new SimuEngine.GasSensorModel({ thresholdPpm: 400 }).setPpm(state.gasPpm);
+          pieces.push(`<label class="meta-mono" style="display:flex;align-items:center;gap:6px;">Gas <input type="range" id="ctrlGasRange" min="100" max="900" step="10" value="${state.gasPpm}" style="width:88px;" /><span id="ctrlGasVal">${state.gasPpm} ppm (${gv.toFixed(2)}V)</span></label>`);
+        }
+        if (parts.some((p) => p.type === "wokwi-buzzer")) {
+          pieces.push(`<button class="btn btn-sm" id="ctrlMuteBuzzer" type="button">${state.buzzerMuted ? "Buzzer: Muted" : "Mute audio"}</button>`);
+        }
+        if (parts.some((p) => p.type === "wokwi-membrane-keypad")) {
+          pieces.push(`<span class="meta-mono">Click keys on keypad (try 1234#)</span>`);
+        }
+        if (lesson.id === "m8-l2-esp32-voltage-divider") {
+          const solved = SimuEngine.solveCircuitState({ parts, wires: getCurrentPartsAndWires(lesson).wires });
+          const vd18 = solved.nodeVolts["esp:D18"];
+          pieces.push(`<span class="meta-mono" id="ctrlDivVal">D18=${vd18 !== undefined ? vd18.toFixed(2) + "V" : "--"} (safe &lt;=3.4V)</span>`);
+        }
+        if (lesson.id === "m9-l1-wifi-web-led") {
+          const on = state.demoPinStates.D2 === 1;
+          pieces.push(`<span class="meta-mono" style="color:#92400e;">DEMO 192.168.4.1 (not executed):</span>`);
+          pieces.push(`<button class="btn btn-sm${on ? " btn-primary" : ""}" id="ctrlDemoPhoneToggle" type="button">${on ? "Phone /off" : "Phone /on"}</button>`);
+        }
+        if (lesson.id === "m9-l2-camera-doorbell") {
+          pieces.push(`<span class="meta-mono" style="color:#92400e;">CAMERA DEMO (RAM only):</span>`);
+          pieces.push(`<button class="btn btn-sm" id="ctrlCamSample" type="button">Sample still</button>`);
+          pieces.push(`<button class="btn btn-sm" id="ctrlCamWebcam" type="button">Webcam (RAM)</button>`);
+          if (state.cameraPreviewSrc) {
+            pieces.push(`<img src="${state.cameraPreviewSrc}" alt="Local frame capture" style="height:26px;border-radius:4px;border:1px solid #cbd5e1;" />`);
+          }
+        }
+        if (lesson.id === "m9-l3-mqtt-capstone") {
+          const on = state.demoPinStates.D2 === 1;
+          pieces.push(`<span class="meta-mono" style="color:#92400e;">DEMO MQTT broker.local:</span>`);
+          pieces.push(`<button class="btn btn-sm${on ? " btn-primary" : ""}" id="ctrlDemoMqttToggle" type="button">lab/led=${on ? "1" : "0"}</button>`);
+        }
+        if (lesson.id === "m0-l2-complete-circuit" || lesson.id === "m0-l3-ohm-series-parallel") {
+          const r1 = parts.find((p) => p.id === "r1");
+          if (r1) {
+            const val = String(r1.attrs?.value || "220");
+            pieces.push(`<label class="meta-mono">R1 <select id="ctrlR1Val" class="baud-select">${["220", "300", "330", "470"].map((v) => `<option value="${v}"${v === val ? " selected" : ""}>${v} Ω</option>`).join("")}</select></label>`);
+          }
+          const r2 = parts.find((p) => p.id === "r2");
+          if (r2) {
+            const val2 = String(r2.attrs?.value || "220");
+            pieces.push(`<label class="meta-mono">R2 <select id="ctrlR2Val" class="baud-select">${["220", "300", "330", "470"].map((v) => `<option value="${v}"${v === val2 ? " selected" : ""}>${v} Ω</option>`).join("")}</select></label>`);
+          }
+          const led1 = parts.find((p) => p.id === "led1");
+          if (led1 && lesson.id === "m0-l2-complete-circuit") {
+            const col = String(led1.attrs?.color || "red");
+            pieces.push(`<label class="meta-mono">LED <select id="ctrlLedColor" class="baud-select">${["red", "green", "yellow", "blue"].map((c) => `<option value="${c}"${c === col ? " selected" : ""}>${c}</option>`).join("")}</select></label>`);
+          }
+        }
+        el.interactiveControls.innerHTML = pieces.join("");
+
+        const pressBtn = document.getElementById("ctrlBtnPress");
+        if (pressBtn) {
+          const setPressed = (down) => {
+            state.buttonPressed = down;
+            pressBtn.textContent = down ? "Button: HELD" : "Hold button";
+            pressBtn.className = "btn btn-sm" + (down ? " btn-primary" : "");
+            const { parts: pNow, wires: wNow } = getCurrentPartsAndWires(lesson);
+            if (lesson.runtime === "avr8js") {
+              const wiredD2 = wNow.some((w) => w.some((end) => end === "uno:2"));
+              const inputPin = wiredD2 ? "2" : null;
+              if (inputPin) {
+                const btnModel = new SimuEngine.PushbuttonModel({ bounce: state.buttonBounce, bounceMs: 5, pullup: true });
+                const seq = btnModel.transition(down);
+                if (seq.length > 1) simulator.schedulePinSequence(inputPin, seq);
+                else simulator.setInputPin(inputPin, seq[0].level);
+              }
+            }
+            applySolvedVisuals();
+            if (down && lesson.id === "m0-l2-complete-circuit" && state.activeStep === "challenge") {
+              const solved = SimuEngine.solveCircuitState({ parts: pNow, wires: wNow, switchStates: { btn1: true } });
+              const cMa = solved.leds.led1?.currentMa || 0;
+              if (cMa >= 8.0 && cMa <= 9.2 && !state.completedSteps.has("challenge")) {
+                markStepDone("challenge");
+                addTutorMessage("tutor", `Challenge passed! Green/330 Ω circuit draws ${cMa} mA (~8.5 mA) when pressed.`, "pass");
+              }
+            }
+          };
+          pressBtn.addEventListener("pointerdown", () => setPressed(true));
+          pressBtn.addEventListener("pointerup", () => setPressed(false));
+          pressBtn.addEventListener("pointerleave", () => { if (state.buttonPressed) setPressed(false); });
+          pressBtn.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setPressed(!state.buttonPressed); } });
+        }
+        document.getElementById("ctrlBounceChk")?.addEventListener("change", (e) => { state.buttonBounce = e.target.checked; });
+        document.getElementById("ctrlPotRange")?.addEventListener("input", (e) => {
+          state.potPct = Number(e.target.value);
+          const volts = new SimuEngine.PotentiometerModel({ fraction: state.potPct / 100 }).getVoltage();
+          const lbl = document.getElementById("ctrlPotVal");
+          if (lbl) lbl.textContent = `${volts.toFixed(2)}V`;
+          simulator.setAnalog("A0", volts);
+          const comp = mountedNodes.get("pot1")?.compEl;
+          if (comp) comp.value = state.potPct;
+        });
+        document.getElementById("ctrlLdrRange")?.addEventListener("input", (e) => {
+          state.ldrPct = Number(e.target.value);
+          const ldr = new SimuEngine.LdrSensorModel({ brightnessPct: state.ldrPct });
+          const volts = ldr.getVoltage();
+          const lbl = document.getElementById("ctrlLdrVal");
+          if (lbl) lbl.textContent = `${state.ldrPct}% (${volts.toFixed(2)}V)`;
+          simulator.setAnalog("A0", volts);
+          applySolvedVisuals();
+        });
+        document.getElementById("ctrlDistRange")?.addEventListener("input", (e) => {
+          state.sonarCm = Number(e.target.value);
+          const lbl = document.getElementById("ctrlDistVal");
+          if (lbl) lbl.textContent = `${state.sonarCm} cm`;
+          simulator.setDistanceCm(state.sonarCm);
+        });
+        const updateDht = () => {
+          const tl = document.getElementById("ctrlTempVal");
+          const hl = document.getElementById("ctrlHumVal");
+          if (tl) tl.textContent = `${state.tempC}°C`;
+          if (hl) hl.textContent = `${state.humPct}%`;
+          simulator.setDht22Values({ temperatureC: state.tempC, humidityPct: state.humPct });
+        };
+        document.getElementById("ctrlTempRange")?.addEventListener("input", (e) => { state.tempC = Number(e.target.value); updateDht(); });
+        document.getElementById("ctrlHumRange")?.addEventListener("input", (e) => { state.humPct = Number(e.target.value); updateDht(); });
+        document.getElementById("ctrlPirBtn")?.addEventListener("click", () => {
+          state.pirTriggered = true;
+          const btn = document.getElementById("ctrlPirBtn");
+          if (btn) { btn.textContent = "Motion: HIGH (3s)"; btn.className = "btn btn-sm btn-primary"; }
+          const seq = new SimuEngine.PirModel({ holdMs: 3000 }).triggerSequence();
+          simulator.schedulePinSequence("2", seq);
+          setTimeout(() => {
+            state.pirTriggered = false;
+            const b = document.getElementById("ctrlPirBtn");
+            if (b) { b.textContent = "Trigger motion"; b.className = "btn btn-sm"; }
+          }, 3000);
+        });
+        document.getElementById("ctrlGasRange")?.addEventListener("input", (e) => {
+          state.gasPpm = Number(e.target.value);
+          const volts = new SimuEngine.GasSensorModel({ thresholdPpm: 400 }).setPpm(state.gasPpm);
+          const lbl = document.getElementById("ctrlGasVal");
+          if (lbl) lbl.textContent = `${state.gasPpm} ppm (${volts.toFixed(2)}V)`;
+          simulator.setAnalog("A0", volts);
+        });
+        document.getElementById("ctrlMuteBuzzer")?.addEventListener("click", (e) => {
+          state.buzzerMuted = !state.buzzerMuted;
+          e.currentTarget.textContent = state.buzzerMuted ? "Buzzer: Muted" : "Mute audio";
+          if (state.buzzerMuted && buzzerGainNode && audioCtx) buzzerGainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+        });
+        const toggleDemoD2 = () => {
+          state.demoPinStates.D2 = state.demoPinStates.D2 === 1 ? 0 : 1;
+          renderInteractiveControls(lesson, parts);
+          applySolvedVisuals();
+        };
+        document.getElementById("ctrlDemoPhoneToggle")?.addEventListener("click", toggleDemoD2);
+        document.getElementById("ctrlDemoMqttToggle")?.addEventListener("click", toggleDemoD2);
+        document.getElementById("ctrlCamSample")?.addEventListener("click", () => {
+          const cvs = document.createElement("canvas");
+          cvs.width = 96; cvs.height = 72;
+          const ctx = cvs.getContext("2d");
+          ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, 96, 72);
+          ctx.fillStyle = "#38bdf8"; ctx.fillRect(8, 10, 80, 14);
+          ctx.fillStyle = "#f8fafc"; ctx.font = "10px monospace";
+          ctx.fillText("DOORBELL 320x240", 4, 42); ctx.fillText("RAM ONLY DEMO", 8, 58);
+          state.cameraPreviewSrc = cvs.toDataURL();
+          renderInteractiveControls(lesson, parts);
+          addTutorMessage("tutor", "Sample 320×240 frame preview stored strictly in local browser RAM.", "pass");
+        });
+        document.getElementById("ctrlCamWebcam")?.addEventListener("click", async () => {
+          if (!navigator.mediaDevices?.getUserMedia) {
+            addTutorMessage("tutor", "Browser webcam API unavailable; click Sample still instead.", "fail");
+            return;
+          }
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
+            const video = document.createElement("video");
+            video.srcObject = stream;
+            await video.play();
+            const cvs = document.createElement("canvas");
+            cvs.width = 96; cvs.height = 72;
+            cvs.getContext("2d").drawImage(video, 0, 0, 96, 72);
+            stream.getTracks().forEach((t) => t.stop());
+            state.cameraPreviewSrc = cvs.toDataURL();
+            renderInteractiveControls(lesson, parts);
+            addTutorMessage("tutor", "Webcam frame captured strictly in browser memory (never uploaded).", "pass");
+          } catch {
+            addTutorMessage("tutor", "Webcam permission denied or unavailable. Use Sample still instead.", "fail");
+          }
+        });
+
+        const setOverride = (partId, patch) => {
+          if (!state.partAttrOverrides[lesson.id]) state.partAttrOverrides[lesson.id] = {};
+          state.partAttrOverrides[lesson.id][partId] = { ...(state.partAttrOverrides[lesson.id][partId] || {}), ...patch };
+          renderCanvas();
+          if (lesson.id === "m0-l3-ohm-series-parallel" && state.activeStep === "challenge") {
+            const { parts: pNow, wires: wNow } = getCurrentPartsAndWires(lesson);
+            const solved = SimuEngine.solveCircuitState({ parts: pNow, wires: wNow });
+            const c1 = solved.leds.led1?.currentMa || 0;
+            const c2 = solved.leds.led2?.currentMa || 0;
+            if (c1 >= 8.5 && c1 <= 11.0 && c2 >= 8.5 && c2 <= 11.0 && !state.completedSteps.has("challenge")) {
+              markStepDone("challenge");
+              addTutorMessage("tutor", `Challenge passed! Each red LED branch runs at ${c1.toFixed(1)} mA (~10 mA target).`, "pass");
+            }
+          }
+        };
+        document.getElementById("ctrlR1Val")?.addEventListener("change", (e) => setOverride("r1", { value: e.target.value }));
+        document.getElementById("ctrlR2Val")?.addEventListener("change", (e) => setOverride("r2", { value: e.target.value }));
+        document.getElementById("ctrlLedColor")?.addEventListener("change", (e) => setOverride("led1", { color: e.target.value }));
+      }
+
+      function applySolvedVisuals() {
+        const lesson = currentLesson();
+        const { parts, wires } = getCurrentPartsAndWires(lesson);
+        const relayStates = {};
+        parts.forEach((p) => { if (p.type === "wokwi-relay-module") relayStates[p.id] = state.relayActive; });
+        const solved = SimuEngine.solveCircuitState({
+          parts,
+          wires,
+          pinStates: lesson.runtime === "scripted" ? { ...state.pinStates, ...state.demoPinStates } : state.pinStates,
+          pwmDuties: state.pwmDuties,
+          switchStates: { btn1: state.buttonPressed },
+          relayStates
+        });
+
+        mountedNodes.forEach(({ part, compEl }) => {
+          if (part.type === "wokwi-led") {
+            const ledState = solved.leds[part.id];
+            compEl.value = Boolean(ledState?.on && !solved.shortCircuit);
+            if (ledState?.on) compEl.brightness = ledState.brightness;
+          } else if (part.type === "wokwi-rgb-led") {
+            const rgbState = solved.rgbLeds?.[part.id];
+            compEl.ledRed = rgbState && !solved.shortCircuit ? rgbState.ledRed : 0;
+            compEl.ledGreen = rgbState && !solved.shortCircuit ? rgbState.ledGreen : 0;
+            compEl.ledBlue = rgbState && !solved.shortCircuit ? rgbState.ledBlue : 0;
+          } else if (part.type === "wokwi-photoresistor-sensor") {
+            const ldr = new SimuEngine.LdrSensorModel({ brightnessPct: state.ldrPct });
+            compEl.ledPower = state.execState === "Running";
+            compEl.ledDO = state.execState === "Running" && ldr.getDigitalOut();
+          } else if (part.type === "wokwi-servo") {
+            if (state.peripherals?.servo && Number.isFinite(state.peripherals.servo.angle)) {
+              compEl.angle = Math.round(state.peripherals.servo.angle);
+            }
+          } else if (part.type === "wokwi-buzzer") {
+            compEl.hasSignal = Boolean(state.peripherals?.buzzer?.playing && state.execState === "Running");
+          } else if (part.type === "wokwi-lcd1602") {
+            if (state.peripherals?.lcd) {
+              compEl.backlight = Boolean(state.peripherals.lcd.backlight);
+              compEl.characters = new Uint8Array(state.peripherals.lcd.characters);
+            }
+          } else if (part.type === "wokwi-ssd1306" || part.type === "board-ssd1306") {
+            if (state.peripherals?.oled?.rgba) {
+              const img = compEl.imageData instanceof ImageData ? compEl.imageData : new ImageData(128, 64);
+              img.data.set(state.peripherals.oled.rgba);
+              compEl.imageData = img;
+              if (typeof compEl.redraw === "function") compEl.redraw();
+            }
+          } else if (part.type === "wokwi-relay-module") {
+            const dot = compEl.querySelector("circle");
+            if (dot) dot.setAttribute("fill", state.relayActive ? "#22c55e" : "#64748b");
+          } else if (part.type === "wokwi-arduino-uno") {
+            compEl.ledPower = state.execState === "Running";
+            compEl.led13 = state.pinStates["13"] === 1;
+          }
+        });
+
+        if (state.probeStartPin && state.probeEndPin) {
+          const refA = `${state.probeStartPin.componentId}:${state.probeStartPin.pinName}`;
+          const refB = `${state.probeEndPin.componentId}:${state.probeEndPin.pinName}`;
+          state.probeReadingV = SimuEngine.probeVoltageDifference(solved, refA, refB);
+          const bar = document.getElementById("probeSummaryBar");
+          if (bar) bar.textContent = `Measured ${refA} → ${refB}: ${state.probeReadingV.toFixed(2)} V`;
+        }
+
+        const targetLen = (lesson.rightPane.canvas.targetConnections || []).length;
+        const speedTxt = state.execState === "Running" ? `${state.simSpeedPct}% CPU` : state.execState;
+        el.meterStrip.innerHTML = `
+          <div class="meter-kv"><span>Wires:</span> <strong>${wires.length}/${targetLen}</strong></div>
+          <div class="meter-kv"><span>Current:</span> <strong>${solved.shortCircuit ? "SHORT!" : `${solved.totalCurrentMa.toFixed(1)} mA`}</strong></div>
+          <div class="meter-kv"><span>Sim:</span> <strong>${speedTxt}</strong></div>
+        `;
+      }
+
+      function renderCanvas() {
+        const lesson = currentLesson();
+        initLessonWires(lesson);
+        const { parts } = getCurrentPartsAndWires(lesson);
+
+        el.faultToggleBtn.textContent = state.faultPlanted ? "Reload clean" : "Load fault";
+        el.faultToggleBtn.className = "btn btn-sm btn-warn" + (state.faultPlanted ? " is-active" : "");
+        el.simRunBtn.textContent = state.execState === "Running" ? "Stop" : "Run";
+        el.undoBtn.disabled = state.undoStack.length === 0;
+        el.redoBtn.disabled = state.redoStack.length === 0;
+
+        el.partsLayer.innerHTML = "";
+        mountedNodes = new Map();
+        const tagAlias = { "board-esp32-devkit-c-v4": "wokwi-esp32-devkit-v1", "board-ssd1306": "wokwi-ssd1306" };
+
+        parts.forEach((part) => {
+          const wrap = document.createElement("div");
+          wrap.className = "part-node" + ((state.canvasTool === "wire" || state.canvasTool === "probe") ? " wire-mode" : "");
+          wrap.style.display = "flex";
+          wrap.style.touchAction = "none";
+          wrap.style.lineHeight = "0";
+          wrap.dataset.part = part.id;
+          const pos = getPartPos(lesson.id, part);
+          wrap.style.left = `${pos.x}px`;
+          wrap.style.top = `${pos.y}px`;
+
+          const cap = document.createElement("div");
+          cap.className = "part-caption";
+          cap.style.lineHeight = "1.2";
+          cap.textContent = part.id;
+          wrap.appendChild(cap);
+
+          let compEl;
+          if (part.type === "wokwi-breadboard-half") compEl = createCustomBreadboardSvg();
+          else if (part.type === "wokwi-relay-module") compEl = createCustomRelaySvg(false);
+          else if (part.type === "custom-camera-module") compEl = createCustomCameraSvg();
+          else {
+            compEl = document.createElement(tagAlias[part.type] || part.type);
+            Object.entries(part.attrs || {}).forEach(([k, v]) => compEl.setAttribute(k, v));
+            if (part.type === "wokwi-pushbutton" || part.type === "wokwi-pushbutton-6mm") {
+              compEl.addEventListener("button-press", () => {
+                state.buttonPressed = true;
+                if (lesson.runtime === "avr8js") {
+                  const seq = new SimuEngine.PushbuttonModel({ bounce: state.buttonBounce, bounceMs: 5, pullup: true }).transition(true);
+                  if (seq.length > 1) simulator.schedulePinSequence("2", seq);
+                  else simulator.setInputPin("2", seq[0].level);
+                }
+                applySolvedVisuals();
+              });
+              compEl.addEventListener("button-release", () => {
+                state.buttonPressed = false;
+                if (lesson.runtime === "avr8js") {
+                  const seq = new SimuEngine.PushbuttonModel({ bounce: state.buttonBounce, bounceMs: 5, pullup: true }).transition(false);
+                  if (seq.length > 1) simulator.schedulePinSequence("2", seq);
+                  else simulator.setInputPin("2", seq[0].level);
+                }
+                applySolvedVisuals();
+              });
+            } else if (part.type === "wokwi-potentiometer") {
+              compEl.value = state.potPct;
+              compEl.addEventListener("input", () => {
+                state.potPct = Math.round(Number(compEl.value) || 0);
+                const volts = new SimuEngine.PotentiometerModel({ fraction: state.potPct / 100 }).getVoltage();
+                const slider = document.getElementById("ctrlPotRange");
+                if (slider) slider.value = String(state.potPct);
+                const lbl = document.getElementById("ctrlPotVal");
+                if (lbl) lbl.textContent = `${volts.toFixed(2)}V`;
+                simulator.setAnalog("A0", volts);
+              });
+            } else if (part.type === "wokwi-membrane-keypad") {
+              compEl.addEventListener("button-press", (ev) => {
+                const k = ev?.detail?.key;
+                if (k) simulator.setKeypadKey(String(k));
+              });
+              compEl.addEventListener("button-release", () => {
+                simulator.setKeypadKey(null);
+              });
+            }
+          }
+
+          attachDraggable(wrap, part, lesson.id);
+          wrap.appendChild(compEl);
+          el.partsLayer.appendChild(wrap);
+          mountedNodes.set(part.id, { part, compEl, wrap });
+        });
+
+        const syncDraw = () => {
+          drawWires();
+          drawPinsOverlay();
+          applySolvedVisuals();
+          if (state.tutorial.active) renderSpotlight();
+        };
+        const updates = [];
+        mountedNodes.forEach((m) => { if (m.compEl?.updateComplete) updates.push(m.compEl.updateComplete); });
+        syncDraw();
+        if (updates.length > 0) Promise.all(updates).then(() => requestAnimationFrame(syncDraw));
+        else requestAnimationFrame(syncDraw);
+        renderInteractiveControls(lesson, parts);
+      }
+
+      function getNodeRect(entry) {
+        return {
+          x: parseFloat(entry.wrap.style.left || "0"),
+          y: parseFloat(entry.wrap.style.top || "0"),
+          w: entry.wrap.offsetWidth,
+          h: entry.wrap.offsetHeight,
+          breadboard: entry.part.type === "wokwi-breadboard-half"
+        };
+      }
+
+      function resolvePinPoint(ref) {
+        const idx = ref.indexOf(":");
+        if (idx === -1) return null;
+        const partId = ref.slice(0, idx);
+        const rawPin = ref.slice(idx + 1);
+        const entry = mountedNodes.get(partId);
+        if (!entry) return null;
+        const pinName = checkLessonWiring.renderedPin(entry.part.type, rawPin);
+        const pins = entry.compEl.pinInfo || [];
+        let found = pins.find((p) => p.name === pinName);
+        if (!found) return null;
+        const left = parseFloat(entry.wrap.style.left || "0");
+        const top = parseFloat(entry.wrap.style.top || "0");
+        return { x: left + found.x, y: top + found.y, rect: getNodeRect(entry), partId };
+      }
+
+      function drawWires() {
+        const lesson = currentLesson();
+        const wires = state.userWires[lesson.id] || [];
+        const obstacles = [], used = [], paths = [], caps = [];
+        mountedNodes.forEach((entry) => {
+          const r = getNodeRect(entry);
+          if (!r.breadboard) obstacles.push({ x: r.x - WIRE_PAD, y: r.y - WIRE_PAD, w: r.w + WIRE_PAD * 2, h: r.h + WIRE_PAD * 2 });
+        });
+
+        wires.forEach(([from, to, color], idx) => {
+          const p1 = resolvePinPoint(from);
+          const p2 = resolvePinPoint(to);
+          if (!p1 || !p2) return;
+          const d = routeWire(p1, p2, obstacles, used);
+          const stroke = COLOR_HEX[color] || color || "#22c55e";
+          const isSel = state.selectedWireIdx === idx;
+          if (isSel) {
+            paths.push(`<path d="${d}" fill="none" stroke="#1d4ed8" stroke-width="5.5" stroke-linecap="round" opacity="0.35" />`);
+          }
+          paths.push(`<path d="${d}" fill="none" stroke="${escapeHtml(stroke)}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.94" />`);
+          paths.push(`<path class="wire-hit" data-wire-idx="${idx}" d="${d}" />`);
+          caps.push(`<circle cx="${p1.x}" cy="${p1.y}" r="3.2" fill="${escapeHtml(stroke)}" stroke="#fff" stroke-width="0.8" />`);
+          caps.push(`<circle cx="${p2.x}" cy="${p2.y}" r="3.2" fill="${escapeHtml(stroke)}" stroke="#fff" stroke-width="0.8" />`);
+        });
+
+        if (state.canvasTool === "wire" && state.wireStartPin && state.wirePreview) {
+          const d = routeWire(state.wireStartPin, state.wirePreview, [], []);
+          paths.push(`<path d="${d}" fill="none" stroke="#15803d" stroke-width="2.2" stroke-dasharray="6 4" stroke-linecap="round" />`);
+        }
+        el.wiresOverlay.innerHTML = paths.join("") + caps.join("");
+
+        el.wiresOverlay.querySelectorAll("path.wire-hit").forEach((hit) => {
+          hit.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const idx = Number(hit.getAttribute("data-wire-idx"));
+            state.selectedWireIdx = state.selectedWireIdx === idx ? null : idx;
+            drawWires();
+          });
+        });
+      }
+
+      function drawPinsOverlay() {
+        const showPins = state.canvasTool === "wire" || state.canvasTool === "probe";
+        if (!showPins) { el.pinsOverlay.innerHTML = ""; return; }
+        const pins = getAllPins();
+        const dots = pins.map((p) => {
+          const isHov = state.hoveredPin && state.hoveredPin.componentId === p.componentId && state.hoveredPin.pinName === p.pinName;
+          const isStart = (state.wireStartPin && state.wireStartPin.componentId === p.componentId && state.wireStartPin.pinName === p.pinName) ||
+            (state.probeStartPin && state.probeStartPin.componentId === p.componentId && state.probeStartPin.pinName === p.pinName);
+          const isProbeEnd = state.probeEndPin && state.probeEndPin.componentId === p.componentId && state.probeEndPin.pinName === p.pinName;
+          const r = isHov || isStart || isProbeEnd ? 6 : 3.2;
+          const fill = isStart ? "#1d4ed8" : isProbeEnd ? "#b45309" : isHov ? "#dc2626" : state.canvasTool === "probe" ? "#0369a1" : "#15803d";
+          return `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${fill}" stroke="#fff" stroke-width="1" opacity="0.92" />`;
+        });
+        if (state.hoveredPin) {
+          const role = SimuEngine.describePin(state.hoveredPin.partType, state.hoveredPin.pinName);
+          const lbl = `${state.hoveredPin.componentId}:${state.hoveredPin.pinName} · ${role}`;
+          const w = Math.max(96, lbl.length * 6.8 + 16);
+          const tx = Math.min(680 - w - 6, state.hoveredPin.x + 10);
+          const ty = Math.max(24, state.hoveredPin.y - 24);
+          dots.push(`<rect x="${tx}" y="${ty}" width="${w}" height="20" rx="4" fill="#11151c" />`);
+          dots.push(`<text x="${tx + 8}" y="${ty + 14}" fill="#fff" font-size="11" font-family="monospace">${escapeHtml(lbl)}</text>`);
+        }
+        el.pinsOverlay.innerHTML = dots.join("");
+      }
+
+      el.pinsOverlay.addEventListener("mousemove", (e) => {
+        if (state.canvasTool !== "wire" && state.canvasTool !== "probe") return;
+        const rect = el.wokwiStage.getBoundingClientRect();
+        const pos = { x: (e.clientX - rect.left) * (680 / rect.width), y: (e.clientY - rect.top) * (450 / rect.height) };
+        const nearest = findNearestPin(pos, getAllPins());
+        state.hoveredPin = nearest;
+        if (state.canvasTool === "wire" && state.wireStartPin) {
+          state.wirePreview = nearest ? { x: nearest.x, y: nearest.y } : pos;
+          drawWires();
+        }
+        drawPinsOverlay();
+      });
+
+      el.pinsOverlay.addEventListener("click", (e) => {
+        if (state.canvasTool !== "wire" && state.canvasTool !== "probe") return;
+        const rect = el.wokwiStage.getBoundingClientRect();
+        const pos = { x: (e.clientX - rect.left) * (680 / rect.width), y: (e.clientY - rect.top) * (450 / rect.height) };
+        const nearest = findNearestPin(pos, getAllPins());
+        if (!nearest) return;
+
+        if (state.canvasTool === "probe") {
+          if (!state.probeStartPin || state.probeEndPin) {
+            state.probeStartPin = nearest;
+            state.probeEndPin = null;
+          } else {
+            state.probeEndPin = nearest;
+            applySolvedVisuals();
+          }
+          drawPinsOverlay();
+          return;
+        }
+
+        if (!state.wireStartPin) {
+          state.wireStartPin = nearest;
+          state.wirePreview = { x: nearest.x, y: nearest.y };
+        } else if (nearest.componentId !== state.wireStartPin.componentId || nearest.pinName !== state.wireStartPin.pinName) {
+          pushUndoSnapshot();
+          const fromRef = `${state.wireStartPin.componentId}:${state.wireStartPin.pinName}`;
+          const toRef = `${nearest.componentId}:${nearest.pinName}`;
+          const lesson = currentLesson();
+          initLessonWires(lesson);
+          const color = getWireColor(state.wireStartPin.pinName, nearest.pinName);
+          state.userWires[lesson.id].push([fromRef, toRef, color, []]);
+          state.wireStartPin = null;
+          state.wirePreview = null;
+          renderCanvas();
+        }
+        drawPinsOverlay();
+      });
+
+      // ================================================================
+      // GUIDED WIRING TUTORIAL (Strict Pin Verification + Macro Zoom + Resume)
+      // ================================================================
+      let spotlightSyncRaf = 0;
+
+      function cancelSpotlightSync() { if (spotlightSyncRaf) { cancelAnimationFrame(spotlightSyncRaf); spotlightSyncRaf = 0; } }
+
+      function syncSpotlightDuringZoom(durationMs = 720) {
+        cancelSpotlightSync();
+        const start = performance.now();
+        function frame(now) {
+          if (!state.tutorial.active) return;
+          drawSpotlightFrame();
+          if (now - start < durationMs) spotlightSyncRaf = requestAnimationFrame(frame);
+          else el.wokwiStage.classList.remove("is-zooming");
+        }
+        spotlightSyncRaf = requestAnimationFrame(frame);
+      }
+      el.wokwiStage.addEventListener("transitionend", () => { if (state.tutorial.active) drawSpotlightFrame(); });
+
+      function applyCameraForStep(pFrom, pTo) {
+        if (!state.tutorial.active || !state.tutorial.zoomEnabled || !pFrom || !pTo) {
+          el.wokwiStage.classList.add("is-zooming");
+          el.wokwiStage.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${state.manualZoom})`;
+          return 1;
+        }
+        const boardRect = el.canvasBoard.getBoundingClientRect();
+        const safeW = Math.max(260, boardRect.width - 104);
+        const safeH = Math.max(220, boardRect.height - 104);
+        const dxSpan = Math.abs(pFrom.x - pTo.x) + 128;
+        const dySpan = Math.abs(pFrom.y - pTo.y) + 116;
+        const zoom = Math.min(2.15, Math.max(1.30, Math.min(safeW / dxSpan, safeH / dySpan)));
+        const cx = (pFrom.x + pTo.x) / 2;
+        const cy = (pFrom.y + pTo.y) / 2;
+        const tx = (340 - cx) * zoom;
+        const ty = (225 - cy) * zoom;
+        el.wokwiStage.classList.add("is-zooming");
+        el.wokwiStage.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${zoom.toFixed(3)})`;
+        return zoom;
+      }
+
+      function startTutorial() {
+        if (state.activeStep === "challenge") {
+          addTutorMessage("tutor", "Guided tutorial is disabled during Step 7 (Challenge).", "fail");
+          return;
+        }
+        const lesson = currentLesson();
+        setRightMode("canvas");
+        setCanvasTool("move");
+        const steps = getWiringSteps(lesson);
+        if (steps.length === 0) return;
+
+        if (!state.tutorial.hasStarted || state.tutorial.stepIndex >= steps.length) {
+          state.tutorial.stepIndex = 0;
+          state.tutorial.subStep = "from";
+        }
+        state.tutorial.hasStarted = true;
+        state.tutorial.active = true;
+        state.tutorial.feedback = "";
+        el.startTutorialBtn.classList.add("is-active");
+        el.spotlightRoot.classList.add("is-open");
+        el.spotlightRoot.setAttribute("aria-hidden", "false");
+        renderCanvas();
+        renderSpotlight();
+      }
+
+      function stopTutorial(keepProgress = true) {
+        cancelSpotlightSync();
+        state.tutorial.active = false;
+        if (!keepProgress) { state.tutorial.hasStarted = false; state.tutorial.stepIndex = 0; state.tutorial.subStep = "from"; }
+        updateStageTransform();
+        el.startTutorialBtn.classList.remove("is-active");
+        el.startTutorialBtn.textContent = state.tutorial.hasStarted ? "Resume guide" : "Guided tutorial";
+        el.spotlightRoot.classList.remove("is-open");
+        el.spotlightRoot.setAttribute("aria-hidden", "true");
+      }
+
+      function drawSpotlightFrame() {
+        if (!state.tutorial.active) return;
+        const lesson = currentLesson();
+        const step = getWiringSteps(lesson)[state.tutorial.stepIndex];
+        if (!step) return;
+        const pFrom = resolvePinPoint(step.from);
+        const pTo = resolvePinPoint(step.to);
+        if (!pFrom || !pTo) return;
+
+        const stageRect = el.wokwiStage.getBoundingClientRect();
+        const sx = stageRect.width / 680;
+        const sy = stageRect.height / 450;
+        const fx = stageRect.left + pFrom.x * sx;
+        const fy = stageRect.top + pFrom.y * sy;
+        const tx = stageRect.left + pTo.x * sx;
+        const ty = stageRect.top + pTo.y * sy;
+        const isFromSub = state.tutorial.subStep === "from";
+        const activeX = isFromSub ? fx : tx;
+        const activeY = isFromSub ? fy : ty;
+        const rawColor = COLOR_HEX[step.color] || step.color || "#22c55e";
+        const ringColor = step.color === "black" ? "#38bdf8" : rawColor;
+
+        const scaleFactor = Math.max(1, sx);
+        const activeCutR = Math.min(34, Math.round(20 * Math.sqrt(scaleFactor)));
+        const partnerCutR = Math.min(24, Math.round(13 * Math.sqrt(scaleFactor)));
+        const midX = (fx + tx) / 2;
+        const midY = (fy + ty) / 2 - Math.min(56, Math.max(22, Math.abs(fx - tx) * 0.16));
+        const fromLabelW = step.from.length * 7.4 + 18;
+        const toLabelW = step.to.length * 7.4 + 18;
+        const fromBadgeY = fy >= ty ? fy + activeCutR + 10 : fy - activeCutR - 28;
+        const toBadgeY = ty >= fy ? ty + activeCutR + 10 : ty - activeCutR - 28;
+
+        el.spotlightSvg.innerHTML = `
+          <defs>
+            <mask id="spotMask">
+              <rect x="0" y="0" width="100%" height="100%" fill="white" />
+              <circle cx="${fx}" cy="${fy}" r="${isFromSub ? activeCutR : partnerCutR}" fill="black" />
+              <circle cx="${tx}" cy="${ty}" r="${isFromSub ? partnerCutR : activeCutR}" fill="black" />
+            </mask>
+            <marker id="tutArrow" markerWidth="10" markerHeight="10" refX="7" refY="3.5" orient="auto">
+              <polygon points="0 0, 8 3.5, 0 7" fill="${escapeHtml(ringColor)}" />
+            </marker>
+          </defs>
+          <rect x="0" y="0" width="100%" height="100%" fill="rgba(10, 12, 18, 0.80)" mask="url(#spotMask)" />
+          <path d="M ${fx} ${fy} Q ${midX} ${midY} ${tx} ${ty}" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="5" stroke-linecap="round" />
+          <path class="arrow-flow" d="M ${fx} ${fy} Q ${midX} ${midY} ${tx} ${ty}" fill="none" stroke="${escapeHtml(ringColor)}" stroke-width="2.6" stroke-linecap="round" marker-end="url(#tutArrow)" />
+          <circle cx="${isFromSub ? tx : fx}" cy="${isFromSub ? ty : fy}" r="${partnerCutR + 2}" fill="none" stroke="${escapeHtml(ringColor)}" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.85" />
+          <circle class="reticle-wave" cx="${activeX}" cy="${activeY}" r="${activeCutR + 2}" fill="none" stroke="${escapeHtml(ringColor)}" stroke-width="2.5" />
+          <circle cx="${activeX}" cy="${activeY}" r="${activeCutR + 2}" fill="none" stroke="${escapeHtml(ringColor)}" stroke-width="2.5" />
+          <circle cx="${activeX}" cy="${activeY}" r="5" fill="${escapeHtml(ringColor)}" stroke="#ffffff" stroke-width="1.5" />
+          <g transform="translate(${fx - fromLabelW / 2}, ${fromBadgeY})">
+            <rect width="${fromLabelW}" height="20" rx="4" fill="${isFromSub ? escapeHtml(ringColor) : "#171c25"}" stroke="#ffffff" stroke-width="1" />
+            <text x="${fromLabelW / 2}" y="14" fill="${step.color === "yellow" && isFromSub ? "#11151c" : "#ffffff"}" font-size="11.5" font-weight="600" font-family="monospace" text-anchor="middle">${escapeHtml(step.from)}</text>
+          </g>
+          <g transform="translate(${tx - toLabelW / 2}, ${toBadgeY})">
+            <rect width="${toLabelW}" height="20" rx="4" fill="${!isFromSub ? escapeHtml(ringColor) : "#171c25"}" stroke="#ffffff" stroke-width="1" />
+            <text x="${toLabelW / 2}" y="14" fill="${step.color === "yellow" && !isFromSub ? "#11151c" : "#ffffff"}" font-size="11.5" font-weight="600" font-family="monospace" text-anchor="middle">${escapeHtml(step.to)}</text>
+          </g>
+        `;
+      }
+
+      function renderSpotlight() {
+        if (!state.tutorial.active) return;
+        const lesson = currentLesson();
+        const steps = getWiringSteps(lesson);
+        const step = steps[state.tutorial.stepIndex];
+        if (!step) { stopTutorial(false); return; }
+
+        const pFrom = resolvePinPoint(step.from);
+        const pTo = resolvePinPoint(step.to);
+        if (!pFrom || !pTo) return;
+
+        const isFromSub = state.tutorial.subStep === "from";
+        const zoom = applyCameraForStep(pFrom, pTo);
+        const rawColor = COLOR_HEX[step.color] || step.color || "#22c55e";
+        const ringColor = step.color === "black" ? "#38bdf8" : rawColor;
+
+        el.coachSwatch.style.background = rawColor;
+        el.coachStepLabel.textContent = `Wire ${state.tutorial.stepIndex + 1} / ${steps.length} · ${isFromSub ? "Start pin" : "Target pin"}`;
+        el.coachTitle.textContent = isFromSub ? step.fromPrompt : step.toPrompt;
+        el.coachWhy.textContent = step.why;
+        el.coachFeedback.textContent = state.tutorial.feedback;
+        el.coachZoomBtn.textContent = state.tutorial.zoomEnabled ? `Macro ${zoom.toFixed(1)}x` : "Full 1.0x";
+        const frac = (state.tutorial.stepIndex + (isFromSub ? 0.5 : 1)) / steps.length;
+        el.coachProgressFill.style.transform = `scaleX(${Math.min(1, Math.max(0.05, frac)).toFixed(3)})`;
+        el.coachProgressFill.style.backgroundColor = ringColor;
+        el.coachPrevBtn.disabled = state.tutorial.stepIndex === 0 && isFromSub;
+
+        drawSpotlightFrame();
+        syncSpotlightDuringZoom(720);
+      }
+
+      // Strict click-verification on spotlight overlay: advance ONLY on correct pin click; wrong click explains what was clicked
+      el.spotlightSvg.addEventListener("click", (e) => {
+        if (!state.tutorial.active) return;
+        const lesson = currentLesson();
+        const steps = getWiringSteps(lesson);
+        const step = steps[state.tutorial.stepIndex];
+        if (!step) return;
+
+        const targetRef = state.tutorial.subStep === "from" ? step.from : step.to;
+        const targetPt = resolvePinPoint(targetRef);
+        const stageRect = el.wokwiStage.getBoundingClientRect();
+        const pos = {
+          x: (e.clientX - stageRect.left) * (680 / stageRect.width),
+          y: (e.clientY - stageRect.top) * (450 / stageRect.height)
+        };
+
+        const clickedPin = findNearestPin(pos, getAllPins(), 20);
+        const distToTarget = targetPt ? Math.hypot(pos.x - targetPt.x, pos.y - targetPt.y) : Infinity;
+
+        if (distToTarget <= 20) {
+          state.tutorial.feedback = "";
+          if (state.tutorial.subStep === "from") {
+            state.tutorial.subStep = "to";
+            renderSpotlight();
+            return;
+          }
+          pushUndoSnapshot();
+          initLessonWires(lesson);
+          const list = state.userWires[lesson.id];
+          if (!list.some(([a, b]) => (a === step.from && b === step.to) || (a === step.to && b === step.from))) {
+            list.push([step.from, step.to, step.color, []]);
+          }
+          if (state.tutorial.stepIndex + 1 < steps.length) {
+            state.tutorial.stepIndex += 1;
+            state.tutorial.subStep = "from";
+            renderCanvas();
+            renderSpotlight();
+          } else {
+            stopTutorial(false);
+            renderCanvas();
+            addTutorMessage("tutor", `All ${steps.length} guided connections wired. Toggle Code window or click Run.`, "pass");
+          }
+        } else if (clickedPin) {
+          const clickedRef = `${clickedPin.componentId}:${clickedPin.pinName}`;
+          const role = SimuEngine.describePin(clickedPin.partType, clickedPin.pinName);
+          state.tutorial.feedback = `Clicked ${clickedRef} (${role}), expected ${targetRef}. Try the highlighted circle.`;
+          renderSpotlight();
+        } else {
+          state.tutorial.feedback = `Click directly inside the highlighted ${targetRef} pin circle.`;
+          renderSpotlight();
+        }
+      });
+
+      // CODE EDITOR + SYNTAX HIGHLIGHT + LIVE SIMULATOR EXECUTION
+      function renderCodeWindow(lesson) {
+        el.langTabs.innerHTML = "";
+        lesson.supportedLanguages.forEach((lang) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "lang-tab" + (state.activeLang === lang ? " is-active" : "");
+          b.textContent = LANG_LABELS[lang] || lang;
+          b.addEventListener("click", () => { state.activeLang = lang; renderCodeWindow(lesson); });
+          el.langTabs.appendChild(b);
+        });
+
+        const variant = lesson.rightPane.code.variants[state.activeLang];
+        const editKey = `${lesson.id}::${state.activeLang}`;
+        const saved = store.codeByKey[editKey];
+        const codeText = saved !== undefined ? saved : (lesson.starterCode || variant.starterCode);
+
+        el.codeEditor.value = codeText;
+        syncHighlightAndGutter(codeText);
+      }
+
+      function syncHighlightAndGutter(text) {
+        el.codeHighlight.innerHTML = SimuEngine.highlightCpp(text);
+        const count = Math.max(1, text.split("\n").length);
+        const rows = [];
+        for (let i = 1; i <= count; i++) {
+          const hasErr = state.errorLines.has(i);
+          rows.push(`<div class="gutter-line">${hasErr ? `<span class="gutter-err-dot" title="Error on line ${i}"></span>` : ""}<span>${i}</span></div>`);
+        }
+        el.lineGutter.innerHTML = rows.join("");
+      }
+
+      function renderDiagnostics(diags, installCmd = "") {
+        state.diagnostics = diags || [];
+        state.errorLines = new Set(state.diagnostics.map((d) => d.line));
+        syncHighlightAndGutter(el.codeEditor.value);
+
+        if (state.diagnostics.length === 0 && !installCmd) {
+          el.diagPanel.classList.remove("is-visible");
+          el.diagPanel.innerHTML = "";
+          return;
+        }
+        el.diagPanel.classList.add("is-visible");
+        el.diagPanel.innerHTML = state.diagnostics.map((d) => `
+          <div class="diag-item">
+            <span class="diag-plain">Line ${d.line}: ${escapeHtml(d.plainExplanation || d.message)}</span>
+            <span class="diag-raw">${escapeHtml(d.message)}</span>
+          </div>
+        `).join("") + (installCmd ? `<div class="diag-item"><span class="diag-plain">Install command:</span><code class="diag-raw">${escapeHtml(installCmd)}</code></div>` : "");
+      }
+
+      let audioCtx = null;
+      let buzzerOscNode = null;
+      let buzzerGainNode = null;
+
+      function ensureAudio() {
+        if (!audioCtx && typeof window !== "undefined") {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+        return audioCtx;
+      }
+
+      function updateBuzzerAudio(freqHz, active) {
+        if (!active || state.buzzerMuted || state.execState !== "Running" || !freqHz || freqHz < 20) {
+          if (buzzerGainNode && audioCtx) buzzerGainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+          return;
+        }
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        if (!buzzerOscNode) {
+          buzzerOscNode = ctx.createOscillator();
+          buzzerGainNode = ctx.createGain();
+          buzzerOscNode.type = "square";
+          buzzerGainNode.gain.value = 0;
+          buzzerOscNode.connect(buzzerGainNode).connect(ctx.destination);
+          buzzerOscNode.start();
+        }
+        buzzerOscNode.frequency.setValueAtTime(Math.min(8000, Math.max(40, freqHz)), ctx.currentTime);
+        buzzerGainNode.gain.setValueAtTime(0.05, ctx.currentTime);
+      }
+
+      function playRelayClick() {
+        const ctx = ensureAudio();
+        if (!ctx || state.buzzerMuted) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(220, ctx.currentTime);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.02);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.025);
+      }
+
+      function stopSimulation() {
+        simulator.stop();
+        if (state.execState === "Running") setExecState("Stopped");
+        el.simSpeedMeta.textContent = "Stopped";
+        state.pinStates = {};
+        state.pwmDuties = {};
+        state.peripherals = {};
+        state.relayActive = false;
+        updateBuzzerAudio(0, false);
+        applySolvedVisuals();
+      }
+
+      simulator.subscribe((msg) => {
+        if (msg.type === "tick") {
+          state.pinStates = msg.pinStates || {};
+          state.pwmDuties = msg.pwmDuties || {};
+          state.peripherals = msg.peripherals || {};
+          state.simSpeedPct = msg.speedPct ?? 100;
+          state.simMs = msg.simMs || 0;
+          el.simSpeedMeta.textContent = `${state.simSpeedPct}% CPU`;
+
+          if (state.peripherals?.buzzer) {
+            updateBuzzerAudio(state.peripherals.buzzer.freqHz, state.peripherals.buzzer.playing);
+          }
+          const lessonNow = currentLesson();
+          if (lessonNow.rightPane.canvas.starterDiagram.parts.some((p) => p.type === "wokwi-relay-module")) {
+            const nextRelay = state.pinStates["7"] === 1;
+            if (nextRelay !== state.relayActive) {
+              state.relayActive = nextRelay;
+              playRelayClick();
+            }
+          }
+
+          if (msg.serialText) {
+            state.serialLog += msg.serialText;
+            if (state.serialLog.length > 8000) state.serialLog = state.serialLog.slice(-6000);
+            el.serialFooter.textContent = state.serialLog;
+            el.serialFooter.scrollTop = el.serialFooter.scrollHeight;
+          }
+
+          const lesson = currentLesson();
+          if (lesson.id === "m1-l1-blink-external-led") {
+            const buildSt = state.blinkMonitor.observe(state.pinStates, state.simMs);
+            if (buildSt.passed && !state.completedSteps.has("build")) {
+              markStepDone("build");
+              addTutorMessage("tutor", `Behaviour passed! D8 blinked ${buildSt.requiredCycles} cycles at ~1000 ms ON/OFF in simulated avr8js.`, "pass");
+            }
+            if (state.faultPlanted) {
+              const { parts, wires } = getCurrentPartsAndWires(lesson);
+              const check = SimuEngine.checkCircuitNetlist({ parts, wires, expectedPins: [{ partId: "uno", pin: "8" }] });
+              if (check.ok && buildSt.count >= 1 && !state.completedSteps.has("fixFault")) {
+                state.faultPlanted = false;
+                markStepDone("fixFault");
+                addTutorMessage("tutor", "Fault repaired and D8 LED is blinking again.", "pass");
+              }
+            }
+            if (state.activeStep === "challenge") {
+              const chalSt = state.challengeMonitor.observe(state.pinStates, state.simMs);
+              if (chalSt.passed && !state.completedSteps.has("challenge")) {
+                markStepDone("challenge");
+                addTutorMessage("tutor", "Challenge passed! 200 ms ON / 800 ms OFF verified over 3 simulated cycles.", "pass");
+              }
+            }
+            if (state.activeStep === "build" || state.activeStep === "challenge") {
+              const bar = document.querySelector("#stepDetail .formula-bar");
+              if (bar) {
+                const st = state.activeStep === "challenge" ? state.challengeMonitor.status() : buildSt;
+                bar.textContent = state.activeStep === "challenge"
+                  ? `Challenge behaviour (${st.count}/${st.requiredCycles} cycles @ 200ms ON / 800ms OFF ±5%)`
+                  : `Wiring + Behaviour Test (${st.count}/${st.requiredCycles} cycles @ 1000ms ±5%)`;
+              }
+            }
+          } else if (lesson.id === "m1-l2-traffic-light") {
+            const st = state.trafficMonitor.observe(state.pinStates, state.simMs);
+            if (st.passed && !state.completedSteps.has("build")) {
+              markStepDone("build");
+              addTutorMessage("tutor", "Traffic light sequence passed: Red -> Green -> Yellow observed in avr8js.", "pass");
+            }
+            if (state.faultPlanted && st.passed && !state.completedSteps.has("fixFault")) {
+              state.faultPlanted = false;
+              markStepDone("fixFault");
+              addTutorMessage("tutor", "Pin constants fixed and traffic light order verified!", "pass");
+            }
+            if (state.activeStep === "challenge") {
+              const cSt = state.trafficChalMonitor.observe(state.pinStates, state.simMs);
+              if (cSt.passed && !state.completedSteps.has("challenge")) {
+                markStepDone("challenge");
+                addTutorMessage("tutor", "Challenge passed! Red + Yellow warning phase before Green verified.", "pass");
+              }
+            }
+          } else if (lesson.id === "m1-l3-led-chaser") {
+            const st = state.chaserMonitor.observe(state.pinStates, state.simMs);
+            if (st.passed && !state.completedSteps.has("build")) {
+              markStepDone("build");
+              addTutorMessage("tutor", "LED Chaser verified: D2->D6 swept cleanly without array overflow.", "pass");
+            }
+            if (state.faultPlanted && st.passed && !state.completedSteps.has("fixFault")) {
+              state.faultPlanted = false;
+              markStepDone("fixFault");
+              addTutorMessage("tutor", "Loop bound fixed (`i < 5`) and chaser sweep restored!", "pass");
+            }
+            if (state.activeStep === "challenge") {
+              const cSt = state.chaserChalMonitor.observe(state.pinStates, state.simMs);
+              if (cSt.passed && !state.completedSteps.has("challenge")) {
+                markStepDone("challenge");
+                addTutorMessage("tutor", "Challenge passed! Bounce sweep 2->6->2 verified without duplicate end delays.", "pass");
+              }
+            }
+          }
+
+          applySolvedVisuals();
+        } else if (msg.type === "error") {
+          setExecState("Compile error", "is-error");
+          renderDiagnostics([{ line: 1, message: msg.message, plainExplanation: msg.message }]);
+        }
+      });
+
+      let runInFlight = false;
+
+      async function runFullVerifyAndExecute() {
+        if (runInFlight) return;
+        runInFlight = true;
+        try {
+          const lesson = currentLesson();
+          const { parts, wires } = getCurrentPartsAndWires(lesson);
+
+          setExecState("Checking wiring", "is-busy");
+          const net = SimuEngine.checkCircuitNetlist({
+            parts,
+            wires,
+            assumeSwitchesClosed: true,
+            expectedPins: lesson.checkerRules?.expectedPinStates || null
+          });
+
+          if (!net.ok) {
+            setExecState("Wiring error", "is-error");
+            renderDiagnostics([], "");
+            const d = net.diagnostics[0];
+            addTutorMessage("tutor", `Wiring error [${d.code}]: ${d.message} ${d.fix}`, "fail");
+            if (net.stopRun) stopSimulation();
+            applySolvedVisuals();
+            return;
+          }
+
+          if (lesson.runtime === "none") {
+            const dcRes = SimuEngine.evaluateStaticDcBehaviour({
+              parts,
+              wires,
+              lessonId: lesson.id,
+              requireCrossTrench: state.activeStep === "challenge" && lesson.id === "m0-l1-breadboard"
+            });
+            setExecState("Running", "is-running");
+            applySolvedVisuals();
+            if (!dcRes.passed) {
+              addTutorMessage("tutor", dcRes.reason, "fail");
+              return;
+            }
+            if (state.faultPlanted && !state.completedSteps.has("fixFault")) {
+              state.faultPlanted = false;
+              markStepDone("fixFault");
+              addTutorMessage("tutor", `Fault repaired! ${dcRes.reason}`, "pass");
+              renderCanvas();
+            } else if (state.activeStep === "challenge" && lesson.id === "m0-l1-breadboard") {
+              markStepDone("challenge");
+              addTutorMessage("tutor", `Challenge passed! ${dcRes.reason}`, "pass");
+            } else {
+              markStepDone("build");
+              addTutorMessage("tutor", `Passive DC circuit verified: ${dcRes.reason}`, "pass");
+            }
+            return;
+          }
+
+          if (lesson.runtime !== "avr8js") {
+            const espRes = SimuEngine.evaluateEsp32StaticLab({
+              lessonId: lesson.id,
+              source: el.codeEditor.value,
+              parts,
+              wires,
+              expectedPins: lesson.checkerRules?.expectedPinStates || null
+            });
+            if (!espRes.passed) {
+              setExecState("Wiring error", "is-error");
+              addTutorMessage("tutor", espRes.reason, "fail");
+              applySolvedVisuals();
+              return;
+            }
+            setExecState("Preview only");
+            markStepDone("build");
+            addTutorMessage("tutor", espRes.reason, "pass");
+            applySolvedVisuals();
+            return;
+          }
+
+          setExecState("Compiling", "is-busy");
+          renderDiagnostics([], "");
+          state.codeStale = false;
+          let compileRes;
+          try {
+            compileRes = await compiler.compile({ source: el.codeEditor.value, fqbn: lesson.fqbn || "arduino:avr:uno" });
+          } catch {
+            setExecState("Compile error", "is-error");
+            const msg = "Could not reach local compiler server at 127.0.0.1. Run: node server/compiler-server.mjs and open http://127.0.0.1:4173/";
+            renderDiagnostics([{ line: 1, message: msg, plainExplanation: msg }]);
+            addTutorMessage("tutor", msg, "fail");
+            return;
+          }
+
+          if (!compileRes.ok || !compileRes.hex) {
+            setExecState("Compile error", "is-error");
+            renderDiagnostics(compileRes.diagnostics, compileRes.installCommand || "");
+            el.serialFooter.textContent = `[Compile error]\n${compileRes.rawOutput || compileRes.diagnostics?.[0]?.message || ""}`;
+            addTutorMessage("tutor", `Compile failed on line ${compileRes.diagnostics?.[0]?.line || 1}: ${compileRes.diagnostics?.[0]?.plainExplanation || "Check error list in Code window."}`, "fail");
+            setRightMode("code");
+            return;
+          }
+
+          state.serialLog = "";
+          el.serialFooter.textContent = "Compiled OK. Running firmware in avr8js Web Worker...\n";
+          state.blinkMonitor.reset();
+          state.challengeMonitor.reset();
+          state.trafficMonitor.reset();
+          state.trafficChalMonitor.reset();
+          state.chaserMonitor.reset();
+          state.chaserChalMonitor.reset();
+          state.peripherals = {};
+          state.relayActive = false;
+          setExecState("Running", "is-running");
+          const pinOnUno = (partId, pinName, fb) => {
+            if (!net.uf || !partId) return fb;
+            for (const p of ["0","1","2","3","4","5","6","7","8","9","10","11","12","13","A0","A1","A2","A3","A4","A5"]) {
+              if (net.uf.find(`${partId}:${pinName}`) === net.uf.find(`uno:${p}`)) return p;
+            }
+            return fb;
+          };
+          const periphCfg = {};
+          const bz = parts.find((p) => p.type === "wokwi-buzzer");
+          if (bz) periphCfg.buzzerPin = pinOnUno(bz.id, "1", "8");
+          const srv = parts.find((p) => p.type === "wokwi-servo");
+          if (srv) periphCfg.servoPin = pinOnUno(srv.id, "PWM", lesson.module === 6 ? "10" : "9");
+          const sonar = parts.find((p) => p.type === "wokwi-hc-sr04");
+          if (sonar) periphCfg.hcsr04 = { trigPin: pinOnUno(sonar.id, "TRIG", "9"), echoPin: pinOnUno(sonar.id, "ECHO", "10"), distanceCm: state.sonarCm };
+          const dht = parts.find((p) => p.type === "wokwi-dht22");
+          if (dht) periphCfg.dht22 = { dataPin: pinOnUno(dht.id, "SDA", "2"), temperatureC: state.tempC, humidityPct: state.humPct };
+          if (parts.some((p) => p.type === "wokwi-lcd1602")) periphCfg.lcdAddr = 0x27;
+          if (parts.some((p) => p.type === "wokwi-ssd1306" || p.type === "board-ssd1306")) periphCfg.oledAddr = 0x3c;
+          const pad = parts.find((p) => p.type === "wokwi-membrane-keypad");
+          if (pad) {
+            periphCfg.keypad = {
+              rowPins: ["R1", "R2", "R3", "R4"].map((r, i) => pinOnUno(pad.id, r, String(9 - i))),
+              colPins: ["C1", "C2", "C3"].map((c, i) => pinOnUno(pad.id, c, String(5 - i)))
+            };
+          }
+          simulator.configurePeripherals(periphCfg);
+          simulator.loadHex(compileRes.hex);
+          if (parts.some((p) => p.type === "wokwi-potentiometer")) {
+            simulator.setAnalog("A0", new SimuEngine.PotentiometerModel({ fraction: state.potPct / 100 }).getVoltage());
+          } else if (parts.some((p) => p.type === "wokwi-photoresistor-sensor")) {
+            simulator.setAnalog("A0", new SimuEngine.LdrSensorModel({ brightnessPct: state.ldrPct }).getVoltage());
+          } else if (parts.some((p) => p.type === "wokwi-gas-sensor")) {
+            simulator.setAnalog("A0", new SimuEngine.GasSensorModel({ thresholdPpm: 400 }).setPpm(state.gasPpm));
+          }
+          simulator.start();
+          addTutorMessage("tutor", "Compiled via arduino-cli and running live in avr8js Web Worker.", "pass");
+        } finally {
+          runInFlight = false;
+        }
+      }
+
+      function loadFaultIntoCanvas() {
+        const lesson = currentLesson();
+        pushUndoSnapshot();
+        state.faultPlanted = true;
+        state.userWires[lesson.id] = (lesson.faultDiagram?.connections || lesson.rightPane.canvas.faultDiagram.connections || []).map((c) => [...c]);
+        if (lesson.faultCode) {
+          const editKey = `${lesson.id}::${state.activeLang}`;
+          store.codeByKey[editKey] = lesson.faultCode;
+          SimuEngine.saveProgressStore(store);
+          el.codeEditor.value = lesson.faultCode;
+          syncHighlightAndGutter(lesson.faultCode);
+          state.codeStale = true;
+        }
+        addTutorMessage("tutor", `Fault loaded: ${lesson.leftPane.steps.fixFault.faultDescription}`, "fail");
+        renderCanvas();
+      }
+
+      function renderAll() {
+        const lesson = currentLesson();
+        renderStepperAndBody();
+        renderTerminalsAndHints(lesson);
+        renderMessages();
+        setRightMode(state.rightMode);
+        setCanvasTool(state.canvasTool);
+        renderCanvas();
+        renderCodeWindow(lesson);
+      }
+
+      // Listeners
+      el.courseMapBtn.addEventListener("click", () => { renderCourseMap(); el.courseMapModal.classList.add("is-open"); el.courseMapModal.setAttribute("aria-hidden", "false"); });
+      el.closeCourseMapBtn.addEventListener("click", () => { el.courseMapModal.classList.remove("is-open"); el.courseMapModal.setAttribute("aria-hidden", "true"); });
+      document.getElementById("resetProgressBtn")?.addEventListener("click", () => {
+        localStorage.removeItem("simuide.learn.v1");
+        store = SimuEngine.loadProgressStore();
+        state.userWires = {};
+        state.partPositions = {};
+        renderCourseMap();
+        loadLesson(state.lessonIndex);
+      });
+      el.teacherModeToggle.addEventListener("change", (e) => { store.teacherMode = e.target.checked; SimuEngine.saveProgressStore(store); renderCourseMap(); });
+      el.resumeLabBtn.addEventListener("click", () => {
+        const idx = data.lessons.findIndex((l) => l.id === store.lastLessonId);
+        el.courseMapModal.classList.remove("is-open");
+        loadLesson(idx >= 0 ? idx : 0);
+      });
+
+      el.select.addEventListener("change", (e) => loadLesson(Number(e.target.value)));
+      el.prevBtn.addEventListener("click", () => loadLesson(state.lessonIndex - 1));
+      el.nextBtn.addEventListener("click", () => loadLesson(state.lessonIndex + 1));
+      el.modeCanvasBtn.addEventListener("click", () => setRightMode("canvas"));
+      el.modeCodeBtn.addEventListener("click", () => setRightMode("code"));
+      el.toolMoveBtn.addEventListener("click", () => setCanvasTool("move"));
+      el.toolWireBtn.addEventListener("click", () => setCanvasTool("wire"));
+      el.toolProbeBtn.addEventListener("click", () => setCanvasTool("probe"));
+      el.undoBtn.addEventListener("click", undoCanvas);
+      el.redoBtn.addEventListener("click", redoCanvas);
+      el.zoomOutBtn.addEventListener("click", () => { state.manualZoom = Math.max(0.7, Number((state.manualZoom - 0.15).toFixed(2))); updateStageTransform(); });
+      el.zoomInBtn.addEventListener("click", () => { state.manualZoom = Math.min(2.2, Number((state.manualZoom + 0.15).toFixed(2))); updateStageTransform(); });
+
+      el.startTutorialBtn.addEventListener("click", () => { if (state.tutorial.active) stopTutorial(true); else startTutorial(); });
+      el.coachExitBtn.addEventListener("click", () => stopTutorial(true));
+      el.coachZoomBtn.addEventListener("click", () => { state.tutorial.zoomEnabled = !state.tutorial.zoomEnabled; renderSpotlight(); });
+      el.coachPrevBtn.addEventListener("click", () => {
+        if (state.tutorial.subStep === "to") state.tutorial.subStep = "from";
+        else if (state.tutorial.stepIndex > 0) {
+          state.tutorial.stepIndex -= 1;
+          state.tutorial.subStep = "from";
+          state.userWires[currentLesson().id].pop();
+          renderCanvas();
+        }
+        state.tutorial.feedback = "";
+        renderSpotlight();
+      });
+
+      el.resetLayoutBtn.addEventListener("click", () => {
+        pushUndoSnapshot();
+        const lesson = currentLesson();
+        delete state.partPositions[lesson.id];
+        delete state.userWires[lesson.id];
+        state.faultPlanted = false;
+        initLessonWires(lesson);
+        state.panX = 0; state.panY = 0; state.manualZoom = 1;
+        updateStageTransform();
+        renderCanvas();
+      });
+
+      el.faultToggleBtn.addEventListener("click", () => {
+        if (state.faultPlanted) {
+          state.faultPlanted = false;
+          el.resetLayoutBtn.click();
+        } else {
+          loadFaultIntoCanvas();
+        }
+      });
+
+      el.simRunBtn.addEventListener("click", () => { if (state.execState === "Running") stopSimulation(); else runFullVerifyAndExecute(); });
+      el.compileCheckBtn.addEventListener("click", runFullVerifyAndExecute);
+      el.stopCodeBtn.addEventListener("click", stopSimulation);
+      el.runCheckTopBtn.addEventListener("click", runFullVerifyAndExecute);
+
+      el.showStarterBtn.addEventListener("click", () => {
+        const lesson = currentLesson();
+        const starter = lesson.starterCode || lesson.rightPane.code.variants[state.activeLang].starterCode;
+        el.codeEditor.value = starter;
+        store.codeByKey[`${lesson.id}::${state.activeLang}`] = starter;
+        SimuEngine.saveProgressStore(store);
+        syncHighlightAndGutter(starter);
+        if (state.execState === "Running") { state.codeStale = true; setExecState("Running"); }
+      });
+
+      el.resetCodeBtn.addEventListener("click", () => {
+        const lesson = currentLesson();
+        delete store.codeByKey[`${lesson.id}::${state.activeLang}`];
+        SimuEngine.saveProgressStore(store);
+        renderCodeWindow(lesson);
+        if (state.execState === "Running") { state.codeStale = true; setExecState("Running"); }
+      });
+
+      el.codeEditor.addEventListener("input", () => {
+        const lesson = currentLesson();
+        store.codeByKey[`${lesson.id}::${state.activeLang}`] = el.codeEditor.value;
+        SimuEngine.saveProgressStore(store);
+        syncHighlightAndGutter(el.codeEditor.value);
+        if (state.execState === "Running") { state.codeStale = true; setExecState("Running"); }
+      });
+
+      el.codeEditor.addEventListener("scroll", () => {
+        el.lineGutter.scrollTop = el.codeEditor.scrollTop;
+      });
+
+      el.serialClearBtn.addEventListener("click", () => {
+        state.serialLog = "";
+        el.serialFooter.textContent = "";
+      });
+      el.serialForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const txt = el.serialInput.value;
+        if (!txt) return;
+        el.serialInput.value = "";
+        simulator.writeSerial(txt + "\n");
+      });
+
+      el.revealHintBtn.addEventListener("click", () => {
+        if (state.hintsShown < 4) { state.hintsShown += 1; renderTerminalsAndHints(currentLesson()); }
+      });
+
+      el.explainMeBtn.addEventListener("click", () => {
+        const lesson = currentLesson();
+        const { parts, wires } = getCurrentPartsAndWires(lesson);
+        const net = SimuEngine.checkCircuitNetlist({ parts, wires });
+        const reply = tutor.explain({
+          lesson,
+          question: "How am I doing on this circuit?",
+          checkerResult: net,
+          hintLevel: state.hintsShown,
+          wires,
+          wiringSteps: getWiringSteps(lesson)
+        });
+        addTutorMessage("tutor", reply.text);
+      });
+
+      function applyAiWriteCode() {
+        const lesson = currentLesson();
+        if (state.activeStep === "challenge") {
+          addTutorMessage("tutor", "Write-code assist is locked during Step 7 Challenge so you solve the variation yourself.", "fail");
+          return;
+        }
+        const editKey = `${lesson.id}::${state.activeLang}`;
+        if (!state.codeUndoStack[editKey]) state.codeUndoStack[editKey] = [];
+        state.codeUndoStack[editKey].push(el.codeEditor.value);
+        const sol = lesson.solutionCode || lesson.rightPane.code.variants[state.activeLang]?.solutionCode || "";
+        el.codeEditor.value = sol;
+        store.codeByKey[editKey] = sol;
+        SimuEngine.saveProgressStore(store);
+        syncHighlightAndGutter(sol);
+        el.undoAiCodeBtn.hidden = false;
+        setRightMode("code");
+        if (state.execState === "Running") { state.codeStale = true; setExecState("Running"); }
+      }
+
+      el.undoAiCodeBtn.addEventListener("click", () => {
+        const lesson = currentLesson();
+        const editKey = `${lesson.id}::${state.activeLang}`;
+        const stack = state.codeUndoStack[editKey];
+        if (!stack || stack.length === 0) return;
+        const prev = stack.pop();
+        el.codeEditor.value = prev;
+        store.codeByKey[editKey] = prev;
+        SimuEngine.saveProgressStore(store);
+        syncHighlightAndGutter(prev);
+        el.undoAiCodeBtn.hidden = stack.length === 0;
+        addTutorMessage("tutor", "Restored previous code in editor.", "pass");
+      });
+
+      document.querySelectorAll(".prompt-chip").forEach((chip) => {
+        chip.addEventListener("click", () => handleTutorQuestion(chip.getAttribute("data-q")));
+      });
+      el.tutorForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const q = el.tutorInput.value.trim();
+        if (!q) return;
+        el.tutorInput.value = "";
+        handleTutorQuestion(q);
+      });
+
+      async function handleTutorQuestion(q) {
+        const lesson = currentLesson();
+        addTutorMessage("user", q);
+        const { parts, wires } = getCurrentPartsAndWires(lesson);
+        const net = SimuEngine.checkCircuitNetlist({ parts, wires, assumeSwitchesClosed: true });
+        const reply = await tutor.explainAsync({
+          lesson,
+          question: q,
+          checkerResult: net,
+          compilerDiagnostics: state.diagnostics,
+          code: el.codeEditor.value,
+          hintLevel: state.hintsShown,
+          stepIndex: STEP_DEFS.findIndex((s) => s.key === state.activeStep),
+          wires,
+          wiringSteps: getWiringSteps(lesson),
+          guiding: state.tutorial.active,
+          faultPlanted: state.faultPlanted
+        });
+        if (reply.action === "write_code") {
+          applyAiWriteCode();
+        } else if (reply.action === "guide") {
+          startTutorial();
+        } else if (reply.action === "check" || reply.action === "run_code") {
+          runFullVerifyAndExecute();
+        } else if (reply.action === "code") {
+          setRightMode("code");
+        } else if (reply.action === "stop" && state.tutorial.active) {
+          stopTutorial(true);
+        } else if (reply.action === "hint" && state.hintsShown < 4) {
+          state.hintsShown += 1;
+          renderTerminalsAndHints(lesson);
+        }
+        addTutorMessage("tutor", reply.text, reply.action === "write_code" ? "pass" : "");
+        const face = el.pet?.querySelector(".pico");
+        const dockTv = document.querySelector(".dock-tv");
+        if (face && globalThis.Pico) Pico.react(face, "talk");
+        if (dockTv && globalThis.Pico) Pico.react(dockTv, "talk");
+      }
+
+      // Voice Microphone Control (Web Speech API with honest fallback)
+      let recognition = null;
+      el.voiceMicBtn?.addEventListener("click", () => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          addTutorMessage("tutor", "Voice input is unavailable in this browser. Type your request below instead.", "fail");
+          return;
+        }
+        if (recognition) {
+          recognition.stop();
+          return;
+        }
+        recognition = new SR();
+        recognition.lang = "en-US";
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+        el.voiceMicBtn.classList.add("is-listening");
+        el.voiceMicBtn.setAttribute("aria-pressed", "true");
+        el.voiceMicBtn.textContent = "Listening";
+        recognition.onresult = (event) => {
+          const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+          if (transcript) handleTutorQuestion(transcript);
+        };
+        recognition.onerror = (event) => {
+          addTutorMessage("tutor", `Microphone error (${event.error || "blocked"}). Type your question instead.`, "fail");
+        };
+        recognition.onend = () => {
+          recognition = null;
+          el.voiceMicBtn.classList.remove("is-listening");
+          el.voiceMicBtn.setAttribute("aria-pressed", "false");
+          el.voiceMicBtn.textContent = "Mic";
+        };
+        recognition.start();
+      });
+
+      // Pico Companion Eye Tracking & Dragging
+      document.addEventListener("pointermove", (e) => {
+        const face = el.pet?.querySelector(".pico");
+        if (face && globalThis.Pico && !state.tutorial.active) Pico.look(face, e.clientX, e.clientY);
+      });
+      el.petGuide?.addEventListener("click", () => startTutorial());
+      el.pet?.addEventListener("click", () => {
+        const lesson = currentLesson();
+        if (el.petText && globalThis.SimuTutor) {
+          el.petText.textContent = SimuTutor.instruction({
+            lesson,
+            wiringSteps: getWiringSteps(lesson),
+            wires: state.userWires[lesson.id] || [],
+            wireIndex: Math.min((state.userWires[lesson.id] || []).length, Math.max(0, getWiringSteps(lesson).length - 1))
+          });
+        }
+        const face = el.pet.querySelector(".pico");
+        if (face && globalThis.Pico) Pico.react(face, "pass");
+      });
+
+      window.addEventListener("resize", () => { if (state.tutorial.active) renderSpotlight(); });
+      window.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && document.activeElement !== el.codeEditor) {
+          e.preventDefault();
+          if (e.shiftKey) redoCanvas(); else undoCanvas();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y" && document.activeElement !== el.codeEditor) {
+          e.preventDefault();
+          redoCanvas();
+          return;
+        }
+        if ((e.key === "Delete" || e.key === "Backspace") && state.selectedWireIdx !== null &&
+            document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
+          e.preventDefault();
+          pushUndoSnapshot();
+          const lesson = currentLesson();
+          state.userWires[lesson.id].splice(state.selectedWireIdx, 1);
+          state.selectedWireIdx = null;
+          renderCanvas();
+          return;
+        }
+        if (e.key === "Escape") {
+          if (el.courseMapModal.classList.contains("is-open")) {
+            el.courseMapModal.classList.remove("is-open");
+          } else if (state.tutorial.active) stopTutorial(true);
+          else if (state.wireStartPin) { state.wireStartPin = null; state.wirePreview = null; drawWires(); drawPinsOverlay(); }
+        }
+      });
+
+      function escapeHtml(str) {
+        return String(str).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+      }
+
+      // Sync compiler & Gemini API health truthfully on load
+      Promise.all([compiler.health(), tutor.syncHealth()]).then(([compHealth]) => {
+        window.SIMUIDE_COMPILER_ONLINE = Boolean(compHealth?.arduinoCli && compHealth?.avrCore);
+        if (el.tutorProgressBadge) el.tutorProgressBadge.textContent = tutor.statusLabel;
+      });
+
+      // Boot from URL ?lesson=...&guide=1 or last saved lab
+      const params = new URLSearchParams(window.location.search);
+      const requestedId = params.get("lesson");
+      const targetId = requestedId || store.lastLessonId || "m1-l1-blink-external-led";
+      const foundIdx = data.lessons.findIndex((l) => l.id === targetId);
+      loadLesson(foundIdx >= 0 ? foundIdx : Math.max(0, data.lessons.findIndex((l) => l.id === "m1-l1-blink-external-led")));
+      if (params.get("guide") === "1") requestAnimationFrame(() => startTutorial());
+    })();
+  </script>
+</body>
+</html>

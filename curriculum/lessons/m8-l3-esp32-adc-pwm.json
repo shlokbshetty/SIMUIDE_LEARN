@@ -1,0 +1,197 @@
+{
+  "id": "m8-l3-esp32-adc-pwm",
+  "wave": 3,
+  "module": 8,
+  "order": 3,
+  "title": "ESP32 12-Bit ADC & LEDC PWM Dimming",
+  "level": "intermediate",
+  "estimatedMinutes": 20,
+  "board": "wokwi-esp32-devkit-v1",
+  "fqbn": "esp32:esp32:esp32",
+  "runtime": "scripted",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Power an analog potentiometer from `3V3` (never `VIN`/5 V) into input-only ADC pin `D34`.",
+    "Use Arduino-ESP32 3.x APIs `ledcAttach(pin, freq, res)` and `ledcWrite(pin, duty)` to scale 12-bit ADC values (0–4095) onto 8-bit PWM (0–255)."
+  ],
+  "prerequisites": ["m8-l2-esp32-voltage-divider"],
+  "parts": [
+    { "id": "esp", "type": "wokwi-esp32-devkit-v1", "label": "ESP32 DevKit v1 (3.3V)" },
+    { "id": "pot1", "type": "wokwi-potentiometer", "label": "Potentiometer (3.3V)" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220 Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "PWM LED (D2)", "attrs": { "color": "red" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+      { "id": "pot1", "type": "wokwi-potentiometer", "top": 20, "left": 320, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 180, "left": 310, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 230, "left": 410, "attrs": { "color": "red" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "ESP32 ADCs have 12-bit resolution (`0` to `4095`) referenced to `3.3 V`. Meanwhile, ESP32 Arduino core 3.x replaces Uno's `analogWrite` with the LEDC hardware PWM driver: `ledcAttach(2, 5000, 8)` sets up GPIO 2 at 5 kHz and 8-bit duty (`0–255`), so dividing `analogRead(34)` by 16 (`4095 / 16 ≈ 255`) maps smoothly.",
+    "formula": "ADC_max = 2^12 - 1 = 4095  |  Duty_8bit = analogRead(34) / 16",
+    "terms": [
+      { "term": "12-bit ADC", "definition": "2^12 = 4096 discrete steps (0..4095) across 0–3.3 V." },
+      { "term": "ledcAttach / ledcWrite (Core 3.x)", "definition": "Attaches pin directly to LEDC PWM frequency and bit resolution." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "If `pot1:VCC` is accidentally wired to ESP32 `VIN` (5 V) instead of `3V3`, what happens when you turn the knob past two-thirds?",
+    "choices": [
+      "Wiper voltage rises above 3.3 V (up to 5 V), clipping ADC readings and risking damage to D34",
+      "The LED switches color from red to blue automatically",
+      "ADC resolution doubles from 12-bit to 24-bit"
+    ],
+    "correctIndex": 0,
+    "explanation": "ESP32 GPIOs tolerate 3.3 V maximum; powering the potentiometer from 5 V VIN exposes D34 to up to 5 V."
+  },
+  "calculate": {
+    "question": "What is the maximum integer reading of ESP32's 12-bit ADC (`0..N`)?",
+    "answer": 4095,
+    "unit": "counts",
+    "tolerance": 0,
+    "working": "2^12 - 1 = 4096 - 1 = 4095."
+  },
+  "wiringSteps": [
+    { "from": "pot1:VCC", "to": "esp:3V3", "color": "red", "fromPrompt": "Click pot1 VCC", "toPrompt": "Click ESP32 3V3", "why": "References potentiometer wiper strictly within 3.3 V." },
+    { "from": "pot1:GND", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click pot1 GND", "toPrompt": "Click ESP32 GND.1", "why": "Ground end of potentiometer." },
+    { "from": "pot1:SIG", "to": "esp:D34", "color": "yellow", "fromPrompt": "Click pot1 SIG", "toPrompt": "Click ESP32 D34 (ADC1)", "why": "Reads 12-bit analog voltage on input-only ADC1 pin D34." },
+    { "from": "esp:D2", "to": "r1:1", "color": "blue", "fromPrompt": "Click ESP32 D2", "toPrompt": "Click 220 Ω r1:1", "why": "LEDC PWM channel output on GPIO 2." },
+    { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (led1:A)", "why": "Limits current on 3.3 V LED branch." },
+    { "from": "led1:C", "to": "esp:GND.2", "color": "black", "fromPrompt": "Click LED Cathode (led1:C)", "toPrompt": "Click ESP32 GND.2", "why": "Completes LED ground path." }
+  ],
+  "starterCode": "void setup() {\n  // TODO: attach pin 2 at 5000 Hz, 8-bit resolution using ledcAttach()\n}\n\nvoid loop() {\n  // TODO: read 12-bit analogRead(34) and scale to 8-bit ledcWrite(2, ...)\n  delay(10);\n}\n",
+  "solutionCode": "void setup() {\n  ledcAttach(2, 5000, 8);\n}\n\nvoid loop() {\n  ledcWrite(2, analogRead(34) / 16);\n  delay(10);\n}\n",
+  "measure": {
+    "probePoints": ["pot1:SIG", "esp:GND.1"],
+    "expectedReadings": [{ "metric": "pot_max_v", "min": 3.2, "max": 3.35 }],
+    "prompt": "Confirm `pot1:VCC` uses `esp:3V3` (never `VIN`) and `ledcAttach/ledcWrite` targets pin 2."
+  },
+  "explain": {
+    "prompt": "Why do we divide 12-bit `analogRead(34)` by 16 before calling `ledcWrite(2, duty)` configured with 8-bit resolution?",
+    "keyConcepts": ["12 bits (4096) down to 8 bits (256) shifts right 4 bits (/ 16)"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+      { "id": "pot1", "type": "wokwi-potentiometer", "top": 20, "left": 320, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 180, "left": 310, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 230, "left": 410, "attrs": { "color": "red" } }
+    ],
+    "connections": [
+      ["pot1:VCC", "esp:VIN", "red", []],
+      ["pot1:GND", "esp:GND.1", "black", []],
+      ["pot1:SIG", "esp:D34", "yellow", []],
+      ["esp:D2", "r1:1", "blue", []],
+      ["r1:2", "led1:A", "orange", []],
+      ["led1:C", "esp:GND.2", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Invert the fade (`255 - analogRead(34) / 16`) so turning clockwise dims the LED.",
+    "acceptanceRules": ["Uses Arduino-ESP32 3.x ledcAttach + ledcWrite", "Inverts 8-bit duty"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Trace the red power wire feeding `pot1:VCC`.",
+    "ESP32 pins tolerate 3.3 V max; `VIN` supplies 5 V USB power.",
+    "Move `pot1:VCC` from `esp:VIN` to `esp:3V3`. Practice: invert LED brightness using `255 - analogRead(34) / 16`."
+  ],
+  "commonMistakes": ["Powering analog pot from 5V VIN instead of 3V3", "Using deprecated core 2.x ledcSetup/ledcAttachPin instead of core 3.x ledcAttach"],
+  "leftPane": {
+    "questionPrompt": "Read 12-bit ADC (`D34`, `0–4095`) on a `3V3` pot and dim GPIO `D2` using ESP32 Core 3.x `ledcAttach` / `ledcWrite`.",
+    "terminalCards": [
+      { "partType": "wokwi-potentiometer", "title": "3.3V Analog Potentiometer", "physicalRule": "VCC->3V3 (not VIN!), GND->GND.1, SIG->D34 (input-only ADC1).", "pins": ["VCC", "SIG", "GND"] }
+    ],
+    "steps": {
+      "theory": { "summary": "12-bit ADC maps 0–3.3V to 0–4095; ledcAttach(2, 5000, 8) drives 8-bit hardware PWM.", "formula": "2^12 - 1 = 4095" },
+      "calculate": { "prompt": "Maximum count of 12-bit ESP32 ADC?", "expectedValue": 4095, "unit": "counts", "tolerance": 0 },
+      "build": { "instructions": ["Wire pot VCC->3V3, GND->GND.1, SIG->D34; D2->R220->LED->GND.2.", "Write ledcAttach/ledcWrite loop."] },
+      "measure": { "probePoints": ["pot1:SIG", "esp:GND.1"], "expectedReadings": [{ "metric": "pot_max_v", "min": 3.2, "max": 3.35 }] },
+      "explain": { "prompt": "Why divide analogRead(34) by 16?", "keyConcepts": ["scales 4095 down to 255 for 8-bit PWM"] },
+      "fixFault": { "faultDescription": "Potentiometer `VCC` is powered from 5 V `esp:VIN` instead of `esp:3V3`.", "expectedDiagnosis": "Move `pot1:VCC` to `esp:3V3`." },
+      "challenge": { "prompt": "Invert PWM fade direction (`255 - ...`).", "acceptanceRules": ["Inverted 8-bit duty"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Trace the red power wire feeding `pot1:VCC`.",
+      "ESP32 pins tolerate 3.3 V max; `VIN` supplies 5 V USB power.",
+      "Move `pot1:VCC` from `esp:VIN` to `esp:3V3`. Practice: invert LED brightness using `255 - analogRead(34) / 16`."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Potentiometer connected to 5V VIN"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-esp32-devkit-v1", "wokwi-potentiometer", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+          { "id": "pot1", "type": "wokwi-potentiometer", "top": 20, "left": 320, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 180, "left": 310, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 230, "left": 410, "attrs": { "color": "red" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["pot1:VCC", "esp:3V3", "red", []],
+        ["pot1:GND", "esp:GND.1", "black", []],
+        ["pot1:SIG", "esp:D34", "yellow", []],
+        ["esp:D2", "r1:1", "blue", []],
+        ["r1:2", "led1:A", "orange", []],
+        ["led1:C", "esp:GND.2", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "pot1:VCC", "to": "esp:3V3", "color": "red", "fromPrompt": "Click pot1 VCC", "toPrompt": "Click ESP32 3V3", "why": "References potentiometer wiper strictly within 3.3 V." },
+        { "from": "pot1:GND", "to": "esp:GND.1", "color": "black", "fromPrompt": "Click pot1 GND", "toPrompt": "Click ESP32 GND.1", "why": "Ground end of potentiometer." },
+        { "from": "pot1:SIG", "to": "esp:D34", "color": "yellow", "fromPrompt": "Click pot1 SIG", "toPrompt": "Click ESP32 D34 (ADC1)", "why": "Reads 12-bit analog voltage on input-only ADC1 pin D34." },
+        { "from": "esp:D2", "to": "r1:1", "color": "blue", "fromPrompt": "Click ESP32 D2", "toPrompt": "Click 220 Ω r1:1", "why": "LEDC PWM channel output on GPIO 2." },
+        { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (led1:A)", "why": "Limits current on 3.3 V LED branch." },
+        { "from": "led1:C", "to": "esp:GND.2", "color": "black", "fromPrompt": "Click LED Cathode (led1:C)", "toPrompt": "Click ESP32 GND.2", "why": "Completes LED ground path." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "esp", "type": "wokwi-esp32-devkit-v1", "top": 0, "left": 0, "attrs": {} },
+          { "id": "pot1", "type": "wokwi-potentiometer", "top": 20, "left": 320, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 180, "left": 310, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 230, "left": 410, "attrs": { "color": "red" } }
+        ],
+        "connections": [
+          ["pot1:VCC", "esp:VIN", "red", []],
+          ["pot1:GND", "esp:GND.1", "black", []],
+          ["pot1:SIG", "esp:D34", "yellow", []],
+          ["esp:D2", "r1:1", "blue", []],
+          ["r1:2", "led1:A", "orange", []],
+          ["led1:C", "esp:GND.2", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "esp32_adc_ledc.ino",
+          "starterCode": "void setup() {\n  // TODO: attach pin 2 at 5000 Hz, 8-bit resolution using ledcAttach()\n}\n\nvoid loop() {\n  // TODO: read 12-bit analogRead(34) and scale to 8-bit ledcWrite(2, ...)\n  delay(10);\n}\n",
+          "solutionCode": "void setup() {\n  ledcAttach(2, 5000, 8);\n}\n\nvoid loop() {\n  ledcWrite(2, analogRead(34) / 16);\n  delay(10);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "esp", "pin": "D34", "state": "INPUT" }, { "partId": "esp", "pin": "D2", "state": "PWM_OR_TOGGLE" }]
+  }
+}

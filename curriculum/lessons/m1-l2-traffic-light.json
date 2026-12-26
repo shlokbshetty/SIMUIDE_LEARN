@@ -1,0 +1,240 @@
+{
+  "id": "m1-l2-traffic-light",
+  "wave": 1,
+  "module": 1,
+  "order": 2,
+  "title": "Traffic Light Controller",
+  "level": "beginner",
+  "estimatedMinutes": 20,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Control three separate digital output pins (D10, D9, D8) with a shared helper function.",
+    "Maintain mutual exclusion so only one traffic signal shines per normal phase.",
+    "Execute Red (5 s) → Green (5 s) → Yellow (2 s) cleanly inside avr8js."
+  ],
+  "prerequisites": ["m1-l1-blink-external-led"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "bb", "type": "wokwi-breadboard-half", "label": "Half Breadboard" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "Red Resistor (220Ω)", "attrs": { "value": "220" } },
+    { "id": "r2", "type": "wokwi-resistor", "label": "Yellow Resistor (220Ω)", "attrs": { "value": "220" } },
+    { "id": "r3", "type": "wokwi-resistor", "label": "Green Resistor (220Ω)", "attrs": { "value": "220" } },
+    { "id": "ledRed", "type": "wokwi-led", "label": "Red LED", "attrs": { "color": "red" } },
+    { "id": "ledYellow", "type": "wokwi-led", "label": "Yellow LED", "attrs": { "color": "yellow" } },
+    { "id": "ledGreen", "type": "wokwi-led", "label": "Green LED", "attrs": { "color": "green" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 245, "left": 16, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 20, "left": 300, "attrs": { "value": "220" } },
+      { "id": "r2", "type": "wokwi-resistor", "top": 80, "left": 300, "attrs": { "value": "220" } },
+      { "id": "r3", "type": "wokwi-resistor", "top": 140, "left": 300, "attrs": { "value": "220" } },
+      { "id": "ledRed", "type": "wokwi-led", "top": 10, "left": 410, "attrs": { "color": "red" } },
+      { "id": "ledYellow", "type": "wokwi-led", "top": 70, "left": 410, "attrs": { "color": "yellow" } },
+      { "id": "ledGreen", "type": "wokwi-led", "top": 130, "left": 410, "attrs": { "color": "green" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "A multi-output system runs statements sequentially from top to bottom inside loop(). Writing a small helper function such as show(r, y, g, ms) sets all three pins in one call so you never accidentally leave the old light turned on when transitioning to the next phase.",
+    "formula": "T_cycle = T_red + T_green + T_yellow = 5 + 5 + 2 = 12 s",
+    "terms": [
+      { "term": "Function helper", "definition": "Reusable block like show(...) that updates multiple pins together cleanly." },
+      { "term": "State sequence", "definition": "Ordered transitions over time (Red -> Green -> Yellow)." },
+      { "term": "Pin mapping", "definition": "Matching C++ constants (RED=10, YELLOW=9, GREEN=8) to physical wires." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "With `const int RED = 10, YELLOW = 9, GREEN = 8;`, which Arduino header pin drives the Green LED?",
+    "choices": ["D8", "D9", "D10"],
+    "correctIndex": 0,
+    "explanation": "GREEN is set to constant 8, matching digital pin D8 on the Arduino Uno header."
+  },
+  "calculate": {
+    "question": "If Red stays on 5 s, Green stays on 5 s, and Yellow stays on 2 s, how long is one complete traffic cycle in seconds?",
+    "answer": 12,
+    "unit": "s",
+    "tolerance": 0.6,
+    "working": "Add every phase duration in sequence: 5 s + 5 s + 2 s = 12 s per complete cycle."
+  },
+  "wiringSteps": [
+    { "from": "uno:10", "to": "r1:1", "color": "orange", "fromPrompt": "Click Uno digital pin 10 (D10)", "toPrompt": "Click Red resistor r1:1 (220 Ω)", "why": "Assigns D10 to control the Red stop signal." },
+    { "from": "r1:2", "to": "ledRed:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click Red LED Anode (+)", "why": "Limits current into the Red LED." },
+    { "from": "ledRed:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Red LED Cathode (−)", "toPrompt": "Click Uno GND.1", "why": "Completes the Red LED loop back to GND." },
+    { "from": "uno:9", "to": "r2:1", "color": "yellow", "fromPrompt": "Click Uno digital pin 9 (D9)", "toPrompt": "Click Yellow resistor r2:1 (220 Ω)", "why": "Assigns D9 to control the Yellow caution signal." },
+    { "from": "r2:2", "to": "ledYellow:A", "color": "yellow", "fromPrompt": "Click r2:2", "toPrompt": "Click Yellow LED Anode (+)", "why": "Limits current into the Yellow LED." },
+    { "from": "ledYellow:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Yellow LED Cathode (−)", "toPrompt": "Click Uno GND.1", "why": "Shares common GND return." },
+    { "from": "uno:8", "to": "r3:1", "color": "green", "fromPrompt": "Click Uno digital pin 8 (D8)", "toPrompt": "Click Green resistor r3:1 (220 Ω)", "why": "Assigns D8 to control the Green go signal." },
+    { "from": "r3:2", "to": "ledGreen:A", "color": "green", "fromPrompt": "Click r3:2", "toPrompt": "Click Green LED Anode (+)", "why": "Limits current into the Green LED." },
+    { "from": "ledGreen:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Green LED Cathode (−)", "toPrompt": "Click Uno GND.1", "why": "Completes all three LED ground paths." }
+  ],
+  "starterCode": "const int RED = 10, YELLOW = 9, GREEN = 8;\n\nvoid show(int r, int y, int g, int ms) {\n  // TODO: write RED, YELLOW, GREEN outputs and delay for ms\n}\n\nvoid setup() {\n  // TODO: set RED, YELLOW, GREEN pins as OUTPUT\n}\n\nvoid loop() {\n  // TODO: Red 5000ms -> Green 5000ms -> Yellow 2000ms\n}\n",
+  "solutionCode": "const int RED = 10, YELLOW = 9, GREEN = 8;\n\nvoid show(int r, int y, int g, int ms) {\n  digitalWrite(RED, r);\n  digitalWrite(YELLOW, y);\n  digitalWrite(GREEN, g);\n  delay(ms);\n}\n\nvoid setup() {\n  pinMode(RED, OUTPUT);\n  pinMode(YELLOW, OUTPUT);\n  pinMode(GREEN, OUTPUT);\n}\n\nvoid loop() {\n  show(HIGH, LOW, LOW, 5000);\n  show(LOW, LOW, HIGH, 5000);\n  show(LOW, HIGH, LOW, 2000);\n}\n",
+  "faultCode": "const int RED = 9, YELLOW = 10, GREEN = 8;\n\nvoid show(int r, int y, int g, int ms) {\n  digitalWrite(RED, r);\n  digitalWrite(YELLOW, y);\n  digitalWrite(GREEN, g);\n  delay(ms);\n}\n\nvoid setup() {\n  pinMode(RED, OUTPUT);\n  pinMode(YELLOW, OUTPUT);\n  pinMode(GREEN, OUTPUT);\n}\n\nvoid loop() {\n  show(HIGH, LOW, LOW, 5000);\n  show(LOW, LOW, HIGH, 5000);\n  show(LOW, HIGH, LOW, 2000);\n}\n",
+  "measure": {
+    "probePoints": ["uno:10", "uno:9", "uno:8"],
+    "expectedReadings": [{ "metric": "active_pin_V", "min": 4.8, "max": 5.05 }],
+    "prompt": "Watch the cycle Red -> Green -> Yellow and probe active output pins (D10 -> D8 -> D9 reads 5.0 V in turn)."
+  },
+  "explain": {
+    "prompt": "Why does setting all three pins inside `show(...)` prevent overlapping colors during a normal transition?",
+    "keyConcepts": ["overwrites previous pin states explicitly", "sequential top-to-bottom execution", "deterministic cycle sum"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 245, "left": 16, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 20, "left": 300, "attrs": { "value": "220" } },
+      { "id": "r2", "type": "wokwi-resistor", "top": 80, "left": 300, "attrs": { "value": "220" } },
+      { "id": "r3", "type": "wokwi-resistor", "top": 140, "left": 300, "attrs": { "value": "220" } },
+      { "id": "ledRed", "type": "wokwi-led", "top": 10, "left": 410, "attrs": { "color": "red" } },
+      { "id": "ledYellow", "type": "wokwi-led", "top": 70, "left": 410, "attrs": { "color": "yellow" } },
+      { "id": "ledGreen", "type": "wokwi-led", "top": 130, "left": 410, "attrs": { "color": "green" } }
+    ],
+    "connections": [
+      ["uno:10", "r1:1", "orange", []],
+      ["r1:2", "ledRed:A", "orange", []],
+      ["ledRed:C", "uno:GND.1", "black", []],
+      ["uno:9", "r2:1", "yellow", []],
+      ["r2:2", "ledYellow:A", "yellow", []],
+      ["ledYellow:C", "uno:GND.1", "black", []],
+      ["uno:8", "r3:1", "green", []],
+      ["r3:2", "ledGreen:A", "green", []],
+      ["ledGreen:C", "uno:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Update `loop()` so Red and Yellow shine together for 1 s (1000 ms) as a ready warning right before switching to Green.",
+    "acceptanceRules": ["Sequence runs Red -> Red+Yellow (1 s) -> Green -> Yellow", "Valid 220 Ω wiring on D10, D9, D8"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Compare each pin number constant in your code (`RED`, `YELLOW`, `GREEN`) with the physical Uno pins you wired.",
+    "C++ executes top to bottom; swapped pin constants illuminate the wrong LED during that phase.",
+    "Use RED = 10, YELLOW = 9, GREEN = 8. Practice: add a pedestrian flash warning at the end of Green."
+  ],
+  "commonMistakes": ["Swapping pin constants between colors", "Forgetting to turn previous LED LOW before delaying"],
+  "leftPane": {
+    "questionPrompt": "Wire Red (D10), Yellow (D9), and Green (D8) LEDs with 220 Ω resistors and program a 12-second Red → Green → Yellow traffic cycle.",
+    "terminalCards": [
+      {
+        "partType": "wokwi-arduino-uno",
+        "title": "Digital Pins D8, D9, D10",
+        "physicalRule": "Configure all three pins as OUTPUT in setup() and assign constants matching physical wires (RED=10, YELLOW=9, GREEN=8).",
+        "pins": ["8", "9", "10", "GND.1"]
+      }
+    ],
+    "steps": {
+      "theory": { "summary": "Code runs sequentially in loop(). A show(r, y, g, ms) helper keeps mutually exclusive light phases clean.", "formula": "5 + 5 + 2 = 12 s" },
+      "calculate": { "prompt": "Total cycle period in seconds for 5s Red + 5s Green + 2s Yellow?", "expectedValue": 12, "unit": "s", "tolerance": 0.6 },
+      "build": { "instructions": ["Wire D10->r1->ledRed, D9->r2->ledYellow, D8->r3->ledGreen -> GND.1.", "Complete setup() and loop() and Run."] },
+      "measure": { "probePoints": ["uno:10", "uno:9", "uno:8"], "expectedReadings": [{ "metric": "active_pin_V", "min": 4.8, "max": 5.05 }] },
+      "explain": { "prompt": "Why does updating all 3 pins in show() avoid overlapping colors?", "keyConcepts": ["explicit HIGH/LOW per phase", "sequential order"] },
+      "fixFault": { "faultDescription": "Two pin constants are swapped in code (RED = 9, YELLOW = 10), turning on Yellow when Red should shine.", "expectedDiagnosis": "Swap RED back to 10 and YELLOW back to 9 to match the wiring." },
+      "challenge": { "prompt": "Turn Red and Yellow ON together for 1000 ms before switching to Green.", "acceptanceRules": ["Sequence Red -> Red+Yellow -> Green -> Yellow"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Compare each pin number constant in your code (`RED`, `YELLOW`, `GREEN`) with the physical Uno pins you wired.",
+      "C++ executes top to bottom; swapped pin constants illuminate the wrong LED during that phase.",
+      "Use RED = 10, YELLOW = 9, GREEN = 8. Practice: add a pedestrian flash warning at the end of Green."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Swapped pin constants", "Leaving previous color HIGH"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-breadboard-half", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 245, "left": 16, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 20, "left": 300, "attrs": { "value": "220" } },
+          { "id": "r2", "type": "wokwi-resistor", "top": 80, "left": 300, "attrs": { "value": "220" } },
+          { "id": "r3", "type": "wokwi-resistor", "top": 140, "left": 300, "attrs": { "value": "220" } },
+          { "id": "ledRed", "type": "wokwi-led", "top": 10, "left": 410, "attrs": { "color": "red" } },
+          { "id": "ledYellow", "type": "wokwi-led", "top": 70, "left": 410, "attrs": { "color": "yellow" } },
+          { "id": "ledGreen", "type": "wokwi-led", "top": 130, "left": 410, "attrs": { "color": "green" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["uno:10", "r1:1", "orange", []],
+        ["r1:2", "ledRed:A", "orange", []],
+        ["ledRed:C", "uno:GND.1", "black", []],
+        ["uno:9", "r2:1", "yellow", []],
+        ["r2:2", "ledYellow:A", "yellow", []],
+        ["ledYellow:C", "uno:GND.1", "black", []],
+        ["uno:8", "r3:1", "green", []],
+        ["r3:2", "ledGreen:A", "green", []],
+        ["ledGreen:C", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "uno:10", "to": "r1:1", "color": "orange", "fromPrompt": "Click Uno digital pin 10 (D10)", "toPrompt": "Click Red resistor r1:1 (220 Ω)", "why": "Assigns D10 to control the Red stop signal." },
+        { "from": "r1:2", "to": "ledRed:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click Red LED Anode (+)", "why": "Limits current into the Red LED." },
+        { "from": "ledRed:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Red LED Cathode (−)", "toPrompt": "Click Uno GND.1", "why": "Completes the Red LED loop back to GND." },
+        { "from": "uno:9", "to": "r2:1", "color": "yellow", "fromPrompt": "Click Uno digital pin 9 (D9)", "toPrompt": "Click Yellow resistor r2:1 (220 Ω)", "why": "Assigns D9 to control the Yellow caution signal." },
+        { "from": "r2:2", "to": "ledYellow:A", "color": "yellow", "fromPrompt": "Click r2:2", "toPrompt": "Click Yellow LED Anode (+)", "why": "Limits current into the Yellow LED." },
+        { "from": "ledYellow:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Yellow LED Cathode (−)", "toPrompt": "Click Uno GND.1", "why": "Shares common GND return." },
+        { "from": "uno:8", "to": "r3:1", "color": "green", "fromPrompt": "Click Uno digital pin 8 (D8)", "toPrompt": "Click Green resistor r3:1 (220 Ω)", "why": "Assigns D8 to control the Green go signal." },
+        { "from": "r3:2", "to": "ledGreen:A", "color": "green", "fromPrompt": "Click r3:2", "toPrompt": "Click Green LED Anode (+)", "why": "Limits current into the Green LED." },
+        { "from": "ledGreen:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Green LED Cathode (−)", "toPrompt": "Click Uno GND.1", "why": "Completes all three LED ground paths." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 245, "left": 16, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 20, "left": 300, "attrs": { "value": "220" } },
+          { "id": "r2", "type": "wokwi-resistor", "top": 80, "left": 300, "attrs": { "value": "220" } },
+          { "id": "r3", "type": "wokwi-resistor", "top": 140, "left": 300, "attrs": { "value": "220" } },
+          { "id": "ledRed", "type": "wokwi-led", "top": 10, "left": 410, "attrs": { "color": "red" } },
+          { "id": "ledYellow", "type": "wokwi-led", "top": 70, "left": 410, "attrs": { "color": "yellow" } },
+          { "id": "ledGreen", "type": "wokwi-led", "top": 130, "left": 410, "attrs": { "color": "green" } }
+        ],
+        "connections": [
+          ["uno:10", "r1:1", "orange", []],
+          ["r1:2", "ledRed:A", "orange", []],
+          ["ledRed:C", "uno:GND.1", "black", []],
+          ["uno:9", "r2:1", "yellow", []],
+          ["r2:2", "ledYellow:A", "yellow", []],
+          ["ledYellow:C", "uno:GND.1", "black", []],
+          ["uno:8", "r3:1", "green", []],
+          ["r3:2", "ledGreen:A", "green", []],
+          ["ledGreen:C", "uno:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "const int RED = 10, YELLOW = 9, GREEN = 8;\n\nvoid show(int r, int y, int g, int ms) {\n  // TODO: write RED, YELLOW, GREEN outputs and delay for ms\n}\n\nvoid setup() {\n  // TODO: set RED, YELLOW, GREEN pins as OUTPUT\n}\n\nvoid loop() {\n  // TODO: Red 5000ms -> Green 5000ms -> Yellow 2000ms\n}\n",
+          "solutionCode": "const int RED = 10, YELLOW = 9, GREEN = 8;\n\nvoid show(int r, int y, int g, int ms) {\n  digitalWrite(RED, r);\n  digitalWrite(YELLOW, y);\n  digitalWrite(GREEN, g);\n  delay(ms);\n}\n\nvoid setup() {\n  pinMode(RED, OUTPUT);\n  pinMode(YELLOW, OUTPUT);\n  pinMode(GREEN, OUTPUT);\n}\n\nvoid loop() {\n  show(HIGH, LOW, LOW, 5000);\n  show(LOW, LOW, HIGH, 5000);\n  show(LOW, HIGH, LOW, 2000);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [
+      { "partId": "uno", "pin": "10", "state": "OUTPUT" },
+      { "partId": "uno", "pin": "9", "state": "OUTPUT" },
+      { "partId": "uno", "pin": "8", "state": "OUTPUT" }
+    ]
+  }
+}

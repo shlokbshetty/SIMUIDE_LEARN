@@ -1,0 +1,183 @@
+{
+  "id": "m7-l3-inline-assembly",
+  "wave": 2,
+  "module": 7,
+  "order": 3,
+  "title": "AVR Inline Assembly: sbi & cbi Instructions",
+  "level": "advanced",
+  "estimatedMinutes": 20,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["avr-assembly", "bare-metal-c"],
+  "objectives": [
+    "Blink D13 (PB5) at 500 ms half-periods using inline AVR assembly `sbi` (Set Bit in I/O) and `cbi` (Clear Bit in I/O).",
+    "Distinguish I/O register addresses `DDRB` (`0x04`) and `PORTB` (`0x05`)."
+  ],
+  "prerequisites": ["m7-l2-timers-interrupts"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno (ATmega328P)" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220 Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "D13 LED (PB5)", "attrs": { "color": "red" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 290, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 100, "left": 350, "attrs": { "color": "red" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "At the lowest level, C register bitwise statements compile down to single AVR opcodes `sbi` (Set Bit in I/O Register) and `cbi` (Clear Bit in I/O Register). On ATmega328P, `DDRB` lives at I/O address `0x04` and `PORTB` lives at I/O address `0x05`. At 16 MHz, each single CPU cycle lasts 62.5 ns (`sbi` completes in 2 cycles = 125 ns).",
+    "formula": "T_cycle = 1 / 16,000,000 Hz = 62.5 ns  |  DDRB = 0x04, PORTB = 0x05",
+    "terms": [
+      { "term": "sbi addr, bit", "definition": "AVR machine instruction that sets `bit` (0–7) to 1 at I/O register `addr`." },
+      { "term": "cbi addr, bit", "definition": "AVR machine instruction that clears `bit` (0–7) to 0 at I/O register `addr`." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "If you configure `DDRB` (`0x04`) bit 5 HIGH once, what happens if your loop repeatedly executes `sbi 0x04, 5` and `cbi 0x04, 5` instead of `0x05`?",
+    "choices": [
+      "It switches D13 between INPUT and OUTPUT while PORTB remains 0, so the LED never turns on",
+      "The LED blinks at 2x normal brightness",
+      "It changes UART baud rate to 115200"
+    ],
+    "correctIndex": 0,
+    "explanation": "I/O address `0x04` is `DDRB` (direction), not `PORTB` (`0x05`, output voltage). Toggling DDRB without writing `0x05` never drives D13 to 5 V."
+  },
+  "calculate": {
+    "question": "At a 16 MHz CPU clock, how long is one single clock cycle in nanoseconds?",
+    "answer": 62.5,
+    "unit": "ns",
+    "tolerance": 0.5,
+    "working": "1 / 16,000,000 seconds = 0.0000000625 s = 62.5 ns."
+  },
+  "wiringSteps": [
+    { "from": "uno:13", "to": "r1:1", "color": "red", "fromPrompt": "Click Uno D13 (PB5)", "toPrompt": "Click r1:1", "why": "Drives LED from PORTB I/O address 0x05, bit 5." },
+    { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click led1:A", "why": "Limits current via 220 Ω resistor." },
+    { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click led1:C", "toPrompt": "Click Uno GND.1", "why": "Ground return." }
+  ],
+  "starterCode": "#include <util/delay.h>\n\nint main() {\n  asm volatile(\"sbi 0x04, 5\");\n  while (1) {\n    // TODO: set bit 5 of PORTB (0x05) with sbi, wait 500ms, clear with cbi, wait 500ms\n  }\n}\n",
+  "solutionCode": "#include <util/delay.h>\n\nint main() {\n  asm volatile(\"sbi 0x04, 5\");\n  while (1) {\n    asm volatile(\"sbi 0x05, 5\"); _delay_ms(500);\n    asm volatile(\"cbi 0x05, 5\"); _delay_ms(500);\n  }\n}\n",
+  "faultCode": "#include <util/delay.h>\n\nint main() {\n  asm volatile(\"sbi 0x04, 5\");\n  while (1) {\n    asm volatile(\"sbi 0x04, 5\"); _delay_ms(500);\n    asm volatile(\"cbi 0x04, 5\"); _delay_ms(500);\n  }\n}\n",
+  "measure": {
+    "probePoints": ["uno:13", "uno:GND.1"],
+    "expectedReadings": [{ "metric": "d13_period_ms", "min": 950, "max": 1050 }],
+    "prompt": "Confirm inline assembly `sbi 0x05, 5` / `cbi 0x05, 5` drives D13 between 5 V and 0 V at 500 ms half-periods."
+  },
+  "explain": {
+    "prompt": "Why do C bit masks (`PORTB |= 1<<5`) and inline `sbi 0x05, 5` execute identically on ATmega328P?",
+    "keyConcepts": ["AVR compiler optimizes single-bit I/O into sbi/cbi", "DDRB is 0x04 and PORTB is 0x05"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 290, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 100, "left": 350, "attrs": { "color": "red" } }
+    ],
+    "connections": [
+      ["uno:13", "r1:1", "red", []],
+      ["r1:2", "led1:A", "orange", []],
+      ["led1:C", "uno:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Use inline assembly `sbi`/`cbi` to blink D12 (PB4, bit 4 on `0x04` and `0x05`) alongside D13 (bit 5).",
+    "acceptanceRules": ["Uses sbi/cbi bit 4 and bit 5", "500 ms blink"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Check the hexadecimal I/O address inside the loop's `sbi` and `cbi` instructions.",
+    "`0x04` is `DDRB` (direction); `0x05` is `PORTB` (output level).",
+    "Change `0x04` inside the `while(1)` loop to `0x05`. Practice: also blink bit 4 (D12)."
+  ],
+  "commonMistakes": ["Confusing DDRB I/O address 0x04 with PORTB 0x05", "Using volatile typo or invalid operand quotes in asm volatile"],
+  "leftPane": {
+    "questionPrompt": "Blink D13 at 500 ms intervals directly via inline AVR assembly (`sbi 0x05, 5` / `cbi 0x05, 5`).",
+    "terminalCards": [
+      { "partType": "wokwi-arduino-uno", "title": "AVR I/O Register Addresses", "physicalRule": "DDRB = I/O 0x04, PORTB = I/O 0x05. Bit 5 = D13, Bit 4 = D12.", "pins": ["13", "12", "GND.1"] }
+    ],
+    "steps": {
+      "theory": { "summary": "Inline AVR assembly emits direct `sbi`/`cbi` instructions at 62.5 ns per clock cycle.", "formula": "1 / 16 MHz = 62.5 ns" },
+      "calculate": { "prompt": "Duration of 1 clock cycle at 16 MHz in nanoseconds?", "expectedValue": 62.5, "unit": "ns", "tolerance": 0.5 },
+      "build": { "instructions": ["Wire D13 -> R220 -> LED -> GND.1.", "Set `0x04, 5`, then alternate `sbi 0x05, 5` and `cbi 0x05, 5`."] },
+      "measure": { "probePoints": ["uno:13", "uno:GND.1"], "expectedReadings": [{ "metric": "d13_period_ms", "min": 950, "max": 1050 }] },
+      "explain": { "prompt": "What is the difference between 0x04 and 0x05?", "keyConcepts": ["direction DDRB vs output PORTB"] },
+      "fixFault": { "faultDescription": "Loop executes `sbi 0x04, 5` instead of `0x05`, toggling pin direction while leaving output voltage 0 V.", "expectedDiagnosis": "Change loop `0x04` to `0x05`." },
+      "challenge": { "prompt": "Toggle bit 4 (D12) with `sbi 0x04, 4` / `sbi 0x05, 4` as well.", "acceptanceRules": ["Toggles bit 4 and bit 5 with sbi/cbi"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Check the hexadecimal I/O address inside the loop's `sbi` and `cbi` instructions.",
+      "`0x04` is `DDRB` (direction); `0x05` is `PORTB` (output level).",
+      "Change `0x04` inside the `while(1)` loop to `0x05`. Practice: also blink bit 4 (D12)."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Using DDRB 0x04 where PORTB 0x05 is required"] }
+  },
+  "rightPane": {
+    "defaultMode": "code",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 290, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 100, "left": 350, "attrs": { "color": "red" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["uno:13", "r1:1", "red", []],
+        ["r1:2", "led1:A", "orange", []],
+        ["led1:C", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "uno:13", "to": "r1:1", "color": "red", "fromPrompt": "Click Uno D13 (PB5)", "toPrompt": "Click r1:1", "why": "Drives LED from PORTB I/O address 0x05, bit 5." },
+        { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click led1:A", "why": "Limits current via 220 Ω resistor." },
+        { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click led1:C", "toPrompt": "Click Uno GND.1", "why": "Ground return." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 290, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 100, "left": 350, "attrs": { "color": "red" } }
+        ],
+        "connections": [
+          ["uno:13", "r1:1", "red", []],
+          ["r1:2", "led1:A", "orange", []],
+          ["led1:C", "uno:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "avr-assembly",
+      "variants": {
+        "avr-assembly": {
+          "filename": "inline_asm.c",
+          "starterCode": "#include <util/delay.h>\n\nint main() {\n  asm volatile(\"sbi 0x04, 5\");\n  while (1) {\n    // TODO: set bit 5 of PORTB (0x05) with sbi, wait 500ms, clear with cbi, wait 500ms\n  }\n}\n",
+          "solutionCode": "#include <util/delay.h>\n\nint main() {\n  asm volatile(\"sbi 0x04, 5\");\n  while (1) {\n    asm volatile(\"sbi 0x05, 5\"); _delay_ms(500);\n    asm volatile(\"cbi 0x05, 5\"); _delay_ms(500);\n  }\n}\n"
+        },
+        "bare-metal-c": {
+          "filename": "main.c",
+          "starterCode": "#include <util/delay.h>\nint main() { asm volatile(\"sbi 0x04, 5\"); }\n",
+          "solutionCode": "#include <util/delay.h>\n\nint main() {\n  asm volatile(\"sbi 0x04, 5\");\n  while (1) {\n    asm volatile(\"sbi 0x05, 5\"); _delay_ms(500);\n    asm volatile(\"cbi 0x05, 5\"); _delay_ms(500);\n  }\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "uno", "pin": "13", "state": "PWM_OR_TOGGLE" }]
+  }
+}
