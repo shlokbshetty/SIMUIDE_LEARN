@@ -1,9 +1,9 @@
 import { useCallback, useEffect } from 'react';
 import JSZip from 'jszip';
-import { useProjectStore, type CloudLink } from '../../project/projectStore';
-import { fromJSON, parseProject, PROJECT_FILE_EXTENSION, stringifyProject, toJSON, type LoadResult } from '../../project/serialize';
-import { loadCircuit, saveCircuit } from '../../api/circuits';
-import { downloadBlob, downloadText, fileNameFor, pickTextFile } from './browserFiles';
+import { useProjectStore, type CloudLink } from '../project/projectStore';
+import { fromJSON, parseProject, PROJECT_FILE_EXTENSION, stringifyProject, toJSON, type LoadResult } from '../project/serialize';
+import { loadCircuit, saveCircuit } from '../api/circuits';
+import { downloadBlob, downloadText, fileNameFor, pickTextFile } from '../lib/browserFiles';
 
 const AUTOSAVE_KEY = 'simuide-project';
 const CLOUD_LINK_KEY = 'simuide-cloud-link';

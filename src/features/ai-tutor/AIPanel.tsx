@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Code2, Mic, PanelRightClose, Play, Send, Undo2 } from 'lucide-react';
 import { useProjectStore } from '../../project/projectStore';
+import { applyAiCircuit, describeSupportedParts, type AiCircuitPatch } from './aiCircuit';
+import type { Part, Wire } from '../../project/types';
 import { useSimulationStore } from '../../store/simulationStore';
 import { checkCircuit } from '../../sim/engine';
 
 interface AIPanelProps {
   onBuild: () => void;
   onRun: () => void;
+  onShowCanvas: () => void;
   onShowSketch: (id: string) => void;
   collapsed: boolean;
   onToggleCollapse: () => void;
@@ -29,6 +32,12 @@ interface ChatMsg {
   role: 'assistant' | 'user';
   text: string;
   code?: string;
+  circuit?: AiCircuitPatch;
+}
+
+interface AiUndoState {
+  code?: { id: string; before: string; after: string };
+  circuit?: { beforeParts: Part[]; beforeWires: Wire[] };
 }
 
 function extractCppBlock(text: string): string | undefined {
@@ -36,13 +45,13 @@ function extractCppBlock(text: string): string | undefined {
   return m?.[1]?.trim() || undefined;
 }
 
-export function AIPanel({ onBuild, onRun, onShowSketch, collapsed, onToggleCollapse, darkMode = false }: AIPanelProps) {
+export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed, onToggleCollapse, darkMode = false }: AIPanelProps) {
   const dm = darkMode;
   const [geminiOnline, setGeminiOnline] = useState(false);
   const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
   const microphone = useRef<VoiceInput | null>(null);
   const [listening, setListening] = useState(false);
-  const [lastEdit, setLastEdit] = useState<{ id: string; before: string; after: string } | null>(null);
+  const [lastEdit, setLastEdit] = useState<AiUndoState | null>(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [messages, setMessages] = useState<ChatMsg[]>([
@@ -67,36 +76,66 @@ export function AIPanel({ onBuild, onRun, onShowSketch, collapsed, onToggleColla
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const say = (text: string) => setMessages(prev => [...prev, { role: 'assistant', text }]);
+  const say = (text: string) => setMessages((prev) => [...prev, { role: 'assistant', text }]);
 
-  const applyCodeToMain = (code: string) => {
+  const applyPatch = (circuit?: AiCircuitPatch, code?: string, switchTo: 'canvas' | 'code' = 'canvas') => {
     const store = useProjectStore.getState();
-    const main = store.files.find(f => f.id === store.mainFileId);
-    if (!main) return;
-    if (main.content !== code) {
-      setLastEdit({ id: main.id, before: main.content, after: code });
-      store.setFileContent(main.id, code);
+    const undo: AiUndoState = {};
+    const notes: string[] = [];
+
+    if (circuit) {
+      undo.circuit = { beforeParts: store.parts, beforeWires: store.wires };
+      const result = applyAiCircuit({ parts: store.parts, wires: store.wires }, circuit);
+      store.applyCircuitSnapshot(result.parts, result.wires);
+      useSimulationStore.getState().setProblems(checkCircuit(result.parts, result.wires));
+      if (result.warnings.length > 0) notes.push(`Notes: ${result.warnings.join(' ')}`);
+      window.dispatchEvent(new CustomEvent('simuide-reset-view'));
     }
-    onShowSketch(main.id);
+
+    if (code) {
+      const main = store.files.find((f) => f.id === store.mainFileId);
+      if (main && main.content !== code) {
+        undo.code = { id: main.id, before: main.content, after: code };
+        store.setFileContent(main.id, code);
+      }
+    }
+
+    if (undo.code || undo.circuit) setLastEdit(undo);
+    if (switchTo === 'code') {
+      const mainId = useProjectStore.getState().mainFileId;
+      onShowSketch(mainId);
+    } else {
+      onShowCanvas();
+    }
+    if (notes.length > 0) say(notes.join(' '));
   };
 
   const undoWrite = () => {
+    if (!lastEdit) return;
     const store = useProjectStore.getState();
-    const main = store.files.find(f => f.id === store.mainFileId);
-    if (!main || lastEdit?.id !== main.id || main.content !== lastEdit.after) {
-      say('Your sketch changed after my edit. I kept your latest version.');
-      return;
+    if (lastEdit.circuit) {
+      store.applyCircuitSnapshot(lastEdit.circuit.beforeParts, lastEdit.circuit.beforeWires);
     }
-    store.setFileContent(main.id, lastEdit.before);
+    if (lastEdit.code) {
+      const main = store.files.find((f) => f.id === store.mainFileId);
+      if (main && lastEdit.code.id === main.id && main.content === lastEdit.code.after) {
+        store.setFileContent(main.id, lastEdit.code.before);
+      } else if (main && lastEdit.code.id === main.id) {
+        say('Your sketch changed after my edit. Restored the circuit only and kept your latest code.');
+      }
+    }
     setLastEdit(null);
-    onShowSketch(main.id);
-    say('Restored your previous sketch.');
+    say(lastEdit.circuit && lastEdit.code ? 'Restored your previous circuit and sketch.' : lastEdit.circuit ? 'Restored your previous circuit.' : 'Restored your previous sketch.');
   };
 
   const sendPrompt = async (overrideText?: string) => {
     const q = (overrideText ?? input).trim();
     if (!q || sending || (listening && !overrideText)) return;
     setInput('');
+    const history = messages.slice(-10).map((m) => ({
+      role: m.role === 'user' ? 'user' : 'model',
+      text: m.text.slice(0, 400),
+    }));
     setMessages((prev) => [...prev, { role: 'user', text: q }]);
     setSending(true);
 
@@ -115,30 +154,48 @@ export function AIPanel({ onBuild, onRun, onShowSketch, collapsed, onToggleColla
             question: q,
             lessonId: 'sandbox',
             lessonTitle: store.name || 'Free Sandbox',
-            board: store.parts.some((p) => p.type === 'esp32') ? 'wokwi-esp32-devkit-v1' : 'wokwi-arduino-uno',
+            board: 'wokwi-arduino-uno',
             language: 'arduino-cpp',
+            parts: store.parts.map((p) => ({ id: p.id, label: p.label, type: p.type, x: p.x, y: p.y, rotation: p.rotation, attrs: p.attrs })),
+            wires: store.wires.map((w) => ({ id: w.id, from: w.from, to: w.to })),
             pinPlan: store.wires.map((w) => `${w.from.partId}:${w.from.pin} -> ${w.to.partId}:${w.to.pin}`),
+            supportedParts: describeSupportedParts(),
             wiringSummary: allProblems.map((p) => ({ level: p.level, message: p.message })),
             code: main?.content || '',
+            history,
           }),
         });
         const data = await resp.json().catch(() => ({}));
         const replyText = data?.text || data?.answer;
         if (resp.ok && replyText) {
           const code = typeof data.code === 'string' && data.code.trim() ? data.code : extractCppBlock(replyText);
+          const circuit: AiCircuitPatch | undefined = data.circuit && typeof data.circuit === 'object' ? data.circuit : undefined;
           const latest = useProjectStore.getState();
-          const currentFile = latest.files.find(f => f.id === latest.mainFileId);
-          const writing = data.action === 'write_code' || data.action === 'write_and_run';
-          if (currentFile !== main || store.parts !== latest.parts || store.wires !== latest.wires) {
+          const currentFile = latest.files.find((f) => f.id === latest.mainFileId);
+          const action = data.action as string | null;
+          const isCircuitAction = action === 'build_circuit' || action === 'edit_circuit' || action === 'build_and_run';
+          const isCodeAction = action === 'write_code' || action === 'write_and_run';
+
+          if ((isCircuitAction || isCodeAction) && (currentFile !== main || store.parts !== latest.parts || store.wires !== latest.wires)) {
             say('The circuit or sketch changed while I was working. Ask again to use the latest version.');
-          } else if (writing && code && main) {
-            applyCodeToMain(code);
+          } else if (action === 'build_and_run') {
+            applyPatch(circuit, code, 'canvas');
             say(replyText);
-            if (data.action === 'write_and_run') onRun();
-          } else if (writing) {
+            onRun();
+          } else if (isCircuitAction && circuit) {
+            applyPatch(circuit, code, 'canvas');
+            say(replyText);
+          } else if (isCodeAction && code && main) {
+            applyPatch(undefined, code, 'code');
+            say(replyText);
+            if (action === 'write_and_run') onRun();
+          } else if (action === 'run_code') {
+            say(replyText);
+            onRun();
+          } else if (isCodeAction) {
             say('I did not receive a complete sketch. Your editor is unchanged.');
           } else {
-            setMessages(prev => [...prev, { role: 'assistant', text: replyText, code }]);
+            setMessages((prev) => [...prev, { role: 'assistant', text: replyText, code, circuit }]);
           }
           setSending(false);
           return;
@@ -148,13 +205,12 @@ export function AIPanel({ onBuild, onRun, onShowSketch, collapsed, onToggleColla
       }
     }
 
-    // Honest local circuit summary when Gemini API key is not configured
     const summary = store.parts.length === 0
       ? 'No parts on canvas yet. Select or drag Arduino Uno, an LED, and a resistor from Components on the left.'
       : allProblems.length > 0
         ? `Circuit notes (${allProblems.length}): ${allProblems.map((p) => p.message).join(' ')}`
         : `${store.parts.length} parts and ${store.wires.length} wires. The wiring check found no faults.` +
-          (geminiOnline ? ' I couldn’t reach Gemini just now.' : ' Local mode checks wiring. Connect Gemini to generate code.');
+          (geminiOnline ? ' I couldn’t reach Gemini just now.' : ' Local mode checks wiring. Connect Gemini to build circuits and generate code.');
     setMessages((prev) => [...prev, { role: 'assistant', text: summary }]);
     setSending(false);
   };
@@ -177,11 +233,11 @@ export function AIPanel({ onBuild, onRun, onShowSketch, collapsed, onToggleColla
     const voice = new Recognition();
     voice.lang = navigator.language || 'en-US';
     microphone.current = voice;
-    voice.onresult = e => {
+    voice.onresult = (e) => {
       const transcript = e.results[0]?.[0]?.transcript.trim();
       if (transcript && microphone.current === voice) void sendPrompt(transcript);
     };
-    voice.onerror = e => {
+    voice.onerror = (e) => {
       if (e.error !== 'aborted') say('I could not hear you. Check microphone access or type your request.');
     };
     voice.onend = () => {
@@ -230,23 +286,24 @@ export function AIPanel({ onBuild, onRun, onShowSketch, collapsed, onToggleColla
               : (dm ? 'bg-[#181b20] border-white/10 mr-3' : 'bg-white border-[#e1e3e2] mr-3 text-[#191e25]')
           }`}>
             <p className="whitespace-pre-wrap">{m.text}</p>
-            {m.code && (
+            {(m.code || m.circuit) && (
               <button
-                onClick={() => applyCodeToMain(m.code!)}
+                onClick={() => applyPatch(m.circuit, m.code, m.circuit ? 'canvas' : 'code')}
                 className="mt-2 inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold bg-[#c84b14] text-white hover:bg-[#ae3f0f]"
               >
-                <Play size={11} /> Apply code to sketch
+                <Play size={11} />
+                {m.circuit && m.code ? 'Apply circuit & code' : m.circuit ? 'Apply circuit' : 'Apply code to sketch'}
               </button>
             )}
           </div>
         ))}
-        {sending && <p role="status">Checking your circuit…</p>}
+        {sending && <p role="status">Working on your circuit…</p>}
         <div ref={endRef} />
       </div>
 
       <div className={`p-3 border-t space-y-2.5 ${dm ? 'border-white/10 bg-[#181b20]' : 'border-[#e1e3e2] bg-white'}`}>
         <div className="flex flex-wrap gap-1.5">
-          {['Check wiring', 'Explain circuit', ...(geminiOnline ? ['Write code'] : [])].map((q) => (
+          {['Check wiring', 'Explain circuit', ...(geminiOnline ? ['Build blink circuit', 'Write code'] : [])].map((q) => (
             <button
               key={q} disabled={listening || sending}
               onClick={() => sendPrompt(q)}
@@ -264,11 +321,11 @@ export function AIPanel({ onBuild, onRun, onShowSketch, collapsed, onToggleColla
             aria-label="Ask Pico"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={listening ? "Listening…" : "Ask about wiring or code…"}
+            placeholder={listening ? 'Listening…' : 'Ask about wiring or code…'}
             className={`flex-1 rounded-md px-2.5 py-1.5 text-[12px] border outline-none focus:border-[#c84b14] ${dm ? 'bg-[#252a32] border-white/10 text-white placeholder-[#64748b]' : 'bg-[#fcfcfa] border-[#d0d5d3] text-[#191e25] placeholder-[#94a3b8]'}`}
           />
           <button type="button" className="studio-tool" aria-pressed={listening} disabled={sending}
-            title={listening ? "Cancel voice input" : "Ask Pico by voice"} onClick={listen}>
+            title={listening ? 'Cancel voice input' : 'Ask Pico by voice'} onClick={listen}>
             <Mic />
           </button>
           <button
@@ -281,7 +338,7 @@ export function AIPanel({ onBuild, onRun, onShowSketch, collapsed, onToggleColla
           </button>
         </form>
         {lastEdit && (
-          <button type="button" className="studio-tool" onClick={undoWrite}><Undo2 /> Undo AI write</button>
+          <button type="button" className="studio-tool" onClick={undoWrite}><Undo2 /> Undo AI edit</button>
         )}
         <button
           onClick={onBuild}

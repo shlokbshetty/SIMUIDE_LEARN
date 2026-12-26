@@ -1,7 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { X, ChevronDown } from "lucide-react";
-import { OpenTab } from "./arduinoData";
-import { EXAMPLE_SKETCHES, type ExampleSketch } from "../../../project/examples";
+import { OpenTab } from "./types";
+import { EXAMPLE_SKETCHES, type ExampleSketch } from "../../project/examples";
 
 // Monaco is large, so it loads when the editor is first opened.
 const CodeEditor = lazy(() => import("./CodeEditor"));

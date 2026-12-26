@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import type React from 'react';
-import { useProjectStore } from '../../project/projectStore';
+import { useProjectStore } from '../project/projectStore';
 
 export type ActiveView = 'simulation' | 'code-editor';
 

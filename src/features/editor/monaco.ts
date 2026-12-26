@@ -28,7 +28,7 @@ import "monaco-editor/features/smartSelect/register";
 import "monaco-editor/features/suggest/register";
 import "monaco-editor/features/wordHighlighter/register";
 import "monaco-editor/features/wordOperations/register";
-import { useProjectStore } from "../../../project/projectStore";
+import { useProjectStore } from "../../project/projectStore";
 
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 loader.config({ monaco });

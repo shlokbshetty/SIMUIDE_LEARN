@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
-import { useArduinoStore } from '../../store/arduinoStore';
-import { useSimulationStore } from '../../store/simulationStore';
-import { sketchFilesForBuild, useProjectStore } from '../../project/projectStore';
-import { checkCircuit } from '../../sim/engine';
+import { useArduinoStore } from '../store/arduinoStore';
+import { useSimulationStore } from '../store/simulationStore';
+import { sketchFilesForBuild, useProjectStore } from '../project/projectStore';
+import { checkCircuit } from '../sim/engine';
 
 interface BuildUi {
   report: (msg: string) => void;

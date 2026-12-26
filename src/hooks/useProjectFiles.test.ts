@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useProjectStore } from '../../project/projectStore';
+import { useProjectStore } from '../project/projectStore';
 import { saveProjectToCloud } from './useProjectFiles';
 
 const store = () => useProjectStore.getState();

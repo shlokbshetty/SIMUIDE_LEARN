@@ -35,6 +35,7 @@ export interface ProjectState extends Project {
   removeParts: (ids: string[]) => void;
   addWire: (from: PinRef, to: PinRef, color: string) => Wire | null;
   removeWires: (ids: string[]) => void;
+  applyCircuitSnapshot: (parts: Part[], wires: Wire[]) => void;
   clearCircuit: () => void;
 
   // Selection and clipboard
@@ -162,6 +163,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const gone = new Set(ids);
       commit({ wires: get().wires.filter((w) => !gone.has(w.id)) });
     },
+
+    applyCircuitSnapshot: (parts, wires) => commit({ parts, wires }, { selectedIds: [] }),
 
     clearCircuit: () => commit({ parts: [], wires: [] }, { selectedIds: [] }),
 

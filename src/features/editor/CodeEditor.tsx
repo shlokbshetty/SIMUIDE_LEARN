@@ -1,6 +1,6 @@
 import { useState } from "react";
 import MonacoEditor, { type OnMount } from "@monaco-editor/react";
-import type { OpenTab } from "./arduinoData";
+import type { OpenTab } from "./types";
 import { modelPath } from "./monaco";
 
 const LANGUAGES: Record<string, { id: string; label: string }> = {
