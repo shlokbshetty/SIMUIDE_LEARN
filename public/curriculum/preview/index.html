@@ -3458,7 +3458,7 @@
         addTutorMessage("tutor", reply.text);
       });
 
-      function applyAiWriteCode() {
+      function applyAiWriteCode(customCode = null) {
         const lesson = currentLesson();
         if (state.activeStep === "challenge") {
           addTutorMessage("tutor", "Write-code assist is locked during Step 7 Challenge so you solve the variation yourself.", "fail");
@@ -3467,7 +3467,9 @@
         const editKey = `${lesson.id}::${state.activeLang}`;
         if (!state.codeUndoStack[editKey]) state.codeUndoStack[editKey] = [];
         state.codeUndoStack[editKey].push(el.codeEditor.value);
-        const sol = lesson.solutionCode || lesson.rightPane.code.variants[state.activeLang]?.solutionCode || "";
+        const sol = (typeof customCode === "string" && customCode.trim())
+          ? customCode
+          : (lesson.solutionCode || lesson.rightPane.code.variants[state.activeLang]?.solutionCode || "");
         el.codeEditor.value = sol;
         store.codeByKey[editKey] = sol;
         SimuEngine.saveProgressStore(store);
@@ -3510,6 +3512,7 @@
         const reply = await tutor.explainAsync({
           lesson,
           question: q,
+          language: state.activeLang,
           checkerResult: net,
           compilerDiagnostics: state.diagnostics,
           code: el.codeEditor.value,
@@ -3521,7 +3524,10 @@
           faultPlanted: state.faultPlanted
         });
         if (reply.action === "write_code") {
-          applyAiWriteCode();
+          applyAiWriteCode(reply.code || null);
+        } else if (reply.action === "write_and_run") {
+          applyAiWriteCode(reply.code || null);
+          runFullVerifyAndExecute();
         } else if (reply.action === "guide") {
           startTutorial();
         } else if (reply.action === "check" || reply.action === "run_code") {
@@ -3534,7 +3540,7 @@
           state.hintsShown += 1;
           renderTerminalsAndHints(lesson);
         }
-        addTutorMessage("tutor", reply.text, reply.action === "write_code" ? "pass" : "");
+        addTutorMessage("tutor", reply.text, (reply.action === "write_code" || reply.action === "write_and_run") ? "pass" : "");
         const face = el.pet?.querySelector(".pico");
         const dockTv = document.querySelector(".dock-tv");
         if (face && globalThis.Pico) Pico.react(face, "talk");

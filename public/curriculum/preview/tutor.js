@@ -219,9 +219,12 @@
       return guiding ? {text: "I’ll pause here. Ask me to guide you again when you’re ready.", action: "stop"}
         : {text: "The wiring guide is already off."};
     }
-    if (/\b(write|insert|fill|type|put|generate)\b.*\b(the\s+)?(code|sketch|firmware|program)\b/.test(q)) {
+    if (/\b(write|insert|fill|type|put|generate|create|give me|code this|complete|fix my)\b.*\b(the\s+)?(code|sketch|firmware|program|loop|setup|solution)\b|\bcode this for me\b/.test(q)) {
       if (stepIndex === 6) {
         return {text: "Write-code assist is locked during Step 7 Challenge so you solve the variation yourself."};
+      }
+      if (/\b(and\s+run|then\s+run|compile|execute|test\s+it)\b/.test(q)) {
+        return {text: "I wrote the firmware into the editor and started compiling and running it in avr8js.", action: "write_and_run"};
       }
       return {text: "I wrote the lesson firmware into the editor (Undo available). Click Run to compile and test it in avr8js.", action: "write_code"};
     }

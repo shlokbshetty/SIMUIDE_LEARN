@@ -24,8 +24,7 @@ export function createHttpCompiler({ baseUrl = "" } = {}) {
     },
     async health() {
       try {
-        let resp = await fetch(`${baseUrl}/api/learn/health`);
-        if (resp.status === 404) resp = await fetch(`${baseUrl}/api/health`);
+        let resp = await fetch(`${baseUrl}/api/learn/health`); if (resp.status === 404) resp = await fetch(`${baseUrl}/api/health`);
         if (!resp.ok) return { ok: false, arduinoCli: false };
         return resp.json();
       } catch {
@@ -84,8 +83,7 @@ export function createLocalTutor({ endpoint = "/api/tutor" } = {}) {
     get statusLabel() { return geminiConfigured ? `Gemini AI tutor (${geminiModel || "online"})` : "AI tutor not connected (local)"; },
     async syncHealth(baseUrl = "") {
       try {
-        let resp = await fetch(`${baseUrl}/api/learn/health`);
-        if (resp.status === 404) resp = await fetch(`${baseUrl}/api/health`);
+        let resp = await fetch(`${baseUrl}/api/learn/health`); if (resp.status === 404) resp = await fetch(`${baseUrl}/api/health`);
         if (!resp.ok) return { configured: false };
         const data = await resp.json();
         geminiConfigured = Boolean(data?.gemini?.configured);
@@ -120,6 +118,9 @@ export function createLocalTutor({ endpoint = "/api/tutor" } = {}) {
             question: payload.question,
             lessonId: payload.lesson?.id,
             lessonTitle: payload.lesson?.title,
+            board: payload.lesson?.board,
+            language: payload.language || payload.lesson?.rightPane?.code?.defaultLanguage,
+            pinPlan: (payload.wiringSteps || []).map((w) => `${w.from} -> ${w.to}`),
             stepIndex: payload.stepIndex,
             faultPlanted: payload.faultPlanted,
             wiringSummary: payload.checkerResult?.diagnostics?.slice(0, 3) || [],
@@ -132,7 +133,12 @@ export function createLocalTutor({ endpoint = "/api/tutor" } = {}) {
         }
         const data = await resp.json();
         if (data?.ok && data?.text) {
-          return { text: data.text, action: data.action || undefined, source: "gemini" };
+          return {
+            text: data.text,
+            action: data.action || undefined,
+            code: typeof data.code === "string" && data.code.trim() ? data.code : undefined,
+            source: "gemini"
+          };
         }
       } catch {}
       return { ...this.explain(payload), source: "local" };

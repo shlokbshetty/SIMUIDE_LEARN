@@ -94,6 +94,8 @@ test("answers use lesson-specific wiring, component polarity and GPIO numbers", 
   const reg = context(lessons.find(l => l.id === "m7-l1-port-registers"));
   assert.match(reply("What languages can I use?", reg).text, /Bare-Metal C|Arduino C\+\+/i);
   assert.equal(reply("Write the code for me", blink).action, "write_code");
+  assert.equal(reply("code this for me", blink).action, "write_code");
+  assert.equal(reply("write the code and run it", blink).action, "write_and_run");
   assert.equal(reply("Write the code", {...blink, stepIndex: 6}).action, undefined);
 });
 

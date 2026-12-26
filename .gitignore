@@ -144,3 +144,10 @@ vite.config.ts.timestamp-*
 
 # Binaries and archives
 *.zip
+
+# Local-only planning docs, notes, and curriculum markdown drafts
+curriculum/**/*.md
+SimuIDE code review keep or rebuild.md
+STATUS-REPORT.md
+message-1.txt
+

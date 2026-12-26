@@ -394,21 +394,25 @@ export async function requestGeminiTutor(body = {}) {
     return { status: 503, payload: { ok: false, configured: false, reason: "GEMINI_API_KEY is not configured on the local compiler server." } };
   }
   const systemPrompt = [
-    "You are Pico, a concise electronics & embedded C lab tutor in SimuIDE Learn.",
+    "You are Pico, an agentic electronics and embedded C/Arduino lab tutor in SimuIDE Learn.",
     "Never claim a circuit passes unless the deterministic wiring checker and avr8js simulator agree.",
-    "Keep answers short (2-4 plain sentences, clear engineering terms).",
-    "Reply ONLY with valid JSON: {\"text\": string, \"action\": null|\"guide\"|\"check\"|\"code\"|\"write_code\"|\"hint\"}.",
-    "Use action=\"write_code\" ONLY when the user explicitly asks you to write/insert the code into the editor."
+    "Keep prose short (2-4 plain sentences, clear engineering terms).",
+    "Reply ONLY with valid JSON: {\"text\": string, \"action\": null|\"guide\"|\"check\"|\"run_code\"|\"code\"|\"write_code\"|\"write_and_run\"|\"hint\"|\"stop\", \"code\": null|string}.",
+    "When the student asks (by voice or text) to write, generate, edit, or fix code for their current board/pins, set action=\"write_code\" (or \"write_and_run\" if they also asked to run/compile/test it) and return complete, compilable source in \"code\".",
+    "Respect stepIndex===6 (Challenge mode): refuse write_code/write_and_run and set action=\"hint\" instead."
   ].join(" ");
   const userPrompt = JSON.stringify({
     question: body.question || "",
     lessonId: body.lessonId || "",
     lessonTitle: body.lessonTitle || "",
+    board: body.board || "wokwi-arduino-uno",
+    language: body.language || "arduino-cpp",
+    pinPlan: Array.isArray(body.pinPlan) ? body.pinPlan.slice(0, 12) : [],
     stepIndex: body.stepIndex ?? 0,
     faultPlanted: Boolean(body.faultPlanted),
     wiringDiagnostics: body.wiringSummary || [],
     compilerDiagnostics: body.compilerDiagnostics || [],
-    codeSnippet: String(body.code || "").slice(0, 1500)
+    codeSnippet: String(body.code || "").slice(0, 2500)
   });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
@@ -430,10 +434,11 @@ export async function requestGeminiTutor(body = {}) {
     const json = await apiResp.json();
     const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
     let parsed;
-    try { parsed = JSON.parse(rawText); } catch { parsed = { text: rawText, action: null }; }
-    const allowedActions = new Set(["guide", "check", "code", "write_code", "hint", "stop"]);
+    try { parsed = JSON.parse(rawText); } catch { parsed = { text: rawText, action: null, code: null }; }
+    const allowedActions = new Set(["guide", "check", "run_code", "code", "write_code", "write_and_run", "hint", "stop"]);
     const action = allowedActions.has(parsed.action) ? parsed.action : null;
-    return { status: 200, payload: { ok: true, configured: true, text: String(parsed.text || ""), action } };
+    const generatedCode = typeof parsed.code === "string" && parsed.code.trim() ? parsed.code.slice(0, 16384) : null;
+    return { status: 200, payload: { ok: true, configured: true, text: String(parsed.text || ""), action, code: generatedCode } };
   } catch (err) {
     return { status: 502, payload: { ok: false, configured: true, reason: err.message } };
   } finally {
