@@ -55,6 +55,8 @@ let index = 0;
 function showAnswer() {
   const part = parts[index];
   const answer = answers.get(part.id);
+  // Leave room for the LED polarity labels after the learner answers.
+  view.querySelector('.drag-hint').hidden = part.id === 'led' && answers.has(part.id);
   buttons.forEach((button, i) => {
     button.setAttribute('aria-pressed', String(i === answer));
     button.toggleAttribute('data-correct', i === answer && i === part.correct);
@@ -65,7 +67,6 @@ function showAnswer() {
 function select(next) {
   index = next;
   const part = parts[index];
-  document.querySelector('#partNumber').textContent = `0${index + 1} / 0${parts.length}`;
   document.querySelector('#partName').textContent = `${part.title}, ${index + 1} of ${parts.length}. `;
   prompt.textContent = part.question;
   buttons.forEach((button, i) => { button.textContent = part.choices[i]; });

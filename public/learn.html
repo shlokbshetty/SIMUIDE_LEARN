@@ -108,10 +108,7 @@
           <div id="partView" tabindex="0" role="group" aria-label="Explore parts" aria-describedby="partHint">
             <canvas id="partPhoto" aria-hidden="true"></canvas>
             <canvas id="partLens" aria-hidden="true" hidden></canvas>
-            <div class="part-meta" aria-hidden="true">
-              <span id="partNumber"></span>
-              <span class="drag-hint"><svg class="icon" viewBox="0 0 24 24"><path d="M2 12h20m-5-5 5 5-5 5M7 7l-5 5 5 5"/></svg>Drag to explore</span>
-            </div>
+            <span class="drag-hint" aria-hidden="true">Drag to explore</span>
             <span class="visually-hidden" id="partHint">Drag left or right, or use the arrow keys to explore four parts.</span>
             <button type="button" id="prevPart" aria-label="Previous part"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
             <button type="button" id="nextPart" aria-label="Next part"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
