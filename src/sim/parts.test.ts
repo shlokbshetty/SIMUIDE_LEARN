@@ -94,6 +94,21 @@ describe('battery, capacitor, and relay', () => {
     expect(view.leds[led.id]).toBeGreaterThan(0.5);
   });
 
+  it('follows value edits while running', () => {
+    const bat = part('battery', { voltage: '9' });
+    const r = part('resistor', { value: '1000' });
+    const led = part('led');
+    const wires = [wire(bat, '+', r, '1'), wire(r, '2', led, 'A'), wire(led, 'C', bat, '-')];
+    const engine = engineFor([bat, r, led], wires);
+    const before = engine.step(1).leds[led.id];
+    const dimmer = { ...r, attrs: { value: '4700' } };
+    engine.setCircuit([bat, dimmer, led], wires);
+    const dimmed = engine.step(1).leds[led.id];
+    expect(dimmed).toBeLessThan(before);
+    engine.setCircuit([{ ...bat, attrs: { voltage: '3' } }, dimmer, led], wires);
+    expect(engine.step(1).leds[led.id]).toBeLessThan(dimmed);
+  });
+
   it('treats a capacitor as open-circuit at DC steady state', () => {
     const uno = part('arduino-uno');
     const cap = part('capacitor');

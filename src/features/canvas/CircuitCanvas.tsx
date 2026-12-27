@@ -2,8 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useProjectStore } from '../../project/projectStore';
 import type { Part } from '../../project/types';
 import { PartView } from './PartView';
-import { ValueEditor, EDITABLE_ATTRS } from './ValueEditor';
-import { ReadingEditor, READINGS } from './ReadingEditor';
+import { drawerSide, PartInspector } from './PartInspector';
 import { CanvasPin, findNearestPin, partPins, pinPosition, recordTypePins, rotatedPartBounds, wireColorFor } from './pins';
 import { Rect, routeWire } from './wireRouting';
 import { partsInRect, rectBetween } from './arrange';
@@ -27,6 +26,9 @@ interface CircuitCanvasProps {
   onStatusChange: (msg: string) => void;
   onCoordinatesChange: (coords: { x: number; y: number }) => void;
   onPlaced: (part: Part) => void;
+  /** Whether the property drawer shows for the selected part. */
+  inspectorOpen: boolean;
+  onInspectorOpenChange: (open: boolean) => void;
   /** Runs a menu action by its label. */
   onAction: (action: string) => void;
 }
@@ -40,7 +42,7 @@ const VIRTUAL_H = 1800;
 const VIRTUAL_MIN_X = -200;
 const VIRTUAL_MIN_Y = -200;
 
-interface DragState { ids: string[]; startX: number; startY: number; dx: number; dy: number; moved: boolean; }
+interface DragState { ids: string[]; startX: number; startY: number; dx: number; dy: number; moved: boolean; /** The property drawer was already showing. */ inspecting: boolean; }
 
 /** A selection box being drawn, in canvas coordinates so zoom and pan don't disturb it. */
 interface Marquee {
@@ -76,7 +78,7 @@ function partRect(p: Part, dx = 0, dy = 0): Rect {
 
 export function CircuitCanvas({
   activeTool, zoom, placeType, showGrid, snapToGrid, darkMode,
-  onZoomChange, onStatusChange, onCoordinatesChange, onPlaced, onAction,
+  onZoomChange, onStatusChange, onCoordinatesChange, onPlaced, inspectorOpen, onInspectorOpenChange, onAction,
 }: CircuitCanvasProps) {
   const parts = useProjectStore((s) => s.parts);
   const wires = useProjectStore((s) => s.wires);
@@ -95,7 +97,7 @@ export function CircuitCanvas({
   const [redProbe, setRedProbe] = useState<ProbeTarget | null>(null);
   const [blackProbe, setBlackProbe] = useState<ProbeTarget | null>(null);
   const [nextProbe, setNextProbe] = useState<'red' | 'black'>('red');
-  const [editing, setEditing] = useState<{ id: string; x: number; y: number } | null>(null);
+  const inspectorRef = useRef<HTMLElement>(null);
   const [containerSize, setContainerSize] = useState({ width: 800, height: 600 });
   const scrollDrag = useRef<{ axis: 'h' | 'v'; startMouse: number; startPan: number } | null>(null);
   const scale = zoom / 100;
@@ -331,7 +333,6 @@ export function CircuitCanvas({
   }, [marquee, marqueeSelection, toCanvas, actions, onStatusChange]);
 
   const handleCanvasClick = useCallback((e: React.MouseEvent) => {
-    if (editing) { setEditing(null); return; }
     if (justDragged.current) { justDragged.current = false; return; }
     if (activeTool === 'probe') {
       const nearest = findNearestPin(toCanvas(e.clientX, e.clientY), allPins());
@@ -373,7 +374,7 @@ export function CircuitCanvas({
       return;
     }
     if (activeTool === 'select' && !addsToSelection(e)) actions().clearSelection();
-  }, [editing, activeTool, toCanvas, allPins, wireStart, finishWire, onStatusChange, placeType, actions, onPlaced, nextProbe]);
+  }, [activeTool, toCanvas, allPins, wireStart, finishWire, onStatusChange, placeType, actions, onPlaced, nextProbe]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -383,11 +384,6 @@ export function CircuitCanvas({
       else cancelWire('Wire drawing cancelled');
     }
   }, [activeTool, wireStart, toCanvas, allPins, finishWire, cancelWire]);
-
-  const openEditor = useCallback((id: string, e: React.MouseEvent) => {
-    const rect = containerRef.current?.getBoundingClientRect();
-    if (rect) setEditing({ id, x: e.clientX - rect.left, y: e.clientY - rect.top });
-  }, []);
 
   const handlePartClick = useCallback((id: string, e: React.MouseEvent) => {
     if (justDragged.current) { justDragged.current = false; return; }
@@ -404,17 +400,14 @@ export function CircuitCanvas({
       return;
     }
     actions().select([id]);
-    if (isSimulating && activeTool === 'select') {
-      if (part.type === 'pir') {
-        useSimulationStore.getState().setInput(id, 1, 'motion');
-        onStatusChange(`${part.label}: motion detected`);
-        return;
-      }
-      if (READINGS[part.type]) openEditor(id, e);
+    if (isSimulating && activeTool === 'select' && part.type === 'pir') {
+      useSimulationStore.getState().setInput(id, 1, 'motion');
+      onStatusChange(`${part.label}: motion detected`);
+      return;
     }
-    const hint = READINGS[part.type] ? ' · Right-click to change what it senses' : part.type === 'pir' ? ' · Click it while simulating to trigger it' : '';
+    const hint = !inspectorOpen ? ' · Right-click to edit its properties' : part.type === 'pir' ? ' · Click it while simulating to trigger it' : '';
     onStatusChange(`Selected ${part.label} (${part.type})${hint}`);
-  }, [activeTool, actions, onStatusChange, isSimulating, openEditor]);
+  }, [activeTool, actions, onStatusChange, isSimulating, inspectorOpen]);
 
   const handlePartMouseDown = useCallback((id: string, e: React.MouseEvent) => {
     if (activeTool !== 'select' || e.button !== 0) return;
@@ -427,13 +420,20 @@ export function CircuitCanvas({
       if (!addsToSelection(e)) actions().select(ids);
     }
     const raw = toCanvas(e.clientX, e.clientY);
-    setDrag({ ids, startX: raw.x, startY: raw.y, dx: 0, dy: 0, moved: false });
-  }, [activeTool, actions, toCanvas]);
+    setDrag({ ids, startX: raw.x, startY: raw.y, dx: 0, dy: 0, moved: false, inspecting: inspectorOpen && sel.length === 1 });
+  }, [activeTool, actions, toCanvas, inspectorOpen]);
 
-  const handlePartContextMenu = useCallback((id: string, e: React.MouseEvent) => {
-    const part = actions().parts.find((p) => p.id === id);
-    if (part && (EDITABLE_ATTRS[part.type] || READINGS[part.type])) openEditor(id, e);
-  }, [actions, openEditor]);
+  const handlePartContextMenu = useCallback((id: string) => {
+    if (activeTool !== 'select' && activeTool !== 'pan') return;
+    actions().select([id]);
+    onInspectorOpenChange(true);
+    // Once the drawer is on screen.
+    requestAnimationFrame(() => {
+      const field = inspectorRef.current?.querySelector<HTMLInputElement>('[data-value-field]');
+      field?.focus();
+      if (field?.type === 'text') field.select();
+    });
+  }, [activeTool, actions, onInspectorOpenChange]);
 
   const handleWireClick = useCallback((wireId: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -517,7 +517,10 @@ export function CircuitCanvas({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [wires, partById, parts, offsetOf, pinsVersion]);
 
-  const editingPart = editing ? partById.get(editing.id) : undefined;
+  // On a first press the drawer waits for the button to be let go, or it could open under the mouse and take the click.
+  const inspectedPart = inspectorOpen && (activeTool === 'select' || activeTool === 'pan') && selectedIds.length === 1
+    && !marquee?.drawn && (!drag || (drag.inspecting && !drag.moved)) ? partById.get(selectedIds[0]) : undefined;
+  const inspectedRect = inspectedPart && partRect(inspectedPart);
 
   const trackW = containerSize.width - SCROLLBAR_SIZE;
   const trackH = containerSize.height - SCROLLBAR_SIZE;
@@ -557,12 +560,34 @@ export function CircuitCanvas({
       {activeTool === 'select' && selectedIds.length > 1 && !marquee?.drawn && !drag?.moved && (
         <SelectionBar count={selectedIds.length} darkMode={darkMode} onAction={onAction} />
       )}
+      {inspectedPart && inspectedRect && (
+        <PartInspector
+          ref={inspectorRef}
+          part={inspectedPart}
+          parts={parts}
+          side={drawerSide(pan.x + inspectedRect.x * scale, pan.x + (inspectedRect.x + inspectedRect.w) * scale, containerSize.width)}
+          belowButton={isSimulating}
+          onClose={() => {
+            onInspectorOpenChange(false);
+            onStatusChange('Right-click a part to edit its properties');
+          }}
+          onEdit={(edit, summary, gesture) => {
+            actions().editPart(inspectedPart.id, edit, gesture);
+            onStatusChange(summary);
+          }}
+        />
+      )}
       <div
         id="circuit-canvas-container"
         ref={containerRef}
         className={`flex-1 overflow-hidden relative ${cursorClass}`}
         onMouseMove={handleMouseMove}
-        onMouseDownCapture={() => { justDragged.current = false; }}
+        onMouseDownCapture={() => {
+          justDragged.current = false;
+          // Apply what is being typed before the press changes the selection.
+          const focused = document.activeElement;
+          if (focused instanceof HTMLElement && inspectorRef.current?.contains(focused)) focused.blur();
+        }}
         onMouseDown={handleMouseDown}
         onMouseUp={handleMouseUp}
         onMouseLeave={endDrag}
@@ -730,36 +755,6 @@ export function CircuitCanvas({
             </div>
           );
         })()}
-
-        {editing && editingPart && READINGS[editingPart.type] && (
-          <ReadingEditor
-            key={editing.id}
-            part={editingPart}
-            x={Math.max(0, Math.min(editing.x, trackW - 230))}
-            y={Math.max(0, Math.min(editing.y, trackH - (45 + 45 * READINGS[editingPart.type].length)))}
-            darkMode={darkMode}
-            onClose={() => setEditing(null)}
-            onApply={(attrs, summary) => {
-              actions().setPartAttrs(editingPart.id, attrs);
-              onStatusChange(summary);
-            }}
-          />
-        )}
-        {editing && editingPart && EDITABLE_ATTRS[editingPart.type] && (
-          <ValueEditor
-            key={editing.id}
-            part={editingPart}
-            x={editing.x}
-            y={editing.y}
-            darkMode={darkMode}
-            onClose={() => setEditing(null)}
-            onApply={(attrs, summary) => {
-              actions().setPartAttrs(editingPart.id, attrs);
-              onStatusChange(summary);
-              setEditing(null);
-            }}
-          />
-        )}
 
         {parts.length === 0 && (
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">

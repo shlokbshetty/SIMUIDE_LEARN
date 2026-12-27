@@ -54,6 +54,7 @@ export default function App() {
   const [aiPanelCollapsed, setAiPanelCollapsed] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
   const [snapToGrid, setSnapToGrid] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
   const [partsPanelOpen, setPartsPanelOpen] = useState(() => window.innerWidth >= 820);
   const [filesOpen, setFilesOpen] = useState(() => window.innerWidth >= 820);
   useEffect(() => {
@@ -496,6 +497,8 @@ export default function App() {
                 onStatusChange={setStatusMessage}
                 onCoordinatesChange={setCoordinates}
                 onPlaced={handlePlaced}
+                inspectorOpen={inspectorOpen}
+                onInspectorOpenChange={setInspectorOpen}
                 onAction={handleMenuAction}
               />
               {simError && (

@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { useProjectStore, type CloudLink } from '../project/projectStore';
 import { fromJSON, parseProject, PROJECT_FILE_EXTENSION, stringifyProject, toJSON, type LoadResult } from '../project/serialize';
 import { exportSpiceNetlist } from '../project/netlistExport';
+import { describeValue } from '../features/canvas/partProperties';
 import { loadCircuit, loadSharedCircuit, saveCircuit, shareCircuit } from '../api/circuits';
 import { downloadBlob, downloadText, fileNameFor, pickTextFile } from '../lib/browserFiles';
 
@@ -115,7 +116,7 @@ export function useProjectFiles(report: (msg: string) => void) {
   const exportBom = useCallback(() => {
     const { parts } = useProjectStore.getState();
     if (parts.length === 0) { report('No parts to list'); return; }
-    downloadText(parts.map((p) => `${p.label}\t${p.type}`).join('\n'), 'bill-of-materials.txt', 'text/plain');
+    downloadText(parts.map((p) => `${p.label}\t${p.type}\t${describeValue(p)}`.trimEnd()).join('\n'), 'bill-of-materials.txt', 'text/plain');
     report('Bill of materials exported');
   }, [report]);
 

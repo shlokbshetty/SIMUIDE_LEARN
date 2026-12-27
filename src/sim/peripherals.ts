@@ -86,6 +86,11 @@ export class Peripherals {
     this.checkAddresses();
   }
 
+  /** Take new part values while the wiring stays the same. */
+  updateParts(parts: Part[]): void {
+    this.parts = parts;
+  }
+
   // ── Inputs from the canvas ───────────────────────────────────────────────
 
   /** Something the user did to a part that plays out over time. Returns whether it was handled. */
@@ -163,7 +168,8 @@ export class Peripherals {
       lowSince = null;
       if (!long || this.dhtBusy.has(part.id) || !this.working(part)) return;
       this.dhtBusy.add(part.id);
-      const bits = dht22Bits(numberAttr(part, 'humidity', 50), numberAttr(part, 'temperature', 24));
+      const now = this.parts.find((p) => p.id === part.id) ?? part;
+      const bits = dht22Bits(numberAttr(now, 'humidity', 50), numberAttr(now, 'temperature', 24));
       let at = 30;
       const pull = (low: number, us: number) => {
         this.host.mcu.after(at, () => this.host.setChannel(part.id, 'low', low));

@@ -42,7 +42,7 @@ learnhardware/
 │   ├── App.tsx                    # Root dual-view shell (Circuit / Code) + Pico AI panel
 │   ├── features/
 │   │   ├── ai-tutor/              # AIPanel, aiCircuit (build/edit validator & tests)
-│   │   ├── canvas/                # CircuitCanvas, ComponentPanel, PartView, Breadboard, pins, partIo, partVisuals, wireRouting, SimOverlay, useSimBinding, ValueEditor, ReadingEditor
+│   │   ├── canvas/                # CircuitCanvas, ComponentPanel, PartView, Breadboard, pins, partIo, partVisuals, wireRouting, SimOverlay, useSimBinding, PartInspector, partProperties
 │   │   ├── editor/                # Editor, CodeEditor (Monaco), Sidebar (Explorer), BottomPanel, ArduinoToolbar, monaco, types
 │   │   └── workspace/             # MenuBar, MainToolbar, StatusBar, HelpDialogs, LoadDialog
 │   ├── hooks/                     # useBuildActions, useMenuActions, useProjectFiles (+ tests)

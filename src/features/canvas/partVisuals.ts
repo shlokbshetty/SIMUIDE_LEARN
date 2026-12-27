@@ -95,6 +95,7 @@ export function isDrawable(type: string): boolean {
   return type in WOKWI_MAP || type in BREADBOARD_SIZES || type in CUSTOM_PART_SIZES;
 }
 
+/** Glow of a lit LED by colour. White is warm, so it shows on a light canvas. */
 export const LED_GLOW: Record<string, string> = {
-  led: '#ff3333', 'led-green': '#33ff33', 'led-blue': '#3388ff', 'led-yellow': '#ffcc00',
+  red: '#ff3333', green: '#33ff33', blue: '#3388ff', yellow: '#ffcc00', white: '#ffe9b0',
 };

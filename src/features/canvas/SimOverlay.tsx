@@ -1,6 +1,6 @@
 import type { Part, Wire } from '../../project/types';
 import { useSimulationStore } from '../../store/simulationStore';
-import { isLed, wiredPins } from '../../sim/parts';
+import { isLed, ledColor, wiredPins } from '../../sim/parts';
 import { LED_GLOW, partSize } from './partVisuals';
 import { pinPosition, rotatedPartBounds, rotateLocalPoint } from './pins';
 
@@ -47,7 +47,7 @@ export function SimOverlay({ parts, offsetOf }: { parts: Part[]; offsetOf: Offse
         if (isLed(p.type)) {
           const b = view.leds[p.id] ?? 0;
           if (b <= 0) return null;
-          const color = LED_GLOW[p.type] ?? '#ff3333';
+          const color = LED_GLOW[ledColor(p)] ?? ledColor(p);
           const bulb = rotateLocalPoint(w / 2, 14, w, h, p.rotation);
           return (
             <g key={p.id}>

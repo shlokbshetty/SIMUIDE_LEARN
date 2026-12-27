@@ -47,6 +47,15 @@ export function parseOhms(value: string | undefined, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
+const FARAD_PREFIXES: Record<string, number> = { p: 1e-12, n: 1e-9, u: 1e-6, '\u00b5': 1e-6, '\u03bc': 1e-6, m: 1e-3 };
+
+/** Parse "10u", "100 nF", "4.7µF" to farads. */
+export function parseFarads(value: string | undefined, fallback: number): number {
+  const m = /^\s*([\d.]+(?:e[+-]?\d+)?)\s*([pnu\u00b5\u03bcm]?)/.exec(value ?? '');
+  const n = m ? parseFloat(m[1]) * (FARAD_PREFIXES[m[2]] ?? 1) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
 export const UNO_DIGITAL = Array.from({ length: 14 }, (_, i) => String(i));
 export const UNO_ANALOG = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'];
 export const UNO_IO = [...UNO_DIGITAL, ...UNO_ANALOG];
@@ -57,6 +66,8 @@ export const PIN_PULLUP_OHMS = 35_000;
 const SUPPLY_OHMS = 0.1;
 
 const LED_VF: Record<string, number> = { red: 1.8, yellow: 2.0, green: 2.1, blue: 3.0, white: 3.0 };
+/** The colours an LED can be set to. */
+export const LED_COLORS = Object.keys(LED_VF);
 const LED_COLOR_BY_TYPE: Record<string, string> = { led: 'red', 'led-green': 'green', 'led-blue': 'blue', 'led-yellow': 'yellow' };
 
 export function ledColor(part: Part): string {

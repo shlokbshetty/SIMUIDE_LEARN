@@ -145,11 +145,19 @@ export class SimEngine {
 
   /** Swap in an edited circuit while running. */
   setCircuit(parts: Part[], wires: Wire[]): void {
+    const before = this.parts;
+    const sameWiring = this.netlist !== undefined && wires === this.wires;
     this.parts = parts.filter((p) => isSupportedPart(p.type));
-    this.wires = wires;
-    this.netlist = new Netlist(this.parts, wires);
     this.uno = this.parts.find((p) => p.type === 'arduino-uno');
     this.lastSolution = null;
+    if (sameWiring && this.parts.length === before.length
+      && this.parts.every((p, i) => p.id === before[i].id && p.type === before[i].type)) {
+      // Only values changed. Transfers that are under way carry on.
+      this.peripherals?.updateParts(this.parts);
+      return;
+    }
+    this.wires = wires;
+    this.netlist = new Netlist(this.parts, wires);
     this.liveFaults.clear();
     this.peripherals?.setCircuit(this.parts);
   }
