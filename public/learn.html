@@ -22,9 +22,11 @@
     <div class="wrap">
       <a href="./learn.html" class="wordmark"><img src="curriculum/preview/assets/mark.svg" alt=""><span>SimuIDE <b>Learn</b></span></a>
       <nav id="nav" aria-label="Main">
+        <a href="/" aria-current="page">Home</a>
+        <a href="/curriculum/preview/index.html">Lab Canvas</a>
+        <a href="/sandbox">Sandbox</a>
         <a href="#lessons">Learning path</a>
         <a href="#how">How it works</a>
-        <a href="/sandbox">Free sandbox</a>
         <button data-meet>Meet Pico</button>
       </nav>
       <div class="head-actions">
@@ -175,6 +177,7 @@
   <script src="curriculum/preview/theme.js"></script>
 
   <style>
+    #nav > a[aria-current="page"] { background:var(--charcoal,#111827); color:var(--paper,#ffffff); }
     #meet .meet-bio { margin:16px var(--gutter,24px) 4px; padding:12px 14px; border-radius:12px; font-size:13.5px; line-height:1.5; background:var(--subtle,#f8fafc); color:var(--text,#475569); border:1px solid var(--line,#e2e8f0); }
     #meet .meet-bio strong { color:var(--charcoal,#111827); }
     [data-theme="dark"] #meet .meet-bio { background:rgba(255,255,255,0.05); color:#cbd5e1; border-color:rgba(255,255,255,0.12); }

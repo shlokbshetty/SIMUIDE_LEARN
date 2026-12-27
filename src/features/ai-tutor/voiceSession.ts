@@ -1,3 +1,5 @@
+import { applyFemaleVoice } from './voicePicker';
+
 export type VoiceState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'paused';
 
 export interface VoiceSnapshot {
@@ -179,7 +181,7 @@ export function createVoiceSession(opts: VoiceSessionOptions) {
     if (synth && UtteranceCtor) {
       await new Promise<void>((resolve) => {
         const utt = new UtteranceCtor(text);
-        utt.lang = lang;
+        applyFemaleVoice(utt, synth as { getVoices?: () => Array<{ name: string; lang: string }> }, lang);
         utt.onend = () => resolve();
         utt.onerror = () => resolve();
         synth.speak(utt);

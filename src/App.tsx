@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Grid3X3, Moon, Settings, Sun, BookOpen, Code2, CircuitBoard, User, LogOut } from 'lucide-react';
+import { Grid3X3, Moon, Settings, Sun, BookOpen, Code2, CircuitBoard, User, LogOut, Home } from 'lucide-react';
 import './styles/studio.css';
 import { MenuBar } from './features/workspace/MenuBar';
 import { MainToolbar } from './features/workspace/MainToolbar';
@@ -393,7 +393,9 @@ export default function App() {
             setProfileMenuOpen(false);
           }}
         >
-          <a className="studio-tool" href="/" title="SimuIDE Learn · 30 interactive labs"><BookOpen /><span>Learn</span></a>
+          <a className="studio-tool" href="/" title="Go to Home screen"><Home /><span>Home</span></a>
+          <a className="studio-tool" href="/curriculum/preview/index.html" title="Open Guided Lab Canvas"><BookOpen /><span>Lab Canvas</span></a>
+          <a className="studio-tool" href="/sandbox" aria-current="page" title="Free Sandbox (current)"><CircuitBoard /><span>Sandbox</span></a>
           {isAuthed && (
           <div className="relative">
             <button

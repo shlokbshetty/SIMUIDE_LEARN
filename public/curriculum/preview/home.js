@@ -171,8 +171,8 @@
     if (line) return stopPreview();
     const speech = new SpeechSynthesisUtterance(PicoCoach.pronounce(text.textContent));
     line = speech;
-    speech.lang = 'en-US';
-    speech.pitch = 1.09;
+    if (PicoCoach.applyVoice) PicoCoach.applyVoice(speech, synth, 'en-US');
+    else { speech.lang = 'en-US'; speech.pitch = 1.0; }
     label.textContent = 'Stop';
     speech.onstart = () => {
       if (line === speech) meet.classList.add('speaking');

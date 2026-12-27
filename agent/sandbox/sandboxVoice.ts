@@ -1,5 +1,6 @@
 import { TONES } from '../core/voices.mjs';
 import { DEFAULT_VOICE, type VoiceSettings } from './voiceSettings';
+import { applyFemaleVoice } from '../../src/features/ai-tutor/voicePicker';
 
 export type VoiceState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'paused';
 
@@ -223,7 +224,7 @@ export function createSandboxVoiceSession(opts: SandboxVoiceOptions): SandboxVoi
     }
     try {
       const utter = new UtteranceCtor(text);
-      utter.lang = lang;
+      applyFemaleVoice(utter as unknown as { voice?: unknown; lang: string; rate?: number; pitch?: number }, speechSynthesis as unknown as { getVoices?: () => Array<{ name: string; lang: string }> }, lang);
       const { speed, tone } = getSettings();
       utter.rate = speed;
       utter.pitch = TONES[tone].pitch;

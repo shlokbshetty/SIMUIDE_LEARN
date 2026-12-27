@@ -144,12 +144,7 @@
         if (!current()) return;
         if (!synth || !window.SpeechSynthesisUtterance) { paint('No voice'); return; }
         const line = new SpeechSynthesisUtterance(pronounce(text));
-        const voices = synth.getVoices().filter(v => /^en[-_]/i.test(v.lang));
-        const voice = voices.find(v => /Zira|Samantha|Hazel|Google US/i.test(v.name)) || voices.find(v=>v.localService) || voices[0];
-        if (voice) line.voice = voice;
-        line.lang = voice?.lang || 'en-US';
-        line.rate = 1;
-        line.pitch = 1.09;
+        applyFemaleVoice(line, synth, 'en-US');
         line.onstart = started;
         line.onend = done;
         line.onerror = blocked;
@@ -277,6 +272,55 @@
       }
     };
   }
-  globalThis.PicoCoach = {mount,place,direction,prediction,pronounce};
+  const MALE_VOICE_RE = /\b(David|Mark|Guy|Ryan|Andrew|Brian|Christopher|Eric|Roger|Steffan|Daniel|George|Thomas|Oliver|Liam|William|James|Arthur|Ravi|Prabhat|Rishi|Male)\b/i;
+  const FEMALE_VOICE_RANKS = [
+    [/\bAva\b.*(Natural|Online)|AvaMultilingual/i, 120],
+    [/\bAria\b.*(Natural|Online)/i, 118],
+    [/\bJenny\b.*(Natural|Online)/i, 116],
+    [/\bEmma\b.*(Natural|Online)/i, 114],
+    [/\bSonia\b.*(Natural|Online)/i, 110],
+    [/\bLibby\b.*(Natural|Online)/i, 108],
+    [/\b(Neerja|Natasha|Clara|Molly)\b.*(Natural|Online)/i, 105],
+    [/Google UK English Female/i, 95],
+    [/Google US English/i, 88],
+    [/\b(Samantha|Karen|Victoria|Serena|Allison|Tessa|Moira|Fiona|Veena)\b/i, 80],
+    [/(Natural|Online)/i, 65],
+    [/\b(Zira|Hazel|Susan|Catherine|Heera)\b/i, 50],
+  ];
+  function pickFemaleVoice(voices) {
+    if (!voices || !voices.length) return null;
+    const en = voices.filter(v => /^en([-_]|$)/i.test(v.lang || ''));
+    const pool = en.length ? en : voices;
+    const nonMale = pool.filter(v => !MALE_VOICE_RE.test(v.name || ''));
+    const list = nonMale.length ? nonMale : pool;
+    let best = null, bestScore = -1;
+    for (const v of list) {
+      let score = /^en[-_]US/i.test(v.lang || '') ? 10 : /^en[-_]GB/i.test(v.lang || '') ? 8 : 5;
+      for (const [re, pts] of FEMALE_VOICE_RANKS) {
+        if (re.test(v.name || '')) { score += pts; break; }
+      }
+      if (score > bestScore) { bestScore = score; best = v; }
+    }
+    return best;
+  }
+  function applyFemaleVoice(utt, synthObj, fallbackLang) {
+    const s = synthObj || (typeof window !== 'undefined' ? window.speechSynthesis : null);
+    const voices = typeof s?.getVoices === 'function' ? s.getVoices() : [];
+    const picked = pickFemaleVoice(voices);
+    if (picked) {
+      utt.voice = picked;
+      utt.lang = picked.lang || fallbackLang || 'en-US';
+    } else {
+      utt.lang = fallbackLang || 'en-US';
+    }
+    const natural = picked ? /(Natural|Online|Google|Samantha|Karen|Victoria|Serena)/i.test(picked.name || '') : false;
+    utt.rate = natural ? 1.0 : 1.02;
+    utt.pitch = natural ? 1.0 : 1.04;
+    return picked;
+  }
+  if (typeof window !== 'undefined' && window.speechSynthesis?.getVoices) {
+    window.speechSynthesis.getVoices();
+  }
+  globalThis.PicoCoach = {mount,place,direction,prediction,pronounce,pickVoice:pickFemaleVoice,applyVoice:applyFemaleVoice};
 })();
 

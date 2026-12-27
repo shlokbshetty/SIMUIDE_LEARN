@@ -256,14 +256,11 @@
             finish();
             return;
           }
-          const voices = typeof speechSynthesis.getVoices === "function"
-            ? speechSynthesis.getVoices().filter((v) => /^en[-_]/i.test(v.lang))
-            : [];
-          const picked = voices.find((v) => /Zira|Samantha|Hazel|Google US/i.test(v.name)) || voices.find((v) => v.localService) || voices[0];
-          if (picked) utt.voice = picked;
-          utt.lang = picked?.lang || lang;
-          utt.rate = 1;
-          utt.pitch = 1.06;
+          if (globalThis.PicoCoach?.applyVoice) {
+            globalThis.PicoCoach.applyVoice(utt, speechSynthesis, lang);
+          } else {
+            utt.lang = lang;
+          }
           utt.onstart = () => {
             if (settled || !isCurrent()) return;
             onSpeakingChange(true);

@@ -46,6 +46,7 @@
 }
 .studio-tool>svg,.studio-switch svg {width:16px;height:16px;stroke-width:1.8}
 .studio-tool:hover,.studio-tool[aria-expanded=true]:not(.panel-toggle),.project-dropdown button:hover,.parts-category:hover,.part-choice:hover {background:var(--soft);color:var(--ink)}
+.studio-tool[aria-current="page"],.studio-tool[aria-current="page"]:hover {background:var(--ink);color:var(--surface)}
 .studio-switch {background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
 .studio-switch button {height:31px;padding:0 17px}
 .studio-switch button[aria-pressed=true] {background:var(--surface);color:var(--ink);box-shadow:0 1px 3px #151f3026}
