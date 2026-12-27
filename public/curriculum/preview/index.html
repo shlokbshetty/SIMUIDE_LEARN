@@ -1363,6 +1363,7 @@
     }
   </style>
   <link rel="stylesheet" href="workbench.css" />
+  <link rel="stylesheet" href="pico-thought.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -1458,6 +1459,7 @@
           </div>
           <button id="replyPreview" type="button" hidden aria-live="polite"></button>
           <div class="tutor-messages" id="tutorMessages" role="log"></div>
+          <pico-thought id="tutorThought" hidden></pico-thought>
           <div class="tutor-prompts">
             <button class="prompt-chip" type="button" data-q="How am I doing on this circuit?">Check progress</button>
             <button class="prompt-chip" type="button" data-q="Which terminal is positive vs negative?">Pin polarity</button>
@@ -1647,6 +1649,7 @@
   <script src="./wiring-check.js"></script>
   <script src="./theme.js"></script>
   <script src="./pico.js"></script>
+  <script src="./pico-thought.js"></script>
   <script src="./pico-coach.js"></script>
   <script src="./tutor.js"></script>
   <script src="./voice-tutor.js"></script>
@@ -2404,6 +2407,8 @@
       }
 
       function loadLesson(idx) {
+        pendingQuestions.clear();
+        thought.removeAttribute("phase");
         stopTutorial(false);
         stopSimulation();
         state.lessonIndex = Math.max(0, Math.min(data.lessons.length - 1, idx));
@@ -4544,6 +4549,23 @@
         handleTutorQuestion(q);
       });
 
+      // Keep one status line, even when a student asks overlapping questions.
+      const thought = document.getElementById("tutorThought");
+      const pendingQuestions = new Set();
+      function showRequest(request, phase) {
+        thought.setAttribute("started", request.started);
+        thought.setAttribute("parts", request.parts);
+        thought.setAttribute("wires", request.wires);
+        thought.setAttribute("phase", phase);
+      }
+      function finishRequest(request, phase) {
+        if (!pendingQuestions.delete(request)) return;
+        const pending = [...pendingQuestions].at(-1);
+        if (pending) showRequest(pending, "waiting");
+        else if (phase) showRequest(request, phase);
+        else thought.removeAttribute("phase");
+      }
+
       async function handleTutorQuestion(q, opts = {}) {
         const { fromVoice = false, history = null } = opts;
         const lesson = currentLesson();
@@ -4553,24 +4575,42 @@
         const net = SimuEngine.checkCircuitNetlist({ parts, wires, assumeSwitchesClosed: true });
         const language = state.activeLang;
         const original = el.codeEditor.value;
-        const reply = await tutor.explainAsync({
-          lesson,
-          question: q,
-          language: state.activeLang,
-          checkerResult: net,
-          compilerDiagnostics: state.diagnostics,
-          code: el.codeEditor.value,
-          hintLevel: state.hintsShown,
-          stepIndex: STEP_DEFS.findIndex((s) => s.key === state.activeStep),
-          wires,
-          parts,
-          wiringSteps: getWiringSteps(lesson),
-          guiding: state.tutorial.active,
-          faultPlanted: state.faultPlanted,
-          history: priorHistory,
-          voiceMode: Boolean(fromVoice)
-        });
-        if (lesson !== currentLesson() || language !== state.activeLang) return null;
+        const request = { started: performance.now(), parts: parts.length, wires: wires.length, fromVoice };
+        pendingQuestions.add(request);
+        showRequest(request, "waiting");
+        requestAnimationFrame(() => { el.tutorMessages.scrollTop = el.tutorMessages.scrollHeight; });
+        let reply;
+        try {
+          reply = await tutor.explainAsync({
+            lesson,
+            question: q,
+            language: state.activeLang,
+            checkerResult: net,
+            compilerDiagnostics: state.diagnostics,
+            code: el.codeEditor.value,
+            hintLevel: state.hintsShown,
+            stepIndex: STEP_DEFS.findIndex((s) => s.key === state.activeStep),
+            wires,
+            parts,
+            wiringSteps: getWiringSteps(lesson),
+            guiding: state.tutorial.active,
+            faultPlanted: state.faultPlanted,
+            history: priorHistory,
+            voiceMode: Boolean(fromVoice)
+          });
+        } catch {
+          if (!pendingQuestions.has(request)) return null;
+          finishRequest(request, "error");
+          const text = "I couldn't finish that request. Please try again.";
+          addTutorMessage("tutor", text, "fail");
+          return { text };
+        }
+        if (!pendingQuestions.has(request)) return null;
+        if (lesson !== currentLesson() || language !== state.activeLang) {
+          finishRequest(request);
+          return null;
+        }
+        finishRequest(request, reply.source === "gemini" ? "answered" : "local");
         if (reply.action === "write_code" || reply.action === "write_and_run") {
           if (state.activeStep === "challenge") {
             const msg = "Code assistance is off during the unassisted challenge.";
@@ -4660,7 +4700,7 @@
       let lastVoiceError = null;
       const VOICE_LABELS = {
         listening: "Listening… say “goodbye Pico” to end",
-        thinking: "Thinking…",
+        thinking: "Live voice",
         speaking: "Pico speaking…",
         paused: "Paused",
         idle: "Live voice",
@@ -4684,6 +4724,11 @@
           }
         },
         onStateChange: (snap) => {
+          if (!snap.active) {
+            for (const request of pendingQuestions) {
+              if (request.fromVoice) finishRequest(request);
+            }
+          }
           if (voiceUi.bar) {
             voiceUi.bar.hidden = !snap.active;
             voiceUi.bar.dataset.state = snap.state;
@@ -4980,7 +5025,10 @@
           authBtn.textContent = (user.displayName || user.email || "Account").split(" ")[0];
           authBtn.title = `Signed in as ${user.email || user.displayName} (Firestore synced)`;
         } else if (guest.active) {
-          authBtn.textContent = `Guest · ${formatRemaining(guest.remainingMs)}`;
+          authBtn.textContent = "Guest";
+          const remaining = document.createElement("span");
+          remaining.textContent = ` · ${formatRemaining(guest.remainingMs)}`;
+          authBtn.append(remaining);
           authBtn.title = "1-hour Guest session active (local only)";
         } else {
           authBtn.textContent = "Sign in";

@@ -130,6 +130,11 @@
 }
 @media(max-width:520px){
   .studio-head {padding:0 7px;gap:2px}
+  .studio-project {min-width:max-content}
+  /* Leave room for the project menu and circuit switch when the guest timer is running. */
+  .studio-actions > button.studio-tool > span:not(.studio-tv) {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
   .studio-switch button {padding:0 7px}
   .studio-switch svg {display:none}
   .studio .wordmark img {width:25px}
@@ -140,6 +145,11 @@
   .studio>div:last-child {overflow:auto;white-space:nowrap}
 }
 
+
+@media(max-width:360px) {
+  .studio .studio-switch button { padding:0 4px; font-size:12px; }
+  .studio .studio-head .studio-tool { padding:0 4px; }
+}
 
 .studio-arduino { display:flex; align-items:center; gap:10px; padding:0 8px; }
 .studio-arduino label { font:500 12px var(--body); text-transform:none; letter-spacing:0; }

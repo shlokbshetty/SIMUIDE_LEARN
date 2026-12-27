@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { createElement, useEffect, useRef, useState } from 'react';
 import { Code2, Mic, MicOff, PanelRightClose, Pause, Phone, PhoneOff, Play, RefreshCw, RotateCcw, Send, Undo2, VolumeX } from 'lucide-react';
 import { useProjectStore } from '../../project/projectStore';
 import { applyAiCircuit, describeSupportedParts, type AiCircuitPatch } from './aiCircuit';
@@ -29,6 +29,14 @@ interface VoiceInput {
 type VoiceConstructor = new () => VoiceInput;
 const voiceWindow = window as Window & { SpeechRecognition?: VoiceConstructor; webkitSpeechRecognition?: VoiceConstructor };
 const Recognition = voiceWindow.SpeechRecognition ?? voiceWindow.webkitSpeechRecognition;
+
+interface TutorRequest {
+  phase: 'connecting' | 'waiting' | 'answered' | 'local' | 'error';
+  started: number;
+  finished?: number;
+  parts: number;
+  wires: number;
+}
 
 interface ChatMsg {
   role: 'assistant' | 'user';
@@ -68,7 +76,9 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
   const [listening, setListening] = useState(false);
   const [lastEdit, setLastEdit] = useState<AiUndoState | null>(null);
   const [input, setInput] = useState('');
-  const [sending, setSending] = useState(false);
+  const [request, setRequest] = useState<TutorRequest | null>(null);
+  const sending = request?.phase === 'connecting' || request?.phase === 'waiting';
+  const voiceRequest = useRef<AbortController | null>(null);
   const [messages, setMessages] = useState<ChatMsg[]>([
     { role: 'assistant', text: 'Ask about your sandbox circuit, pin wiring, or sketch code.' },
   ]);
@@ -94,7 +104,7 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
   }, []);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    endRef.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }, [messages]);
 
   const say = (text: string) => setMessages((prev) => [...prev, { role: 'assistant', text }]);
@@ -158,7 +168,9 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
       text: m.text.slice(0, 400),
     }));
     setMessages((prev) => [...prev, { role: 'user', text: q }]);
-    setSending(true);
+    const started = performance.now();
+    const turn = opts?.voiceMode ? new AbortController() : null;
+    if (turn) voiceRequest.current = turn;
 
     const store = useProjectStore.getState();
     const main = store.files.find((f) => f.id === store.mainFileId);
@@ -166,16 +178,26 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
     const simProblems = useSimulationStore.getState().problems;
     const allProblems = [...problems, ...simProblems];
 
+    const setPhase = (phase: TutorRequest['phase']) => {
+      if (turn?.signal.aborted) return;
+      const finished = phase === 'connecting' || phase === 'waiting' ? undefined : performance.now();
+      if (turn && finished !== undefined) voiceRequest.current = null;
+      setRequest({ phase, started, finished, parts: store.parts.length, wires: store.wires.length });
+    };
     let online = geminiOnline;
     if (!online) {
+      setPhase('connecting');
       const latestHealth = await refreshHealth();
+      if (turn?.signal.aborted) return null;
       online = latestHealth.online;
     }
 
     if (online) {
+      setPhase('waiting');
       try {
         const resp = await fetch('/api/tutor', {
           method: 'POST',
+          signal: turn?.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             question: q,
@@ -194,6 +216,7 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
           }),
         });
         const data = await resp.json().catch(() => ({}));
+        if (turn?.signal.aborted) return null;
         const replyText = data?.text || data?.answer;
         if (resp.ok && replyText) {
           const code = typeof data.code === 'string' && data.code.trim() ? data.code : extractCppBlock(replyText);
@@ -228,7 +251,7 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
           } else {
             setMessages((prev) => [...prev, { role: 'assistant', text: spoken, code, circuit }]);
           }
-          setSending(false);
+          setPhase('answered');
           return spoken;
         }
         if (!resp.ok) {
@@ -238,13 +261,14 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
             ...prev,
             { role: 'assistant', text: errMsg, isError: true, retryPrompt: q },
           ]);
-          setSending(false);
+          setPhase('error');
           return errMsg;
         }
       } catch (err) {
+        if (turn?.signal.aborted) return null;
         const message = formatTutorFailure(0, { error: err instanceof Error ? err.message : String(err) });
         setMessages((prev) => [...prev, { role: 'assistant', text: message, isError: true, retryPrompt: q }]);
-        setSending(false);
+        setPhase('error');
         return message;
       }
     }
@@ -255,7 +279,7 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
         ? `Circuit notes (${allProblems.length}): ${allProblems.map((p) => p.message).join(' ')}`
         : `${store.parts.length} parts and ${store.wires.length} wires. The wiring check found no faults. Local mode checks wiring. Connect Gemini to build circuits and generate code.`;
     setMessages((prev) => [...prev, { role: 'assistant', text: summary }]);
-    setSending(false);
+    setPhase('local');
     return summary;
   };
 
@@ -284,7 +308,14 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
     if (!voiceSessionRef.current) {
       voiceSessionRef.current = createSandboxVoiceSession({
         onAsk: (transcript) => sendPromptRef.current(transcript, { voiceMode: true }),
-        onStateChange: setVoiceSnap,
+        onStateChange: (snap) => {
+          if (!snap.active && voiceRequest.current) {
+            voiceRequest.current.abort();
+            voiceRequest.current = null;
+            setRequest(null);
+          }
+          setVoiceSnap(snap);
+        },
       });
     }
     if (!voiceSessionRef.current.start()) {
@@ -381,7 +412,7 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold capitalize">Voice: {voiceSnap.state}</span>
+            <span className="font-semibold capitalize">{voiceSnap.state === 'thinking' ? 'Live voice' : `Voice: ${voiceSnap.state}`}</span>
             <div className="flex items-center gap-1">
               {voiceSnap.state === 'speaking' && (
                 <button
@@ -457,7 +488,7 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
             )}
           </div>
         ))}
-        {sending && <p role="status">Working on your circuit…</p>}
+        {request && createElement('pico-thought', { key: request.started, ...request })}
         <div ref={endRef} />
       </div>
 

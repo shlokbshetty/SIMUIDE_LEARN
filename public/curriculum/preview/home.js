@@ -100,17 +100,6 @@
     $('startLearning').querySelector('span').textContent = last ? 'Resume lesson' : 'Start learning';
   });
 
-  const practice = $('practice');
-  practice.querySelector('.pin-quiz').onclick = e => {
-    if (!e.target.matches('button')) return;
-    const correct = e.target === $('longLeg');
-    for (const b of practice.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === e.target));
-    $('reply').textContent = correct
-      ? 'Yes! The longer leg is the anode (+). Put a resistor in series to limit current.'
-      : 'That’s the cathode (−). Look for the leg that extends a little farther.';
-    Pico.react(practice.querySelector('.pico'), correct ? 'pass' : 'think');
-  };
-
   const mascot = document.querySelector('.scene .pico');
   document.addEventListener('pointermove', e => Pico.look(mascot,e.clientX,e.clientY));
   document.querySelector('.hero-pico').onpointerenter = () => Pico.react(mascot,'pass');

@@ -52,9 +52,9 @@
             </g>
             <path d="M107 188l-5-21m-15 34-16-15m22 39-24 1M451 298l16-13m-8 31 24-3m-30 21 19 11" stroke="#ff7c37" stroke-linecap="round" stroke-width="5" fill="none"/>
           </svg>
-          <span class="part uno" aria-hidden="true"></span>
-          <span class="part led" aria-hidden="true"></span>
-          <span class="part resistor" aria-hidden="true"></span>
+          <a class="part uno" href="#practice" data-part="uno" aria-label="Try the Arduino Uno question" title="Try the Arduino Uno question"></a>
+          <a class="part led" href="#practice" data-part="led" aria-label="Try the LED question" title="Try the LED question"></a>
+          <a class="part resistor" href="#practice" data-part="resistor" aria-label="Try the resistor question" title="Try the resistor question"></a>
           <div class="ground"></div>
           <button class="hero-pico" data-meet aria-label="Meet Pico, the TV tutor"><span class="pico"></span></button>
           <button class="hello" data-meet>Hi, I’m Pico!<svg viewBox="0 0 74 57" aria-hidden="true"><path d="M5 4Q8 43 62 47M49 34l15 13-19 6"/></svg></button>
@@ -87,15 +87,33 @@
           </ol>
           <a class="btn dark" href="curriculum/preview/index.html?lesson=m1-l1-blink-external-led&guide=1" data-guide>Wire an LED <svg class="icon"><use href="#arrow"/></svg></a>
         </div>
-        <div id="practice" role="group" aria-labelledby="practiceTitle">
-          <div class="prompt"><span class="pico"></span><h3 id="practiceTitle">Which LED leg is positive?</h3></div>
-          <div class="pin-quiz">
-            <span class="part led" aria-hidden="true"></span>
-            <button id="longLeg" aria-pressed="false">Long leg</button>
-            <button id="shortLeg" aria-pressed="false">Short leg</button>
+        <section id="practice" aria-label="Hardware practice" aria-roledescription="carousel" tabindex="-1">
+          <div id="partView" tabindex="0" role="group" aria-label="Explore parts" aria-describedby="partHint">
+            <canvas id="partPhoto" aria-hidden="true"></canvas>
+            <canvas id="partLens" aria-hidden="true" hidden></canvas>
+            <div class="part-meta" aria-hidden="true">
+              <span id="partNumber"></span>
+              <span class="drag-hint"><svg class="icon" viewBox="0 0 24 24"><path d="M2 12h20m-5-5 5 5-5 5M7 7l-5 5 5 5"/></svg>Drag to explore</span>
+            </div>
+            <span class="visually-hidden" id="partHint">Drag left or right, or use the arrow keys to explore four parts.</span>
+            <button type="button" id="prevPart" aria-label="Previous part"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+            <button type="button" id="nextPart" aria-label="Next part"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
           </div>
-          <p id="reply" role="status">Choose a leg and Pico will explain why.</p>
-        </div>
+          <div class="practice-body">
+            <div class="prompt">
+              <span class="pico"></span>
+              <div aria-live="polite" aria-atomic="true">
+                <span id="partName" class="visually-hidden"></span>
+                <h3 id="practiceTitle">Which LED leg is positive?</h3>
+              </div>
+            </div>
+            <div class="pin-quiz" role="group" aria-labelledby="practiceTitle">
+              <button type="button" aria-pressed="false">Long leg</button>
+              <button type="button" aria-pressed="false">Short leg</button>
+            </div>
+            <p id="reply" role="status"></p>
+          </div>
+        </section>
       </div>
     </section>
   </main>
@@ -117,6 +135,7 @@
   <script src="curriculum/preview/lessons-bundle.js"></script>
   <script src="curriculum/preview/pico.js"></script>
   <script src="curriculum/preview/tutor.js"></script>
+  <script type="module" src="curriculum/preview/practice.js"></script>
   <script src="curriculum/preview/home.js"></script>
   <script src="curriculum/preview/theme.js"></script>
 

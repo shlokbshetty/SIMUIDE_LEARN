@@ -15,7 +15,7 @@
 :root[data-theme="dark"] .track-grid .track:first-child{--stroke:#68422f;--tint:#37281f;--tone:#ffac77}
 :root[data-theme="dark"] .track-grid .track:nth-child(2){--stroke:#355652;--tint:#1d302f;--tone:#85d1c5}
 :root[data-theme="dark"] .track-grid .track:nth-child(3){--stroke:#414960;--tint:#262c3b;--tone:#a6bbf6}
-:root[data-theme="dark"] .track-grid .track:before,:root[data-theme="dark"] #how #practice:before{background-image:radial-gradient(#f4f6fe3b 1px,transparent 1.15px)}
+:root[data-theme="dark"] .track-grid .track:before{background-image:radial-gradient(#f4f6fe3b 1px,transparent 1.15px)}
 :root[data-theme="dark"] .scene .ground{background:radial-gradient(ellipse,#090c0f 0%,transparent 68%)}
 .head-actions{display:flex;align-items:center;gap:10px}
 .theme-toggle{gap:8px!important;padding:0 14px!important}
@@ -92,7 +92,7 @@ h2{font-size:clamp(29px,2.65vw,38px)}
   padding:24px 6%;text-align:left;background:var(--tint);overflow:hidden;isolation:isolate;
   transition:transform .3s var(--ease),border-color .3s;container-type:inline-size
 }
-.track:before,#practice:before{content:"";position:absolute;inset:0;background:radial-gradient(#42545838 1px,transparent 1.15px) center/17px 17px;mask-image:linear-gradient(95deg,transparent 34%,black);z-index:-2}
+.track:before{content:"";position:absolute;inset:0;background:radial-gradient(#42545838 1px,transparent 1.15px) center/17px 17px;mask-image:linear-gradient(95deg,transparent 34%,black);z-index:-2}
 .track:first-child{--stroke:#f1d6bf;--tint:#fff1e5;--tone:#a63d07;grid-row:span 2;display:flex;align-items:start;flex-direction:column;padding:36px 6%}
 .track:nth-child(3){--stroke:#d9dfea;--tint:#eef1f8;--tone:#435782}
 .track-grid:not(:has(:nth-child(3))) .track:first-child{grid-row:auto}
@@ -136,7 +136,7 @@ html:has(dialog[open]){overflow:hidden}
 .lesson-link .time .icon{width:16px;height:16px}
 .lesson-link small{color:var(--success);font-size:12px;white-space:nowrap}
 
-/* A real polarity check using the two visible lead ends of the LED. */
+/* How it works */
 #how{background:var(--subtle);padding:76px 0}
 #how .wrap{display:grid;grid-template-columns:1fr 1.06fr;gap:8%;align-items:center}
 #how ol{list-style:none;counter-reset:step;padding:0;margin:34px 0}
@@ -147,25 +147,68 @@ html:has(dialog[open]){overflow:hidden}
 h3{font-size:24px;line-height:1.4}
 li h3{margin-bottom:5px;font-size:21px}
 li p,dialog p,#reply{color:var(--text)}
-#practice{position:relative;isolation:isolate;padding:7% 5%;border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:0 4px 8px #222c3910;text-align:center;overflow:hidden}
-#practice:before{mask-image:linear-gradient(transparent 7%,#0009 37%,#0009 70%,transparent 95%)}
-.prompt{display:flex;align-items:center;gap:4%;justify-content:center;text-align:left}
-.prompt .pico{width:16%;flex:none;transform:rotate(-7deg)}
-.pin-quiz{position:relative;container-type:inline-size;max-width:440px;margin:0 auto 32px}
-.pin-quiz .led{width:52%;margin:0 auto;transform:translateX(-3.3%) rotate(-24deg)}
-.pin-quiz button{position:absolute;z-index:1;background:var(--paper);border:1px solid var(--border);border-radius:12px;min-height:44px;width:28%;font-weight:650;font-size:clamp(13px,4.2cqw,16px);transform:translateY(-50%);transition:background .2s,border-color .2s}
-.pin-quiz button:hover,.pin-quiz button[aria-pressed=true]{border-color:var(--link);background:var(--highlight);color:var(--link)}
-.pin-quiz #longLeg[aria-pressed=true]{background:var(--success-bg);color:var(--success);border-color:var(--success)}
-#longLeg{left:1%;top:98.6%}
-#shortLeg{right:1%;top:88.4%}
-.pin-quiz button:after,.pin-quiz button:before{content:"";position:absolute;top:50%}
-.pin-quiz button:after{width:12px;height:12px;background:var(--surface);border:3px solid currentColor;border-radius:50%;box-sizing:border-box;transform:translateY(-50%)}
-.pin-quiz button:before{width:calc(18.6cqw - 6px);height:0;border-top:1px dashed currentColor}
-#longLeg:before{left:100%}
-#longLeg:after{left:calc(100% + 18.6cqw - 6px)}
-#shortLeg:before{right:100%}
-#shortLeg:after{right:calc(100% + 18.6cqw - 6px)}
-#reply{max-width:42ch;min-height:3.1em;margin:0 auto;display:grid;place-items:center}
+/* Moving hardware stays above the question so a swipe can't select an answer. */
+.scene a.part { pointer-events:auto; border-radius:32%; }
+.scene a.part.led { clip-path:none; }
+.scene a.part:is(:hover,:focus-visible) { translate:0 -5%; }
+.scene a.part:focus-visible { outline-offset:0; }
+#practice {
+  min-width:0; container-type:inline-size; scroll-margin-top:104px;
+  background:var(--surface); border:1px solid var(--line); border-radius:24px;
+  box-shadow:0 3px 8px #222c390a; overflow:hidden;
+}
+#practice:focus { outline:none; }
+.visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+#partView {
+  position:relative; isolation:isolate; height:clamp(232px,53cqw,318px);
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 4.5%; cursor:grab; touch-action:pan-y pinch-zoom;
+  user-select:none; -webkit-user-select:none; background:var(--highlight);
+}
+#partView:focus-visible { outline-offset:-4px; border-radius:24px 24px 0 0; }
+#partView[data-held] { cursor:grabbing; }
+#partView canvas { position:absolute; inset:0; width:100%; height:100%; z-index:-1; pointer-events:none; }
+.part-meta {
+  position:absolute; inset:16px 4.5% auto; display:flex; align-items:center; justify-content:space-between;
+  color:var(--text); pointer-events:none; font-size:12px; font-weight:550;
+}
+#partNumber { font:600 12px/1.25 Consolas,monospace; letter-spacing:.04em; }
+.drag-hint { display:flex; gap:5px; align-items:center; }
+.drag-hint .icon { width:16px; height:16px; stroke-width:1.7; }
+#partView button {
+  width:44px; height:44px; display:grid; place-items:center; border-radius:50%;
+  color:var(--charcoal); background:color-mix(in srgb,var(--surface) 90%,transparent);
+  border:1px solid #6662; box-shadow:0 2px 5px #37270f12;
+  transition:background .18s,color .18s,transform .18s var(--ease);
+}
+#prevPart .icon { rotate:180deg; }
+#partView button:focus-visible { color:var(--paper); background:var(--charcoal); }
+@media(hover:hover) {
+  #partView button:hover { color:var(--paper); background:var(--charcoal); }
+  .pin-quiz button:hover { color:var(--link); border-color:var(--link); }
+}
+#partView button:active,.pin-quiz button:active { transform:scale(.96); }
+.practice-body { padding:4% 6% 5%; }
+.prompt { display:flex; align-items:center; gap:14px; }
+.prompt .pico { width:clamp(44px,10.5cqw,60px); flex:none; transform:rotate(-6deg); }
+.prompt h3 { font-size:clamp(17px,4cqw,22px); line-height:1.22; letter-spacing:-.035em; text-wrap:balance; }
+.pin-quiz { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:16px 0 12px; }
+.pin-quiz button {
+  padding:9px 6px; min-height:44px; border:1px solid var(--border); border-radius:12px;
+  font-weight:620; font-size:clamp(14px,3cqw,16px); line-height:1.3;
+  transition:background .2s,border-color .2s,transform .18s var(--ease);
+}
+.pin-quiz button[aria-pressed=true] { background:var(--highlight); color:var(--link); border-color:currentColor; }
+.pin-quiz button[aria-pressed=true][data-correct] { background:var(--success-bg); color:var(--success); }
+#reply { font-size:clamp(14px,2.85cqw,15px); line-height:1.45; min-height:2.9em; margin:0; text-wrap:pretty; }
+@container (max-width:410px) {
+  .part-meta { font-size:11px; top:12px; }
+  .prompt { gap:10px; min-height:44px; }
+  #partNumber { font-size:11px; }
+  .practice-body { padding:16px; }
+  .pin-quiz { margin:12px 0; }
+  #reply { min-height:4.35em; }
+}
 footer{padding:40px 0;font-size:13px;color:var(--text);gap:24px;flex-wrap:wrap}
 footer .wordmark{font-size:18px}
 footer img{max-width:30px}
@@ -191,8 +234,6 @@ dialog h2{margin:12px auto}
   .track .resistor{bottom:9%}
   .details{font-size:15px}
   #how .wrap{gap:5%}
-  .prompt h3{font-size:21px}
-  #reply{font-size:15px;min-height:4.65em}
 }
 @media(max-width:850px){
   .wrap{width:min(89%,620px)}
@@ -247,11 +288,7 @@ dialog h2{margin:12px auto}
   #catalogName{font-size:22px}
   .lesson-link{gap:6px}
   .lesson-link .time{font-size:12px}
-  #practice{padding:24px 14px}
-  .prompt h3{font-size:clamp(16px,5vw,20px)}
-  .prompt .pico{width:20%}
   .pin-quiz{margin-bottom:32px}
-  #reply{font-size:14px}
   #how li{padding-left:46px}
   #how li h3{font-size:19px}
   #how li p{font-size:15px}
@@ -315,7 +352,8 @@ dialog h2{margin:12px auto}
 @supports (backdrop-filter:blur(12px)) {
   .site-head .wrap { background:color-mix(in srgb,var(--surface) 82%,transparent); backdrop-filter:blur(18px) saturate(135%); }
 }
-.site-head #openLab { border-radius:32px; }
+.site-head :is(#openLab,#homeAuthBtn) { border-radius:32px; }
+.site-head #homeAuthBtn { display:block; max-width:148px; overflow:hidden; text-overflow:ellipsis; }
 #lessons,#how { scroll-margin-top:86px; }
 @media(min-width:851px) {
   .site-head #nav { gap:2px; }
@@ -338,6 +376,10 @@ dialog h2{margin:12px auto}
   .head-actions,.site-head .wrap { gap:4px; }
   .site-head .wordmark { font-size:16px; gap:4px; }
   .site-head .wordmark img { width:25px; }
-  .site-head #openLab { height:36px; padding:0 10px; }
+  .site-head :is(#openLab,#homeAuthBtn) { height:36px; padding:0 10px; }
+  .site-head #homeAuthBtn { max-width:124px; }
 }
-@media(max-width:360px) { .site-head .wordmark img { display:none; } }
+@media(max-width:360px) {
+  .site-head .wordmark img { display:none; }
+  .site-head #homeAuthBtn { max-width:101px; padding:0 5px; font-size:12px; }
+}

@@ -186,6 +186,7 @@
   .topbar .wordmark span { display:none; }
   .topbar .btn { padding:0 6px; font-size:12px; }
   .topbar-actions { gap:0; }
+  .topbar #learnAuthBtn { display:block; max-width:clamp(54px,calc(100vw - 268px),120px); overflow:hidden; text-overflow:ellipsis; }
   .lab-status { padding-left:6px; margin-left:3px; }
   .lab-status .state-pill,.lab-status .meta-mono { font-size:10px; }
   .topbar-actions .btn-primary { padding:0 8px; }
@@ -205,7 +206,16 @@
 :root[data-theme=dark] .app-shell #compileCheckBtn { color:#191e25!important; }
 :root[data-theme=dark] .canvas-board { background-size:20px 20px; }
 :root[data-theme=dark] .wordmark img { filter:drop-shadow(0 0 1px #fff); }
-@media(max-width:360px) { .lesson-tabs button .icon { display:none; } }
+@media(max-width:416px) {
+  .topbar #learnAuthBtn span { display:none; }
+  .topbar .topbar-actions a .icon { display:none; }
+  .topbar .topbar-actions .btn { padding-inline:4px; }
+}
+@media(max-width:360px) {
+  .lesson-tabs button .icon { display:none; }
+  .topbar .topbar-actions .btn-primary { margin-left:3px; }
+  .topbar .lab-status { min-width:0; }
+}
 
 /* Short laptop windows keep the question and the student’s answer in view. */
 @media(min-width:880px) and (max-height:810px) {
