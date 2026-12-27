@@ -20,8 +20,12 @@ build
 *.swo
 *~
 .DS_Store
-.env.local
-.env.*.local
+# Environment files and local secrets
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
 
 # Testing
 .coverage

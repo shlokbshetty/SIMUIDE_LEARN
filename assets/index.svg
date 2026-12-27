@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 116" width="960" height="116" role="img" aria-labelledby="idx-title idx-desc">
+  <title id="idx-title">Documentation Index</title>
+  <desc id="idx-desc">Overview of sections covered in the SimuIDE README.</desc>
+  <defs>
+    <linearGradient id="idx-bar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f65b17" />
+      <stop offset="50%" stop-color="#ff9b68" />
+      <stop offset="100%" stop-color="#2dd4bf" />
+    </linearGradient>
+    <clipPath id="idx-clip">
+      <rect x="0" y="0" width="960" height="116" rx="14" />
+    </clipPath>
+  </defs>
+
+  <style>
+    .sans {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .chip {
+      opacity: 0;
+      transform: translateY(6px);
+      animation: chipIn 0.42s ease-out forwards;
+    }
+    .c1  { animation-delay: 0.08s; }
+    .c2  { animation-delay: 0.16s; }
+    .c3  { animation-delay: 0.24s; }
+    .c4  { animation-delay: 0.32s; }
+    .c5  { animation-delay: 0.40s; }
+    .c6  { animation-delay: 0.48s; }
+    .c7  { animation-delay: 0.56s; }
+    .c8  { animation-delay: 0.64s; }
+    .c9  { animation-delay: 0.72s; }
+    .c10 { animation-delay: 0.80s; }
+    .c11 { animation-delay: 0.88s; }
+    .c12 { animation-delay: 0.96s; }
+    .c13 { animation-delay: 1.04s; }
+    .c14 { animation-delay: 1.12s; }
+    .c15 { animation-delay: 1.20s; }
+    .c16 { animation-delay: 1.28s; }
+
+    @keyframes chipIn {
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .chip { opacity: 1 !important; transform: none !important; animation: none !important; }
+    }
+  </style>
+
+  <g clip-path="url(#idx-clip)">
+    <rect width="960" height="116" fill="#151921" />
+    <rect x="0" y="0" width="960" height="3" fill="url(#idx-bar)" />
+
+    <!-- Left Index badge -->
+    <g transform="translate(20, 26)">
+      <rect width="92" height="64" rx="10" fill="#1f2531" stroke="#f65b17" stroke-opacity="0.55" stroke-width="1.2" />
+      <text class="mono" x="46" y="29" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="1.8" fill="#ff9b68">INDEX</text>
+      <text class="sans" x="46" y="49" text-anchor="middle" font-size="12" font-weight="600" fill="#adb8c4">16 sections</text>
+    </g>
+
+    <!-- Row 1 (8 chips) -->
+    <g transform="translate(132, 22)" font-size="11.5" font-weight="600" class="sans">
+      <g class="chip c1">
+        <rect x="0" y="0" width="84" height="30" rx="15" fill="#1e2430" stroke="#303846" />
+        <text x="42" y="19" text-anchor="middle" fill="#f6f6f5">Overview</text>
+      </g>
+      <g class="chip c2">
+        <rect x="92" y="0" width="82" height="30" rx="15" fill="#1e2430" stroke="#303846" />
+        <text x="133" y="19" text-anchor="middle" fill="#f6f6f5">Features</text>
+      </g>
+      <g class="chip c3">
+        <rect x="182" y="0" width="102" height="30" rx="15" fill="#1e2430" stroke="#303846" />
+        <text x="233" y="19" text-anchor="middle" fill="#f6f6f5">Screenshots</text>
+      </g>
+      <g class="chip c4">
+        <rect x="292" y="0" width="96" height="30" rx="15" fill="#1e2430" stroke="#303846" />
+        <text x="340" y="19" text-anchor="middle" fill="#f6f6f5">Tech Stack</text>
+      </g>
+      <g class="chip c5">
+        <rect x="396" y="0" width="104" height="30" rx="15" fill="#132a28" stroke="#2dd4bf" stroke-opacity="0.45" />
+        <text x="448" y="19" text-anchor="middle" fill="#7dffe4">Architecture</text>
+      </g>
+      <g class="chip c6">
+        <rect x="508" y="0" width="108" height="30" rx="15" fill="#132a28" stroke="#2dd4bf" stroke-opacity="0.45" />
+        <text x="562" y="19" text-anchor="middle" fill="#7dffe4">How It Works</text>
+      </g>
+      <g class="chip c7">
+        <rect x="624" y="0" width="96" height="30" rx="15" fill="#2c1d18" stroke="#f65b17" stroke-opacity="0.45" />
+        <text x="672" y="19" text-anchor="middle" fill="#ff9b68">Quick Start</text>
+      </g>
+      <g class="chip c8">
+        <rect x="728" y="0" width="80" height="30" rx="15" fill="#1e2430" stroke="#303846" />
+        <text x="768" y="19" text-anchor="middle" fill="#f6f6f5">Config</text>
+      </g>
+    </g>
+
+    <!-- Row 2 (8 chips) -->
+    <g transform="translate(132, 62)" font-size="11.5" font-weight="600" class="sans">
+      <g class="chip c9">
+        <rect x="0" y="0" width="72" height="30" rx="15" fill="#1e2430" stroke="#303846" />
+        <text x="36" y="19" text-anchor="middle" fill="#f6f6f5">Usage</text>
+      </g>
+      <g class="chip c10">
+        <rect x="80" y="0" width="126" height="30" rx="15" fill="#1e2430" stroke="#303846" />
+        <text x="143" y="19" text-anchor="middle" fill="#f6f6f5">Project Structure</text>
+      </g>
+      <g class="chip c11">
+        <rect x="214" y="0" width="112" height="30" rx="15" fill="#1e2738" stroke="#93c5fd" stroke-opacity="0.45" />
+        <text x="270" y="19" text-anchor="middle" fill="#bfdbfe">API Reference</text>
+      </g>
+      <g class="chip c12">
+        <rect x="334" y="0" width="78" height="30" rx="15" fill="#1e2430" stroke="#303846" />
+        <text x="373" y="19" text-anchor="middle" fill="#f6f6f5">Testing</text>
+      </g>
+      <g class="chip c13">
+        <rect x="420" y="0" width="98" height="30" rx="15" fill="#1e2430" stroke="#303846" />
+        <text x="469" y="19" text-anchor="middle" fill="#f6f6f5">Deployment</text>
+      </g>
+      <g class="chip c14">
+        <rect x="526" y="0" width="116" height="30" rx="15" fill="#1e2430" stroke="#303846" />
+        <text x="584" y="19" text-anchor="middle" fill="#f6f6f5">Troubleshooting</text>
+      </g>
+      <g class="chip c15">
+        <rect x="650" y="0" width="92" height="30" rx="15" fill="#1e2430" stroke="#303846" />
+        <text x="696" y="19" text-anchor="middle" fill="#f6f6f5">Contribute</text>
+      </g>
+      <g class="chip c16">
+        <rect x="750" y="0" width="58" height="30" rx="15" fill="#1e2430" stroke="#303846" />
+        <text x="779" y="19" text-anchor="middle" fill="#f6f6f5">MIT</text>
+      </g>
+    </g>
+  </g>
+
+  <rect x="0.75" y="0.75" width="958.5" height="114.5" rx="13.5" fill="none" stroke="#303846" stroke-width="1.5" />
+</svg>

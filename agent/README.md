@@ -1,72 +1,132 @@
-# Pico, the tutor
+<a id="top"></a>
 
-Everything Pico does lives here: the chat in the Sandbox, the chat in Learn, the server that talks to Gemini, and the tools Pico uses to look at a circuit.
+# Pico — The AI Hardware Tutor
 
-| Folder | What is in it | Runs in |
-| --- | --- | --- |
-| `core/` | What a request and a reply look like, and how a reply streams. Everything else depends on this. | Server and browser |
-| `server/` | `/api/tutor` and `/api/tutor/speech`: the prompt, the call to Gemini, the debug trace. | Server |
-| `toolkit/` | The tools: check wiring, measure a voltage, explain a part, build, simulate. Also the check that every change goes through. | Browser, tests and evals |
-| `sandbox/` | The Sandbox tutor: chat panel, agent loop, Fix with Pico, voice, transcript. | Browser |
-| `learn/` | The Learn tutor: hints, mastery, chat, voice. Plain JavaScript, loaded by `public/curriculum/preview/index.html`. | Browser |
-| `evals/` | Golden cases, and the program that tries Gemini on them. | Command line and tests |
+Everything Pico does lives in `agent/`: the Sandbox chat & tool-calling agent, the Learn hint/mastery coach, the dual-provider server adapter (Google Gemini or OpenAI), voice synthesis, and golden-case evaluations.
 
-## What happens when a student asks something
+[← Back to README](../README.md) · [Architecture](../docs/architecture.md) · [Frontend Guide](../docs/frontend.md)
 
-In the Sandbox, `sandbox/agentLoop.ts` runs the turn:
+---
 
-1. It sends the question, circuit, code and live readings to `/api/tutor`.
-2. If Pico asks for tools, the loop runs them in the browser and sends the results back.
-3. If Pico changes the circuit or the code, `verifyProject` in `toolkit/index.ts` checks the wiring, builds the sketch and simulates it.
-4. If that finds a problem, the problem goes back to Pico to repair, twice at most. If it is still broken, the chat says so.
+## Directory Layout
 
-A turn is seven requests at most. It stops if the student edits the project meanwhile, and Undo restores what was there before.
+| Folder | What is inside | Runs in |
+| :--- | :--- | :--- |
+| `core/` | Reply format (`protocol.mjs`), SSE parser (`sse.mjs`), voice presets (`voices.mjs`), and shared client (`client.mjs`). | Server & browser |
+| `server/` | `/api/tutor` and `/api/tutor/speech`: provider selection (`tutor.mjs`), Gemini (`gemini.mjs`) & OpenAI (`openai.mjs`) adapters, prompts (`prompt.mjs`), TTS (`speech.mjs`), and debug trace (`trace.mjs`). | Server |
+| `toolkit/` | Inspection tools, circuit validator, headless build/simulation harness, and the 15-tool Sandbox store executor (`sandboxTools.ts`). | Browser, tests & evals |
+| `sandbox/` | Sandbox UI (`AIPanel.tsx`), native tool-calling loop (`sandboxAgent.ts`), legacy loop (`agentLoop.ts`), *Fix with Pico* (`fixBuild.ts`), offline replies (`offline.ts`), voice (`sandboxVoice.ts`), and health checks (`aiHealth.ts`). | Browser |
+| `learn/` | Learn coach: 4-level hints (`hints.mjs`), mastery tracking (`mastery.mjs`), chat & voice (`voice-tutor.js`, `tutor.js`), and Learn circuit patcher (`learn-ai-circuit.js`). | Browser |
+| `evals/` | Golden cases (`cases.ts`), test harness (`harness.ts`), and CLI runner (`run.mjs`). | CLI & tests |
 
-The server keeps nothing between requests, so the loop sends everything each time.
+---
 
-In Learn, Pico only replies. `learn/hints.mjs` picks the hint and its level; Gemini rewords it and must not go beyond that level. Without Gemini the student gets the hint as written.
+## How Pico Works
 
-## Finding out what went wrong
+### Sandbox Native Tool-Calling Loop
 
-Set `PICO_DEBUG=1` in `.env` and restart. Each request then prints a line such as
+<div align="center">
+  <img src="../assets/pico-agent-loop.svg" alt="Pico Sandbox agent loop diagram" width="100%" />
+</div>
+
+In `sandbox/sandboxAgent.ts`, a Sandbox turn runs up to **14 iterations** against `POST /api/tutor` with `mode: "sandbox_tools"`:
+
+1. Sends the user question, circuit snapshot, active sketch, other files, compiler diagnostics, and recent Serial output.
+2. Executes any returned tool calls directly against `useProjectStore`, `useArduinoStore`, and `useSimulationStore`.
+3. Every mutating turn runs inside an atomic transaction (`beginBatch` / `commitBatch` / `abortBatch`), so **one `Ctrl+Z`** undoes the entire turn.
+4. Destructive actions (`remove_component`, `disconnect_wire`) require explicit deletion intent in the prompt or user confirmation.
+5. After circuit or code changes, Pico verifies wiring, compiles the sketch, and simulates it headlessly, self-repairing up to **3 attempts** on failure.
+
+### Learn Tutor & Hint Guardrails
+
+In SimuIDE Learn, `learn/hints.mjs` selects the hint and its maximum reveal level (from question → where to look → principle → solution). The LLM only rewords the hint and is constrained not to skip ahead. When no AI key is configured, the learner receives the built-in hint text directly.
+
+---
+
+## Provider Selection & Voice
+
+Configured purely via server environment variables (keys never reach the browser):
+
+| Variable | Purpose |
+| :--- | :--- |
+| `PICO_PROVIDER` | Optional override: `gemini` or `openai`. Defaults to Gemini if `GEMINI_API_KEY` is set, otherwise OpenAI. |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | Google Gemini credentials and model (default `gemini-2.5-flash`). |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` | OpenAI credentials and model (default `gpt-4.1-mini`). Aliases `GPT_API_KEY` and `GPT_MODEL` are accepted. |
+| `PICO_CLOUD_VOICE` | Set to `off` to disable Gemini TTS (`/api/tutor/speech`) and use browser Web Speech instead. |
+| `GEMINI_TTS_MODEL` / `GEMINI_TTS_VOICE` | Override TTS model (default `gemini-2.5-flash-preview-tts`) or prebuilt voice name. |
+
+---
+
+## Tool Reference
+
+### 15 Native Sandbox Tools (`SANDBOX_TOOLS` in `core/protocol.mjs`)
+
+| Category | Tool | Purpose |
+| :--- | :--- | :--- |
+| **Inspect** | `get_circuit`, `list_parts`, `read_code`, `read_pin`, `read_serial` | Read parts/wires/free pins, supported component pins, sketch code, pin voltage/floating state, and Serial output. |
+| **Edit Circuit** | `add_component`, `remove_component`, `move_component`, `connect_pins`, `disconnect_wire`, `set_property` | Place parts without overlapping, remove/move parts, wire pins (skipping serial pins 0/1), and edit attrs/labels/rotation. |
+| **Edit Code** | `write_code` | Replace the main `.ino` or named sketch file with compilable source. |
+| **Verify & Run** | `verify_build`, `run_simulation`, `stop_simulation` | Run wiring/rule checks + `arduino-cli` build, execute headless sim (`ledSequence`, `pinStates`, Serial), and control live sim. |
+
+<details>
+<summary><strong>Legacy JSON-Reply Toolkit (7 Tools in <code>core/protocol.mjs</code>)</strong></summary>
+
+Used by `sandbox/agentLoop.ts` and the golden-case eval harness:
+
+- `check_wiring` — List shorts, overloads, reversed LEDs, and unconnected parts.
+- `trace_pin` — List every pin joined to a target pin across wires and breadboards.
+- `measure_voltage` — Read pin voltage while running (defaults reference to GND).
+- `inspect_part` — Explain what one part is doing from its voltages and connections.
+- `compile_sketch` — Compile the current sketch and return compiler errors.
+- `run_simulation` — Run a headless simulation without touching the student's canvas.
+- `read_serial` — Read recent Serial Monitor output.
+
+</details>
+
+---
+
+## Debugging & Tracing
+
+Set `PICO_DEBUG=1` in `.env` and restart the server. Each tutor request logs timing and tool calls:
 
 ```text
 [pico] 200 1840 ms (first text 620 ms) measure_voltage
 ```
 
-and <http://localhost:3000/api/tutor/trace> lists the last 50 requests with their tool results and replies. They include what students typed, so leave it off on a shared server.
+`GET http://localhost:3000/api/tutor/trace` then returns the last **50** requests with tool results and replies. Because traces include user prompts, **leave `PICO_DEBUG` off on shared or public servers.**
 
-| Symptom | Look in |
-| --- | --- |
-| Pico misunderstands, or answers in the wrong style | `server/prompt.mjs` |
-| A good reply is ignored or cut | `parseTutorReply` in `core/protocol.mjs` |
-| Quota, timeout or model errors | `server/gemini.mjs` |
-| The text arrives all at once | `core/sse.mjs`, `sendTutor` in `server/tutor.mjs`, or a proxy that buffers |
-| A circuit Pico sent is wired wrongly or loses parts | `toolkit/circuit.ts` |
-| A measurement or explanation is wrong | `toolkit/inspect.ts`, `toolkit/headless.ts` |
-| A working change is called broken, or the reverse | `verifyProject` in `toolkit/index.ts` |
-| Fix with Pico | `sandbox/fixBuild.ts`; the instant fixes are `quickFix` in `toolkit/build.ts` |
-| Answers without a Gemini key | `sandbox/offline.ts` |
-| Wrong hint, or it gives away too much | `learn/hints.mjs` |
-| Odd "Up next" suggestion or mastery % | `learn/mastery.mjs` |
+| Symptom | Where to look |
+| :--- | :--- |
+| Wrong prompt behavior or reply style | `server/prompt.mjs`, `SANDBOX_AGENT_SYSTEM` in `server/tutor.mjs` |
+| Good reply ignored or truncated | `parseTutorReply` in `core/protocol.mjs` |
+| Quota, timeout, or API errors | `server/gemini.mjs`, `server/openai.mjs` |
+| Streaming arrives all at once | `core/sse.mjs`, `sendTutor` in `server/tutor.mjs`, or proxy buffering |
+| Sandbox tool mutation or overlap issue | `toolkit/sandboxTools.ts` |
+| Measurement or explanation wrong | `toolkit/inspect.ts`, `toolkit/headless.ts` |
+| *Fix with Pico* or instant fixes | `sandbox/fixBuild.ts`, `quickFix` in `toolkit/build.ts` |
+| Offline / no-key responses | `sandbox/offline.ts` |
+| Wrong Learn hint or mastery % | `learn/hints.mjs`, `learn/mastery.mjs` |
 
-## Adding things
+---
 
-**A tool:** add it to `TOOLS` in `core/protocol.mjs` (that puts it in the prompt), then its code to `HANDLERS` and its label to `describeTool` in `toolkit/index.ts`. A test fails if the two lists differ.
+## Adding Tools, Hints & Golden Cases
 
-**A hint:** wiring hints are in `WIRING` in `learn/hints.mjs`, one entry per code from the wiring checker: a question, where to look, then the principle. The answer comes from the checker itself.
+- **Sandbox tool:** Add schema to `SANDBOX_TOOLS` in `core/protocol.mjs` and implementation in `toolkit/sandboxTools.ts`.
+- **Legacy tool:** Add to `TOOLS` in `core/protocol.mjs` and implement in `HANDLERS` + `describeTool` in `toolkit/index.ts`.
+- **Wiring hint:** Add an entry keyed by wiring-checker code in `WIRING` inside `learn/hints.mjs`.
+- **Golden case:** Add to `evals/cases.ts` with a reference reply and test with `--replay`.
 
-**A golden case:** add it to `evals/cases.ts` with a reference reply, then run the evals with `--replay`.
+---
 
-## Tests and evals
+## Tests & Evaluations
 
 ```bash
-npx vitest run agent             # Sandbox tutor and toolkit
-npm run test:learn               # server, core and Learn tutor
-npm run eval:tutor -- --replay   # reference replies, really built and simulated; no AI
-npm run eval:tutor               # Gemini; needs GEMINI_API_KEY and uses quota
+npx vitest run agent             # Sandbox tutor, native agent, toolkit & acceptance tests
+npm run test:learn               # Server, core, Learn tutor, and curriculum tests
+npm run eval:tutor -- --replay   # Golden cases built & simulated with reference replies (no AI key)
+npm run eval:tutor               # Live Gemini evaluation (needs GEMINI_API_KEY, uses quota)
 ```
 
-Run `npm run eval:tutor` after changing the prompt, the protocol or the model. `--only build-lcd,edit-resistor` picks cases, and `--json report.json` saves the results to compare with the next run.
+Use `--only build-lcd,edit-resistor` to filter eval cases and `--json report.json` to save results. CI runs the replay suite without spending AI quota.
 
-Gemini is not in CI: it needs a key, costs quota and doesn't answer the same way twice. CI runs the same cases on their reference replies, without the compiler.
+<p align="right"><a href="#top">⬆️ Back to top</a></p>
