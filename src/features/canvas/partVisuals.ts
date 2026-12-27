@@ -72,6 +72,25 @@ export function partSize(type: string): { width: number; height: number } {
   return WOKWI_MAP[type] ?? BREADBOARD_SIZES[type] ?? CUSTOM_PART_SIZES[type] ?? UNSUPPORTED_SIZE;
 }
 
+/**
+ * Drawings that are clearly smaller or larger than their `partSize`. That size
+ * stays as it is because parts turn around its center: changing it would move
+ * rotated parts in saved projects.
+ */
+const DRAWN_SIZES: Record<string, { width: number; height: number }> = {
+  resistor: { width: 59, height: 11 },
+  pushbutton: { width: 67, height: 45 },
+  buzzer: { width: 64, height: 91 },
+  servo: { width: 170, height: 120 },
+  'stepper-motor': { width: 220, height: 235 },
+  hx711: { width: 219, height: 163 },
+};
+
+/** The size a part is seen at, from its top-left corner. */
+export function drawnSize(type: string): { width: number; height: number } {
+  return DRAWN_SIZES[type] ?? partSize(type);
+}
+
 export function isDrawable(type: string): boolean {
   return type in WOKWI_MAP || type in BREADBOARD_SIZES || type in CUSTOM_PART_SIZES;
 }
