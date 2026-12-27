@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Grid3X3, Moon, Settings, Sun, BookOpen, Code2, CircuitBoard } from 'lucide-react';
 import './styles/studio.css';
 import { MenuBar } from './features/workspace/MenuBar';
@@ -8,8 +8,8 @@ import { CircuitCanvas } from './features/canvas/CircuitCanvas';
 import { AIPanel } from './features/ai-tutor/AIPanel';
 import { AboutDialog, ExamplesDialog } from './features/workspace/HelpDialogs';
 import { StatusBar } from './features/workspace/StatusBar';
-import { Editor } from './features/editor/Editor';
 import { BottomPanel } from './features/editor/BottomPanel';
+const Editor = lazy(() => import('./features/editor/Editor').then((m) => ({ default: m.Editor })));
 import { Sidebar } from './features/editor/Sidebar';
 import type { FileNode, OpenTab } from './features/editor/types';
 import { checkNewFile, checkRename, isIno, newFileContent } from './project/fileNames';
@@ -376,15 +376,17 @@ export default function App() {
           ) : (
             <>
               <div className="flex-1 overflow-hidden">
-                <Editor
-                  tabs={tabs}
-                  activeTabId={activeFileId}
-                  onTabSelect={setActiveFileId}
-                  onTabClose={closeTab}
-                  onContentChange={(id, content) => useProjectStore.getState().setFileContent(id, content)}
-                  welcome={{ files, onNewProject: () => handleMenuAction('New Project'), onOpenProject: projectFiles.open, onOpenFile: openFile, onLoadExample: loadExample }}
-                  darkMode={darkMode}
-                />
+                <Suspense fallback={<div className="flex h-full items-center justify-center text-[13px] opacity-70">Loading editor…</div>}>
+                  <Editor
+                    tabs={tabs}
+                    activeTabId={activeFileId}
+                    onTabSelect={setActiveFileId}
+                    onTabClose={closeTab}
+                    onContentChange={(id, content) => useProjectStore.getState().setFileContent(id, content)}
+                    welcome={{ files, onNewProject: () => handleMenuAction('New Project'), onOpenProject: projectFiles.open, onOpenFile: openFile, onLoadExample: loadExample }}
+                    darkMode={darkMode}
+                  />
+                </Suspense>
               </div>
             </>
           )}
