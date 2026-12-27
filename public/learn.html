@@ -141,6 +141,7 @@
         <p>I’ll show you which pins to connect and why.</p>
       </div>
     </div>
+    <p class="meet-bio"><strong>Your AI hardware tutor.</strong> Pico guides you wire-by-wire on the breadboard, spots reversed LEDs or missing grounds, helps write and debug Arduino C++ code, and answers voice or text questions across every lab and the sandbox.</p>
     <div id="sampleQuestions">
       <details name="pico-question">
         <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 14h6m9 0h7M7 8v12l9-6zM16 8v12m-6-14 4-4m-3 0h3v3m3 2 4-4m-3 0h3v3"/></svg>Which LED leg is positive?</summary>
@@ -173,78 +174,102 @@
   <script src="curriculum/preview/theme.js"></script>
 
   <style>
-    #homeAuthModal { position:fixed; inset:0; z-index:300; background:rgba(15,23,42,0.62); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; padding:16px; }
-    #homeAuthModal .auth-card { width:440px; max-width:100%; background:#ffffff; color:#111827; border:1px solid #e2e8f0; border-radius:16px; padding:24px; box-shadow:0 24px 60px rgba(0,0,0,0.28); font-family:inherit; }
-    [data-theme="dark"] #homeAuthModal .auth-card { background:#181c23; color:#f1f5f9; border-color:rgba(255,255,255,0.14); }
-    #homeAuthModal .auth-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:14px; }
-    #homeAuthModal .auth-brand { display:flex; align-items:center; gap:10px; }
-    #homeAuthModal .auth-brand img { width:30px; height:30px; }
-    #homeAuthModal .auth-title { font-size:18px; font-weight:700; line-height:1.2; margin:0; color:inherit; }
-    #homeAuthModal .auth-sub { font-size:13px; margin:3px 0 0; color:#475569; }
-    [data-theme="dark"] #homeAuthModal .auth-sub { color:#94a3b8; }
-    #homeAuthModal .auth-close { background:transparent; border:1px solid #cbd5e1; color:#334155; border-radius:999px; padding:5px 12px; font-size:12px; font-weight:600; cursor:pointer; }
-    [data-theme="dark"] #homeAuthModal .auth-close { border-color:rgba(255,255,255,0.2); color:#e2e8f0; }
-    #homeAuthModal .auth-google-btn { width:100%; display:flex; align-items:center; justify-content:center; gap:10px; padding:12px 16px; border-radius:10px; border:0; background:#e05315; color:#ffffff; font-size:14px; font-weight:600; cursor:pointer; transition:background 0.15s; }
-    #homeAuthModal .auth-google-btn:hover:not(:disabled) { background:#c84b14; }
-    #homeAuthModal .auth-google-btn:disabled { opacity:0.5; cursor:not-allowed; }
-    #homeAuthModal .auth-perks { margin:10px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:5px; font-size:12px; color:#475569; }
-    [data-theme="dark"] #homeAuthModal .auth-perks { color:#cbd5e1; }
-    #homeAuthModal .auth-perks li::before { content:"• "; color:#e05315; font-weight:700; }
-    #homeAuthModal .auth-divider { display:flex; align-items:center; gap:10px; margin:16px 0; font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:#64748b; }
-    #homeAuthModal .auth-divider::before, #homeAuthModal .auth-divider::after { content:""; flex:1; height:1px; background:#e2e8f0; }
-    [data-theme="dark"] #homeAuthModal .auth-divider::before, [data-theme="dark"] #homeAuthModal .auth-divider::after { background:rgba(255,255,255,0.12); }
-    #homeAuthModal .auth-guest-box { border:1px solid #e2e8f0; background:#f8fafc; border-radius:12px; padding:14px; }
-    [data-theme="dark"] #homeAuthModal .auth-guest-box { border-color:rgba(255,255,255,0.12); background:#202630; }
-    #homeAuthModal .auth-guest-btn { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; padding:10px 14px; border-radius:9px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:13.5px; font-weight:600; cursor:pointer; }
-    [data-theme="dark"] #homeAuthModal .auth-guest-btn { border-color:rgba(255,255,255,0.22); background:#2a313d; color:#f8fafc; }
-    #homeAuthModal .auth-guest-btn:disabled { opacity:0.55; cursor:not-allowed; }
+    #meet .meet-bio { margin:16px var(--gutter,24px) 4px; padding:12px 14px; border-radius:12px; font-size:13.5px; line-height:1.5; background:var(--subtle,#f8fafc); color:var(--text,#475569); border:1px solid var(--line,#e2e8f0); }
+    #meet .meet-bio strong { color:var(--charcoal,#111827); }
+    [data-theme="dark"] #meet .meet-bio { background:rgba(255,255,255,0.05); color:#cbd5e1; border-color:rgba(255,255,255,0.12); }
+    [data-theme="dark"] #meet .meet-bio strong { color:#f8fafc; }
     #homeProfileMenu { background:#ffffff; color:#111827; border:1px solid #e2e8f0; }
     #homeMenuDivider { background:#e2e8f0; }
     #homeMenuSignOut:hover { background:#fef2f2; }
     [data-theme="dark"] #homeProfileMenu { background:#181c23; color:#f1f5f9; border-color:rgba(255,255,255,0.14); }
     [data-theme="dark"] #homeMenuDivider { background:rgba(255,255,255,0.12); }
     [data-theme="dark"] #homeMenuSignOut:hover { background:rgba(220,38,38,0.14); }
+    #homeAuthModal .auth-tabs { display:inline-flex; background:var(--subtle,#f1f5f9); padding:3px; border-radius:999px; gap:3px; margin:12px auto 10px; }
+    #homeAuthModal .auth-tabs button { border:0; background:transparent; color:var(--text,#475569); padding:6px 14px; border-radius:999px; font-size:12.5px; font-weight:600; cursor:pointer; }
+    #homeAuthModal .auth-tabs button[aria-pressed="true"] { background:var(--surface,#fff); color:var(--charcoal,#111827); box-shadow:0 1px 3px rgba(0,0,0,0.12); }
+    #homeAuthModal .auth-form { display:flex; flex-direction:column; gap:8px; text-align:left; margin:4px 0 12px; }
+    #homeAuthModal .auth-input { width:100%; box-sizing:border-box; padding:10px 14px; border-radius:12px; border:1px solid var(--border,#cbd5e1); background:var(--surface,#fff); color:var(--charcoal,#111827); font-size:13.5px; outline:none; }
+    #homeAuthModal .auth-input:focus { border-color:var(--accent,#c84b14); }
+    #homeAuthModal .pw-wrap { position:relative; }
+    #homeAuthModal .pw-toggle { position:absolute; right:10px; top:50%; transform:translateY(-50%); border:0; background:transparent; color:var(--text,#64748b); font-size:11.5px; font-weight:600; cursor:pointer; padding:4px 6px; }
+    #homeAuthModal .pw-rules { display:flex; flex-wrap:wrap; gap:5px 10px; margin:2px 2px 4px; padding:0; list-style:none; font-size:11.5px; color:var(--text,#64748b); }
+    #homeAuthModal .pw-rules li[data-ok="true"] { color:#15803d; font-weight:600; }
+    [data-theme="dark"] #homeAuthModal .pw-rules li[data-ok="true"] { color:#4ade80; }
+    #homeAuthModal .auth-or { display:flex; align-items:center; gap:10px; margin:10px 0; font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--text,#64748b); }
+    #homeAuthModal .auth-or::before, #homeAuthModal .auth-or::after { content:""; flex:1; height:1px; background:var(--line,#e2e8f0); }
+    #homeAuthModal .auth-providers { display:flex; flex-direction:column; gap:8px; }
+    #homeAuthModal .auth-providers .btn { height:44px; font-size:14.5px; width:100%; }
   </style>
 
-  <div id="homeAuthModal" hidden>
-    <div class="auth-card" role="dialog" aria-modal="true" aria-labelledby="homeAuthTitle">
-      <div class="auth-head">
-        <div class="auth-brand">
-          <img src="curriculum/preview/assets/mark.svg" alt="" />
-          <div>
-            <h2 class="auth-title" id="homeAuthTitle">Sign in to SimuIDE</h2>
-            <p class="auth-sub" id="homeAuthDesc">Unlock all 30 electronics labs &amp; the Free Sandbox.</p>
-          </div>
-        </div>
-        <button id="homeAuthClose" class="auth-close" type="button">Close</button>
-      </div>
-
-      <button id="homeGoogleBtn" class="auth-google-btn" type="button">
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/></svg>
-        Continue with Google
-      </button>
-      <ul class="auth-perks" id="homeGooglePerks">
-        <li>Sync 30-lab progress, notes, and code to Firebase Firestore</li>
-        <li>Save &amp; share circuits across devices with no time limit</li>
-      </ul>
-
-      <div class="auth-divider" id="homeAuthDivider">or</div>
-
-      <div class="auth-guest-box" id="homeGuestBox">
-        <button id="homeGuestBtn" class="auth-guest-btn" type="button">Continue as Guest (1 hour / 24h)</button>
-        <ul class="auth-perks" style="margin-top:8px;">
-          <li>Full access for 1 hour per device every 24 hours</li>
-          <li>Progress stays in this browser only</li>
-        </ul>
-      </div>
-
-      <button id="homeSignOutBtn" class="auth-guest-btn" type="button" hidden style="margin-top:10px;">Sign out</button>
-      <p id="homeAuthError" style="font-size:12.5px;color:#ef4444;margin:12px 0 0;font-weight:500;" hidden></p>
+  <dialog id="homeAuthModal" class="auth-card" aria-labelledby="homeAuthTitle" aria-describedby="homeAuthDesc">
+    <button id="homeAuthClose" aria-label="Close sign-in" type="button">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="auth-head">
+      <img src="curriculum/preview/assets/mark.svg" width="36" height="36" alt="">
+      <h2 id="homeAuthTitle">Sign in to SimuIDE</h2>
     </div>
-  </div>
+    <p id="homeAuthDesc"></p>
+
+    <div id="homeAuthMethods">
+      <div class="auth-tabs" role="group" aria-label="Email authentication mode">
+        <button id="homeModeLogin" type="button" aria-pressed="true">Sign in</button>
+        <button id="homeModeSignup" type="button" aria-pressed="false">Create account</button>
+      </div>
+      <form id="homeEmailForm" class="auth-form">
+        <input id="homeEmailName" class="auth-input" type="text" placeholder="Full name" autocomplete="name" hidden />
+        <input id="homeEmailAddr" class="auth-input" type="email" required placeholder="Email address" autocomplete="email" />
+        <div class="pw-wrap">
+          <input id="homeEmailPass" class="auth-input" type="password" required placeholder="Password" autocomplete="current-password" style="padding-right:52px;" />
+          <button id="homePwToggle" class="pw-toggle" type="button">Show</button>
+        </div>
+        <ul id="homePwRules" class="pw-rules" hidden>
+          <li data-rule="length">8+ chars</li>
+          <li data-rule="upper">A–Z uppercase</li>
+          <li data-rule="lower">a–z lowercase</li>
+          <li data-rule="digit">0–9 number</li>
+          <li data-rule="special">Symbol (!@#)</li>
+        </ul>
+        <button id="homeEmailSubmit" class="btn primary" type="submit" style="height:44px;font-size:14.5px;width:100%;">Sign in with email</button>
+      </form>
+
+      <div class="auth-or">or</div>
+
+      <div class="auth-providers">
+        <button id="homeGoogleBtn" class="btn dark" type="button" disabled>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="12" fill="white"/>
+            <g transform="translate(4 4) scale(.6667)">
+              <path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09Z"/>
+              <path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76c-.99.66-2.25 1.05-3.72 1.05a6.6 6.6 0 0 1-6.16-4.55H2.16v2.84A11 11 0 0 0 12 23Z"/>
+              <path fill="#fbbc05" d="M5.84 14.08a6.61 6.61 0 0 1 0-4.16V7.08H2.16a11 11 0 0 0 0 9.84Z"/>
+              <path fill="#ea4335" d="M12 5.37c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.57 10.57 0 0 0 12 1a11 11 0 0 0-9.84 6.08l3.68 2.84A6.6 6.6 0 0 1 12 5.37Z"/>
+            </g>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+        <div id="homeGuestBox">
+          <button id="homeGuestBtn" class="btn secondary" type="button" aria-describedby="homeGuestDesc">
+            <svg class="icon" aria-hidden="true"><use href="#clock"/></svg>
+            <span>Continue as guest</span>
+          </button>
+          <p id="homeGuestDesc" style="margin-top:6px;font-size:12px;">One hour per device every 24 hours. Progress stays in this browser.</p>
+        </div>
+      </div>
+    </div>
+    <button id="homeSignOutBtn" class="btn secondary" type="button" hidden>Sign out</button>
+    <p id="homeAuthError" role="alert" hidden style="color:#dc2626;font-size:12.5px;margin-top:10px;"></p>
+  </dialog>
 
   <script type="module">
-    import { onLearnAuthChanged, signInLearnGoogle, signOutLearnGoogle } from "/src/sim/firebase-learn.mjs";
+    import {
+      onLearnAuthChanged,
+      signInLearnGoogle,
+      signInLearnEmail,
+      signUpLearnEmail,
+      validatePassword,
+      signOutLearnGoogle,
+    } from "/src/sim/firebase-learn.mjs";
     import { computeGuestStatus, formatRemaining, readGuestRecord, startGuestSession } from "/src/sim/guest-session.mjs";
 
     const authBtn = document.getElementById("homeAuthBtn");
@@ -257,15 +282,32 @@
     const menuSignOut = document.getElementById("homeMenuSignOut");
     const modal = document.getElementById("homeAuthModal");
     const closeBtn = document.getElementById("homeAuthClose");
+    const authMethods = document.getElementById("homeAuthMethods");
+    const modeLoginBtn = document.getElementById("homeModeLogin");
+    const modeSignupBtn = document.getElementById("homeModeSignup");
+    const emailForm = document.getElementById("homeEmailForm");
+    const emailName = document.getElementById("homeEmailName");
+    const emailAddr = document.getElementById("homeEmailAddr");
+    const emailPass = document.getElementById("homeEmailPass");
+    const pwToggle = document.getElementById("homePwToggle");
+    const pwRulesList = document.getElementById("homePwRules");
+    const emailSubmit = document.getElementById("homeEmailSubmit");
     const googleBtn = document.getElementById("homeGoogleBtn");
     const guestBtn = document.getElementById("homeGuestBtn");
     const signOutBtn = document.getElementById("homeSignOutBtn");
     const errEl = document.getElementById("homeAuthError");
     const descEl = document.getElementById("homeAuthDesc");
 
+    const urlParams = new URLSearchParams(window.location.search);
+    const rawNext = urlParams.get("next") || "";
+    const safeNext = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
+    const wantsSignIn = urlParams.get("signin") === "1";
+
+    let emailMode = "login";
     let currentUser = null;
     let firebaseReady = false;
     let pendingTarget = null;
+    let authInitialized = false;
 
     function isAuthed() {
       return Boolean(currentUser) || computeGuestStatus(readGuestRecord()).active;
@@ -273,15 +315,16 @@
     function openModal(targetHref = null) {
       pendingTarget = targetHref;
       refreshUi();
-      if (!modal) return;
-      modal.hidden = false;
-      modal.style.display = "flex";
+      updatePasswordUi();
+      errEl.hidden = true;
+      if (!modal.open) modal.showModal();
     }
     function closeModal() {
       pendingTarget = null;
-      if (!modal) return;
-      modal.hidden = true;
-      modal.style.display = "none";
+      if (modal.open) modal.close();
+      if (window.location.search && window.history?.replaceState) {
+        window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+      }
     }
     function proceedIfPending() {
       if (pendingTarget) {
@@ -320,34 +363,114 @@
         }
       }
       if (googleBtn && guestBtn && signOutBtn && descEl) {
-        const perksEl = document.getElementById("homeGooglePerks");
-        const divEl = document.getElementById("homeAuthDivider");
-        const guestBoxEl = document.getElementById("homeGuestBox");
+        if (authMethods) authMethods.hidden = Boolean(currentUser);
         googleBtn.hidden = Boolean(currentUser);
-        if (perksEl) perksEl.hidden = Boolean(currentUser);
-        if (divEl) divEl.hidden = Boolean(currentUser);
-        if (guestBoxEl) guestBoxEl.hidden = Boolean(currentUser);
+        document.getElementById("homeGuestBox").hidden = Boolean(currentUser);
         signOutBtn.hidden = !currentUser;
+        document.getElementById("homeAuthTitle").textContent = currentUser ? "Your account" : (emailMode === "signup" ? "Create SimuIDE account" : "Sign in to SimuIDE");
         if (currentUser) {
           descEl.textContent = `Signed in as ${currentUser.displayName || currentUser.email}.`;
         } else {
-          descEl.textContent = "Unlock all 30 electronics labs & the Free Sandbox.";
+          const count = window.SIMUIDE_CURRICULUM?.lessons?.length;
+          descEl.textContent = `Get unlimited access to ${count ? 'all ' + count : 'the'} labs and the sandbox. Save your code and progress across devices.`;
           googleBtn.disabled = !firebaseReady;
-          googleBtn.lastChild.textContent = firebaseReady ? " Continue with Google" : " Google Auth (Add VITE_FIREBASE_* keys)";
+          googleBtn.querySelector('span').textContent = firebaseReady ? "Continue with Google" : "Google sign-in unavailable";
           guestBtn.disabled = guest.expiredInCooldown;
-          guestBtn.textContent = guest.active
-            ? `Continue as Guest (${formatRemaining(guest.remainingMs)} left)`
+          guestBtn.querySelector('span').textContent = guest.active
+            ? `Continue as guest (${formatRemaining(guest.remainingMs)} left)`
             : guest.expiredInCooldown
-              ? `Guest cooldown (${formatRemaining(guest.cooldownRemainingMs)} left)`
-              : "Continue as Guest (1 hour / 24h)";
+              ? `Guest access in ${formatRemaining(guest.cooldownRemainingMs)}`
+              : "Continue as guest";
         }
       }
     }
+
+    function updatePasswordUi() {
+      const val = emailPass?.value || "";
+      const check = validatePassword(val);
+      if (pwRulesList) {
+        pwRulesList.hidden = emailMode !== "signup";
+        for (const r of check.rules) {
+          const li = pwRulesList.querySelector(`[data-rule="${r.key}"]`);
+          if (li) {
+            li.setAttribute("data-ok", r.passed ? "true" : "false");
+            li.textContent = `${r.passed ? "✓" : "•"} ${r.label}`;
+          }
+        }
+      }
+      if (emailSubmit) {
+        emailSubmit.disabled = !firebaseReady || (emailMode === "signup" && !check.valid);
+      }
+    }
+
+    function setEmailMode(next) {
+      emailMode = next;
+      modeLoginBtn?.setAttribute("aria-pressed", next === "login" ? "true" : "false");
+      modeSignupBtn?.setAttribute("aria-pressed", next === "signup" ? "true" : "false");
+      if (emailName) {
+        emailName.hidden = next !== "signup";
+        emailName.required = next === "signup";
+      }
+      if (emailPass) emailPass.autocomplete = next === "signup" ? "new-password" : "current-password";
+      if (emailSubmit) emailSubmit.textContent = next === "signup" ? "Create account" : "Sign in with email";
+      if (errEl) errEl.hidden = true;
+      updatePasswordUi();
+      refreshUi();
+    }
+
+    modeLoginBtn?.addEventListener("click", () => setEmailMode("login"));
+    modeSignupBtn?.addEventListener("click", () => setEmailMode("signup"));
+    emailPass?.addEventListener("input", updatePasswordUi);
+    pwToggle?.addEventListener("click", () => {
+      if (!emailPass || !pwToggle) return;
+      const show = emailPass.type === "password";
+      emailPass.type = show ? "text" : "password";
+      pwToggle.textContent = show ? "Hide" : "Show";
+    });
+    emailForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (errEl) errEl.hidden = true;
+      const email = emailAddr?.value || "";
+      const pw = emailPass?.value || "";
+      const name = emailName?.value || "";
+      if (emailMode === "signup") {
+        const check = validatePassword(pw);
+        if (!check.valid) {
+          if (errEl) { errEl.textContent = check.firstFailure; errEl.hidden = false; }
+          return;
+        }
+      }
+      try {
+        if (emailSubmit) emailSubmit.disabled = true;
+        currentUser = emailMode === "signup"
+          ? await signUpLearnEmail(name, email, pw)
+          : await signInLearnEmail(email, pw);
+        if (emailPass) emailPass.value = "";
+        refreshUi();
+        proceedIfPending();
+      } catch (err) {
+        if (errEl) { errEl.textContent = err?.message || "Email authentication failed."; errEl.hidden = false; }
+      } finally {
+        updatePasswordUi();
+      }
+    });
 
     onLearnAuthChanged((user, configured) => {
       firebaseReady = configured;
       currentUser = user || null;
       refreshUi();
+      updatePasswordUi();
+      if (!authInitialized) {
+        authInitialized = true;
+        if (wantsSignIn) {
+          if (isAuthed()) {
+            if (safeNext) window.location.replace(safeNext);
+            else if (window.history?.replaceState) window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+          } else {
+            openModal(safeNext);
+          }
+        }
+      }
     });
     setInterval(refreshUi, 15000);
 
@@ -396,7 +519,17 @@
       refreshUi();
     });
     closeBtn?.addEventListener("click", closeModal);
-    modal?.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+    modal.addEventListener("close", () => {
+      pendingTarget = null;
+      if (window.location.search && window.history?.replaceState) {
+        window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+      }
+    });
+    modal.addEventListener("click", (event) => {
+      if (event.target !== modal) return;
+      const rect = modal.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeModal();
+    });
 
     googleBtn?.addEventListener("click", async () => {
       if (errEl) errEl.hidden = true;

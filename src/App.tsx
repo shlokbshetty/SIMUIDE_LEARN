@@ -23,7 +23,6 @@ import { checkNewFile, checkRename, isIno, newFileContent } from './project/file
 import type { CircuitTemplate, ExampleSketch } from './project/examples';
 import ArduinoToolbar from './features/editor/ArduinoToolbar';
 import LoadDialog from './features/workspace/LoadDialog';
-import { AuthDialog } from './features/workspace/AuthDialog';
 import { fetchCurrentUser, logoutAccount, type AuthUser } from './api/auth';
 import { subscribeFirebaseAuth, saveUserPreferencesToFirestore, signOutFirebase, type AuthUserSummary } from './lib/firebase';
 import { computeGuestStatus, formatRemaining, readGuestRecord, type GuestStatus } from './lib/guestSession';
@@ -79,7 +78,6 @@ export default function App() {
   }, [darkMode]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
-  const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<AuthUserSummary | null>(null);
@@ -104,7 +102,15 @@ export default function App() {
     }, 15_000);
     return () => { mounted = false; unsubFb(); clearInterval(timer); };
   }, []);
-  const sandboxAuthLocked = authResolved && !firebaseUser && !authUser && !guestStatus.active;
+  const signingOutRef = useRef(false);
+  const isAuthed = Boolean(firebaseUser || authUser || guestStatus.active);
+  useEffect(() => {
+    if (!authResolved || isAuthed || signingOutRef.current) return;
+    if (typeof window !== 'undefined') {
+      const next = window.location.pathname + window.location.search + window.location.hash;
+      window.location.replace(`/?signin=1&next=${encodeURIComponent(next)}`);
+    }
+  }, [authResolved, isAuthed]);
   useEffect(() => {
     if (firebaseUser) {
       void saveUserPreferencesToFirestore(firebaseUser.uid, { theme: darkMode ? 'dark' : 'light' });
@@ -318,6 +324,14 @@ export default function App() {
     />
   );
 
+  if (!isAuthed) {
+    return (
+      <div className={`studio flex items-center justify-center h-screen ${dm ? 'dark bg-[#181b20] text-[#e6e8eb]' : 'bg-[#fcfcfa] text-[#191e25]'}`}>
+        <span className="text-sm opacity-70">{authResolved ? 'Redirecting to sign in…' : 'Checking session…'}</span>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`studio flex flex-col h-screen overflow-hidden ${dm ? 'dark bg-[#181b20] text-[#e6e8eb]' : 'bg-[#fcfcfa] text-[#191e25]'}`}
@@ -337,21 +351,17 @@ export default function App() {
         </nav>
         <div className="studio-actions relative" ref={settingsRef}>
           <a className="studio-tool" href="/" title="SimuIDE Learn · 30 interactive labs"><BookOpen /><span>Learn</span></a>
+          {isAuthed && (
           <div className="relative">
             <button
               className="studio-tool"
-              onClick={() => {
-                if (firebaseUser || authUser || guestStatus.active) setProfileMenuOpen((o) => !o);
-                else setAuthDialogOpen(true);
-              }}
+              onClick={() => setProfileMenuOpen((o) => !o)}
               title={
                 firebaseUser
                   ? `Signed in as ${firebaseUser.displayName || firebaseUser.email}`
                   : authUser
                     ? `Signed in as @${authUser.username}`
-                    : guestStatus.active
-                      ? `Guest · ${formatRemaining(guestStatus.remainingMs)} left`
-                      : 'Sign in or 1h Guest pass'
+                    : `Guest · ${formatRemaining(guestStatus.remainingMs)} left`
               }
             >
               {firebaseUser?.photoURL ? (
@@ -366,12 +376,10 @@ export default function App() {
                   ? (firebaseUser.displayName?.split(' ')[0] || 'Google')
                   : authUser
                     ? `@${authUser.username}`
-                    : guestStatus.active
-                      ? 'Guest'
-                      : 'Sign In'}
+                    : 'Guest'}
               </span>
             </button>
-            {profileMenuOpen && (firebaseUser || authUser || guestStatus.active) && (
+            {profileMenuOpen && (
               <div className={`absolute right-0 top-full mt-1.5 w-[224px] rounded-xl shadow-xl z-[110] p-2 border ${dm ? 'bg-[#1f232a] border-white/15 text-[#f1f4f9]' : 'bg-white border-[#e1e3e2] text-[#191e25]'}`}>
                 <div className="flex items-center gap-2.5 px-2 py-2">
                   {firebaseUser?.photoURL ? (
@@ -394,10 +402,11 @@ export default function App() {
                 <button
                   type="button"
                   onClick={async () => {
+                    signingOutRef.current = true;
                     setProfileMenuOpen(false);
                     if (firebaseUser) await signOutFirebase();
                     if (authUser) { logoutAccount(); setAuthUser(null); }
-                    if (!firebaseUser && !authUser && guestStatus.active) {
+                    if (guestStatus.active) {
                       const rec = readGuestRecord();
                       if (rec) {
                         rec.expiresAt = Date.now() - 1;
@@ -405,6 +414,7 @@ export default function App() {
                         setGuestStatus(computeGuestStatus(rec));
                       }
                     }
+                    window.location.replace('/');
                   }}
                   className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12.5px] font-semibold text-[#dc2626] hover:bg-[#dc2626]/10"
                 >
@@ -413,6 +423,7 @@ export default function App() {
               </div>
             )}
           </div>
+          )}
           <button id="studioTheme" role="switch" aria-label="Dark mode" aria-checked={dm} className="studio-tool" onClick={toggleDarkMode} title={dm ? 'Switch to light mode' : 'Switch to dark mode'}>
             <Sun /><Moon />
           </button>
@@ -541,17 +552,6 @@ export default function App() {
         onClose={() => setLoadDialogOpen(false)}
         onLoad={(id) => projectFiles.openFromCloud(id)}
         darkMode={darkMode}
-      />
-
-      <AuthDialog
-        open={authDialogOpen || sandboxAuthLocked}
-        locked={sandboxAuthLocked}
-        user={authUser}
-        firebaseUser={firebaseUser}
-        darkMode={darkMode}
-        onClose={() => setAuthDialogOpen(false)}
-        onAuthChange={setAuthUser}
-        onGuestChange={setGuestStatus}
       />
 
       <StatusBar statusMessage={statusMessage} zoom={zoom} coordinates={coordinates} componentCount={partCount} darkMode={darkMode} />

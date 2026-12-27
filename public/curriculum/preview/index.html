@@ -1381,8 +1381,8 @@
       </div>
 
       <div class="topbar-actions">
-        <div id="learnAuthWrap" style="position:relative;display:inline-flex;align-items:center;">
-          <button class="btn" id="learnAuthBtn" type="button" title="Google Sign-In or 1h Guest pass" style="gap:7px;">Sign in</button>
+        <div id="learnAuthWrap" hidden>
+          <button class="btn" id="learnAuthBtn" type="button" title="Account" style="gap:7px;"></button>
           <div id="learnProfileMenu" hidden style="position:absolute;right:0;top:calc(100% + 8px);width:236px;z-index:260;border-radius:14px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,0.18);">
             <div style="display:flex;align-items:center;gap:10px;padding:8px 10px 10px;">
               <img id="learnMenuAvatar" src="" alt="" style="width:30px;height:30px;border-radius:50%;object-fit:cover;display:none;" />
@@ -4950,51 +4950,15 @@
     })();
   </script>
   <style>
-    #learnAuthModal { position:fixed; inset:0; z-index:200; background:rgba(15,23,42,0.72); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; padding:16px; }
-    #learnAuthModal .la-card { width:440px; max-width:100%; background:#ffffff; color:#111827; border:1px solid #e2e8f0; border-radius:16px; padding:24px; box-shadow:0 24px 60px rgba(0,0,0,0.28); }
-    [data-theme="dark"] #learnAuthModal .la-card { background:#181c23; color:#f1f5f9; border-color:rgba(255,255,255,0.14); }
-    #learnAuthModal .la-sub { font-size:13px; color:#475569; margin:4px 0 14px; line-height:1.45; }
-    [data-theme="dark"] #learnAuthModal .la-sub { color:#94a3b8; }
-    #learnAuthModal .la-perks { margin:8px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:4px; font-size:12px; color:#475569; }
-    [data-theme="dark"] #learnAuthModal .la-perks { color:#cbd5e1; }
-    #learnAuthModal .la-perks li::before { content:"• "; color:#e05315; font-weight:700; }
-    #learnAuthModal .la-guest-box { border:1px solid #e2e8f0; background:#f8fafc; border-radius:12px; padding:12px; margin-top:12px; }
-    [data-theme="dark"] #learnAuthModal .la-guest-box { border-color:rgba(255,255,255,0.12); background:#202630; }
+    #learnAuthWrap:not([hidden]) { position:relative; display:inline-flex; align-items:center; }
     #learnProfileMenu { background:#ffffff; color:#111827; border:1px solid #e2e8f0; }
     [data-theme="dark"] #learnProfileMenu { background:#181c23; color:#f1f5f9; border-color:rgba(255,255,255,0.14); }
     #learnMenuSignOut:hover { background:rgba(220,38,38,0.12); }
   </style>
-  <div id="learnAuthModal" hidden>
-    <div class="la-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <img src="assets/mark.svg" alt="" style="width:26px;height:26px;" />
-          <strong style="font-size:17px;">Sign in to SimuIDE Learn</strong>
-        </div>
-        <button id="learnAuthClose" class="btn btn-sm" type="button">Close</button>
-      </div>
-      <p id="learnAuthDesc" class="la-sub">Sign in with Google to sync your 30-lab progress to Firebase Firestore, or use a 1-hour Guest pass.</p>
-      <button id="learnGoogleBtn" class="btn btn-primary" type="button" style="width:100%;justify-content:center;padding:11px 14px;font-size:13.5px;border-radius:10px;">Continue with Google (Firebase)</button>
-      <ul class="la-perks">
-        <li>Sync lab progress, calculations, and Arduino sketches to Firestore</li>
-        <li>Unlimited access across devices</li>
-      </ul>
-      <div class="la-guest-box">
-        <button id="learnGuestBtn" class="btn" type="button" style="width:100%;justify-content:center;padding:9px 14px;border-radius:9px;">Continue as Guest (1 hour / 24h)</button>
-        <ul class="la-perks">
-          <li>1 hour per device every 24 hours · stored locally in browser</li>
-        </ul>
-      </div>
-      <button id="learnSignOutBtn" class="btn" type="button" hidden style="width:100%;justify-content:center;margin-top:10px;">Sign out</button>
-      <a id="learnAuthHomeLink" href="/" style="display:block;font-size:12px;text-align:center;opacity:0.8;margin-top:12px;text-decoration:underline;color:inherit;">Back to Home</a>
-      <p id="learnAuthError" style="font-size:12px;color:#ef4444;margin:10px 0 0;" hidden></p>
-    </div>
-  </div>
 
   <script type="module">
     import {
       onLearnAuthChanged,
-      signInLearnGoogle,
       signOutLearnGoogle,
       loadLearnProgressFromFirestore,
       saveLearnProgressToFirestore
@@ -5002,8 +4966,7 @@
     import {
       computeGuestStatus,
       formatRemaining,
-      readGuestRecord,
-      startGuestSession
+      readGuestRecord
     } from "/src/sim/guest-session.mjs";
 
     const authBtn = document.getElementById("learnAuthBtn");
@@ -5014,89 +4977,55 @@
     const menuName = document.getElementById("learnMenuName");
     const menuEmail = document.getElementById("learnMenuEmail");
     const menuSignOut = document.getElementById("learnMenuSignOut");
-    const modal = document.getElementById("learnAuthModal");
-    const closeBtn = document.getElementById("learnAuthClose");
-    const googleBtn = document.getElementById("learnGoogleBtn");
-    const guestBtn = document.getElementById("learnGuestBtn");
-    const signOutBtn = document.getElementById("learnSignOutBtn");
-    const errEl = document.getElementById("learnAuthError");
-    const descEl = document.getElementById("learnAuthDesc");
 
-    let currentUid = null;
-    let firebaseReady = false;
-    let authGateLocked = false;
+    let currentUserObj = null;
+    let isSigningOut = false;
 
-    function isAuthed() {
-      return Boolean(currentUid) || computeGuestStatus(readGuestRecord()).active;
+    function redirectToCommonSignIn() {
+      if (isSigningOut) return;
+      const next = window.location.pathname + window.location.search + window.location.hash;
+      window.location.replace(`/?signin=1&next=${encodeURIComponent(next)}`);
     }
-    function openModal() {
-      if (!modal) return;
-      modal.hidden = false;
-      modal.style.display = "flex";
-    }
-    function closeModal() {
-      if (authGateLocked && !isAuthed()) return;
-      if (!modal) return;
-      modal.hidden = true;
-      modal.style.display = "none";
-    }
+
     function refreshUi(user) {
       const guest = computeGuestStatus(readGuestRecord());
-      authGateLocked = !user && !guest.active;
-      if (closeBtn) closeBtn.hidden = authGateLocked;
-      if (authBtn) {
-        if (user) {
-          const shortName = (user.displayName || user.email || "Account").split(" ")[0];
-          const avatarHtml = user.photoURL
-            ? `<img src="${user.photoURL}" alt="" style="width:20px;height:20px;border-radius:50%;object-fit:cover;flex-shrink:0;" referrerpolicy="no-referrer" />`
-            : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>`;
-          authBtn.innerHTML = `${avatarHtml}<span>${shortName.replace(/[<>&]/g, "")}</span>`;
-          authBtn.title = `Signed in as ${user.email || user.displayName} (Firestore synced)`;
-          if (menuAvatar) {
-            if (user.photoURL) { menuAvatar.src = user.photoURL; menuAvatar.style.display = "block"; }
-            else { menuAvatar.style.display = "none"; }
-          }
-          if (menuGuestBadge) menuGuestBadge.style.display = "none";
-          if (menuName) menuName.textContent = user.displayName || shortName;
-          if (menuEmail) menuEmail.textContent = user.email || "";
-        } else if (guest.active) {
-          authBtn.innerHTML = `<span style="width:20px;height:20px;border-radius:50%;background:#e05315;color:#fff;font-weight:700;font-size:11px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">G</span><span>Guest</span>`;
-          authBtn.title = `${formatRemaining(guest.remainingMs)} remaining (1h/24h pass)`;
-          if (menuAvatar) menuAvatar.style.display = "none";
-          if (menuGuestBadge) menuGuestBadge.style.display = "inline-flex";
-          if (menuName) menuName.textContent = "Guest";
-          if (menuEmail) menuEmail.textContent = `${formatRemaining(guest.remainingMs)} left · 1h/24h pass`;
-        } else {
-          authBtn.textContent = "Sign in";
-          authBtn.title = "Sign in with Google or start 1-hour Guest pass";
-          if (profileMenu) profileMenu.hidden = true;
+      const authed = Boolean(user || guest.active);
+      if (authWrap) authWrap.hidden = !authed;
+      if (!authBtn) return authed;
+      if (user) {
+        const shortName = (user.displayName || user.email || "Account").split(" ")[0];
+        const avatarHtml = user.photoURL
+          ? `<img src="${user.photoURL}" alt="" style="width:20px;height:20px;border-radius:50%;object-fit:cover;flex-shrink:0;" referrerpolicy="no-referrer" />`
+          : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>`;
+        authBtn.innerHTML = `${avatarHtml}<span>${shortName.replace(/[<>&]/g, "")}</span>`;
+        authBtn.title = `Signed in as ${user.email || user.displayName} (Firestore synced)`;
+        if (menuAvatar) {
+          if (user.photoURL) { menuAvatar.src = user.photoURL; menuAvatar.style.display = "block"; }
+          else { menuAvatar.style.display = "none"; }
         }
+        if (menuGuestBadge) menuGuestBadge.style.display = "none";
+        if (menuName) menuName.textContent = user.displayName || shortName;
+        if (menuEmail) menuEmail.textContent = user.email || "";
+      } else if (guest.active) {
+        authBtn.innerHTML = `<span style="width:20px;height:20px;border-radius:50%;background:#e05315;color:#fff;font-weight:700;font-size:11px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">G</span><span>Guest</span>`;
+        authBtn.title = `${formatRemaining(guest.remainingMs)} remaining (1h/24h pass)`;
+        if (menuAvatar) menuAvatar.style.display = "none";
+        if (menuGuestBadge) menuGuestBadge.style.display = "inline-flex";
+        if (menuName) menuName.textContent = "Guest";
+        if (menuEmail) menuEmail.textContent = `${formatRemaining(guest.remainingMs)} left · 1h/24h pass`;
+      } else if (profileMenu) {
+        profileMenu.hidden = true;
       }
-      if (googleBtn && signOutBtn && guestBtn && descEl) {
-        googleBtn.hidden = Boolean(user);
-        guestBtn.hidden = Boolean(user);
-        signOutBtn.hidden = !user;
-        if (user) {
-          descEl.textContent = `Signed in as ${user.displayName || user.email}. Learn progress syncs to Firebase Firestore.`;
-        } else {
-          googleBtn.textContent = firebaseReady ? "Continue with Google (Firebase)" : "Google Auth (Add VITE_FIREBASE_* keys)";
-          googleBtn.disabled = !firebaseReady;
-          guestBtn.disabled = guest.expiredInCooldown;
-          guestBtn.textContent = guest.active
-            ? `Guest active (${formatRemaining(guest.remainingMs)} left)`
-            : guest.expiredInCooldown
-              ? `Guest cooldown (${formatRemaining(guest.cooldownRemainingMs)} left)`
-              : "Continue as Guest (1 hour / 24h)";
-        }
-      }
+      return authed;
     }
 
-    onLearnAuthChanged(async (user, configured) => {
-      firebaseReady = configured;
-      currentUid = user?.uid || null;
-      refreshUi(user);
-      if (authGateLocked) openModal();
-      else if (modal && !modal.hidden && isAuthed() && !currentUid) closeModal();
+    onLearnAuthChanged(async (user) => {
+      if (isSigningOut) return;
+      currentUserObj = user || null;
+      if (!refreshUi(currentUserObj)) {
+        redirectToCommonSignIn();
+        return;
+      }
       if (user?.uid) {
         try {
           const remote = await loadLearnProgressFromFirestore(user.uid);
@@ -5117,21 +5046,17 @@
     });
 
     setInterval(() => {
-      refreshUi(currentUid ? { uid: currentUid, displayName: authBtn?.textContent } : null);
-      if (authGateLocked) openModal();
-      if (!currentUid || !window.SimuLabEngine) return;
-      void saveLearnProgressToFirestore(currentUid, window.SimuLabEngine.loadProgressStore());
+      if (!refreshUi(currentUserObj)) {
+        redirectToCommonSignIn();
+        return;
+      }
+      if (!currentUserObj?.uid || !window.SimuLabEngine) return;
+      void saveLearnProgressToFirestore(currentUserObj.uid, window.SimuLabEngine.loadProgressStore());
     }, 15000);
 
     authBtn?.addEventListener("click", (e) => {
       e.stopPropagation();
-      const guestActive = computeGuestStatus(readGuestRecord()).active;
-      if ((currentUid || guestActive) && profileMenu) {
-        profileMenu.hidden = !profileMenu.hidden;
-      } else {
-        refreshUi(currentUid ? { uid: currentUid } : null);
-        openModal();
-      }
+      if (profileMenu) profileMenu.hidden = !profileMenu.hidden;
     });
     document.addEventListener("click", (e) => {
       if (profileMenu && !profileMenu.hidden && authWrap && !authWrap.contains(e.target)) {
@@ -5139,46 +5064,20 @@
       }
     });
     menuSignOut?.addEventListener("click", async () => {
-      if (currentUid) {
+      isSigningOut = true;
+      if (currentUserObj) {
         await signOutLearnGoogle();
-        currentUid = null;
-      } else {
-        try {
-          const rec = readGuestRecord();
-          if (rec) {
-            rec.expiresAt = Date.now() - 1;
-            localStorage.setItem("simuide.guest.v1", JSON.stringify(rec));
-          }
-        } catch {}
+        currentUserObj = null;
       }
-      if (profileMenu) profileMenu.hidden = true;
-      refreshUi(null);
-      if (authGateLocked) openModal();
-    });
-    closeBtn?.addEventListener("click", closeModal);
-    modal?.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
-
-    googleBtn?.addEventListener("click", async () => {
-      if (errEl) errEl.hidden = true;
       try {
-        await signInLearnGoogle();
-        closeModal();
-      } catch (err) {
-        if (errEl) { errEl.textContent = err?.message || "Google sign-in failed"; errEl.hidden = false; }
-      }
-    });
-
-    guestBtn?.addEventListener("click", async () => {
-      if (errEl) errEl.hidden = true;
-      const res = await startGuestSession();
-      refreshUi(null);
-      if (res.ok) closeModal();
-      else if (errEl) { errEl.textContent = res.error || "Guest limit reached (1h / 24h)."; errEl.hidden = false; }
-    });
-
-    signOutBtn?.addEventListener("click", async () => {
-      await signOutLearnGoogle();
-      closeModal();
+        const rec = readGuestRecord();
+        if (rec) {
+          rec.expiresAt = Date.now() - 1;
+          localStorage.setItem("simuide.guest.v1", JSON.stringify(rec));
+        }
+      } catch {}
+      if (profileMenu) profileMenu.hidden = true;
+      window.location.replace("/");
     });
   </script>
 </body>

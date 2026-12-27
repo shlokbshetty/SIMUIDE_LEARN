@@ -3,11 +3,15 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
   signOut,
   onAuthStateChanged,
   type Auth,
   type User,
 } from 'firebase/auth';
+import { validatePassword } from './passwordRules';
 import {
   getFirestore,
   doc,
@@ -113,6 +117,65 @@ export async function signInWithGoogle(): Promise<AuthUserSummary> {
   return toUserSummary(u)!;
 }
 
+function friendlyFirebaseAuthError(err: unknown): string {
+  const code = (err as { code?: string })?.code || '';
+  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+    return 'Incorrect email or password.';
+  }
+  if (code === 'auth/email-already-in-use') {
+    return 'An account with this email already exists. Try signing in.';
+  }
+  if (code === 'auth/weak-password') {
+    return 'Password does not meet security requirements.';
+  }
+  if (code === 'auth/invalid-email') {
+    return 'Enter a valid email address.';
+  }
+  return err instanceof Error ? err.message : 'Authentication failed.';
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<AuthUserSummary> {
+  const { configured, auth, db } = await ensureFirebase();
+  if (!configured || !auth || !db) {
+    throw new Error('Firebase is not configured. Add VITE_FIREBASE_* keys to .env first.');
+  }
+  try {
+    const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+    const u = cred.user;
+    await setDoc(
+      doc(db, 'users', u.uid),
+      { uid: u.uid, email: u.email, displayName: u.displayName || email.split('@')[0], lastLoginAt: serverTimestamp() },
+      { merge: true }
+    );
+    return toUserSummary(u)!;
+  } catch (err) {
+    throw new Error(friendlyFirebaseAuthError(err));
+  }
+}
+
+export async function signUpWithEmail(name: string, email: string, password: string): Promise<AuthUserSummary> {
+  const { configured, auth, db } = await ensureFirebase();
+  if (!configured || !auth || !db) {
+    throw new Error('Firebase is not configured. Add VITE_FIREBASE_* keys to .env first.');
+  }
+  const check = validatePassword(password);
+  if (!check.valid) throw new Error(check.firstFailure || 'Weak password.');
+  try {
+    const cleanName = name.trim().slice(0, 80) || email.split('@')[0];
+    const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+    const u = cred.user;
+    await updateProfile(u, { displayName: cleanName });
+    await setDoc(
+      doc(db, 'users', u.uid),
+      { uid: u.uid, email: u.email, displayName: cleanName, photoURL: null, lastLoginAt: serverTimestamp() },
+      { merge: true }
+    );
+    return { uid: u.uid, email: u.email, displayName: cleanName, photoURL: null };
+  } catch (err) {
+    throw new Error(friendlyFirebaseAuthError(err));
+  }
+}
+
 export async function signOutFirebase(): Promise<void> {
   const { auth } = await ensureFirebase();
   if (auth) await signOut(auth);
@@ -124,7 +187,19 @@ export async function subscribeFirebaseAuth(cb: (user: AuthUserSummary | null, c
     cb(null, false);
     return () => {};
   }
-  return onAuthStateChanged(auth, (u) => cb(toUserSummary(u), true));
+  if (typeof auth.authStateReady === 'function') {
+    await auth.authStateReady();
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const unsub = onAuthStateChanged(auth, (u) => {
+      cb(toUserSummary(u), true);
+      if (!settled) {
+        settled = true;
+        resolve(unsub);
+      }
+    });
+  });
 }
 
 export async function saveUserPreferencesToFirestore(
