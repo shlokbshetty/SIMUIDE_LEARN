@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Check, ChevronDown, ChevronRight, Menu } from 'lucide-react';
+import { ALIGN_ACTIONS, DISTRIBUTE_ACTIONS } from '../canvas/arrange';
 
 interface MenuBarProps {
   projectName: string;
@@ -59,10 +60,14 @@ export const menuData: MenuGroup[] = [
       { label: 'Cut', shortcut: 'Ctrl+X' },
       { label: 'Copy', shortcut: 'Ctrl+C' },
       { label: 'Paste', shortcut: 'Ctrl+V' },
+      { label: 'Duplicate', shortcut: 'Ctrl+D' },
       { label: 'Delete', shortcut: 'Del' },
       { label: 'Rotate 90°', shortcut: 'R' },
       { type: 'separator' },
       { label: 'Select All', shortcut: 'Ctrl+A' },
+      { type: 'separator' },
+      ...Object.keys(ALIGN_ACTIONS).map((label) => ({ label })),
+      ...Object.keys(DISTRIBUTE_ACTIONS).map((label) => ({ label })),
       { type: 'separator' },
       { label: 'Find Component...', shortcut: 'Ctrl+F' },
       { type: 'separator' },

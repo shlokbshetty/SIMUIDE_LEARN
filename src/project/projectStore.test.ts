@@ -105,4 +105,59 @@ describe('project store', () => {
     store().undo();
     expect(store().parts.map((p) => p.rotation)).toEqual([0, 0]);
   });
+
+  it('moves and places several parts as one undo step each', () => {
+    const a = store().addPart('resistor', 0, 0);
+    const b = store().addPart('led', 35, 20);
+    const at = () => store().parts.map((p) => [p.x, p.y]);
+    const before = store().past.length;
+    store().moveParts([a.id, b.id], 40, 20);
+    expect(at()).toEqual([[40, 20], [75, 40]]);
+    store().placeParts(new Map([[a.id, { x: 5, y: 6 }], [b.id, { x: 7, y: 8 }]]));
+    expect(at()).toEqual([[5, 6], [7, 8]]);
+    expect(store().past.length).toBe(before + 2);
+    store().undo();
+    expect(at()).toEqual([[40, 20], [75, 40]]);
+    store().undo();
+    expect(at()).toEqual([[0, 0], [35, 20]]);
+  });
+
+  it('adds no undo step when parts are already in place', () => {
+    const a = store().addPart('resistor', 10, 10);
+    const before = store().past.length;
+    store().placeParts(new Map([[a.id, { x: 10 + 1e-9, y: 10 }]]));
+    expect(store().past.length).toBe(before);
+  });
+
+  it('duplicates the selection with its inner wires, leaving the clipboard alone', () => {
+    const a = store().addPart('resistor', 0, 0);
+    const b = store().addPart('led', 0, 0);
+    const c = store().addPart('buzzer', 0, 0);
+    store().addWire({ partId: a.id, pin: '2' }, { partId: b.id, pin: 'A' }, 'g');
+    store().addWire({ partId: b.id, pin: 'C' }, { partId: c.id, pin: '1' }, 'g');
+    store().select([c.id]);
+    store().copySelection();
+    const clipboard = store().clipboard;
+    store().select([a.id, b.id]);
+    const before = store().past.length;
+    expect(store().duplicateSelection()).toBe(2);
+    expect(store().past.length).toBe(before + 1);
+    expect(store().clipboard).toBe(clipboard);
+    expect(store().parts).toHaveLength(5);
+    expect(store().wires).toHaveLength(3);
+    const copy = store().wires[2];
+    expect([copy.from.partId, copy.to.partId]).toEqual(store().selectedIds);
+    store().undo();
+    expect(store().parts).toHaveLength(3);
+    store().clearSelection();
+    expect(store().duplicateSelection()).toBe(0);
+  });
+
+  it('toggles parts in and out of the selection', () => {
+    store().select(['a']);
+    store().toggleSelect('b');
+    expect(store().selectedIds).toEqual(['a', 'b']);
+    store().toggleSelect('a');
+    expect(store().selectedIds).toEqual(['b']);
+  });
 });

@@ -23,3 +23,13 @@ describe('filterMenuGroups', () => {
     }
   });
 });
+
+describe('Edit menu', () => {
+  it('lists duplicate, align and distribute', () => {
+    const items = menuData.find((g) => g.label === 'Edit')!.items.flatMap((item) => ('label' in item ? [item.label] : []));
+    expect(items).toEqual(expect.arrayContaining([
+      'Duplicate', 'Align Left', 'Align Center', 'Align Right', 'Align Top', 'Align Middle', 'Align Bottom',
+      'Distribute Horizontally', 'Distribute Vertically',
+    ]));
+  });
+});

@@ -6,6 +6,8 @@ import { ValueEditor, EDITABLE_ATTRS } from './ValueEditor';
 import { ReadingEditor, READINGS } from './ReadingEditor';
 import { CanvasPin, findNearestPin, partPins, pinPosition, recordTypePins, rotatedPartBounds, wireColorFor } from './pins';
 import { Rect, routeWire } from './wireRouting';
+import { partsInRect, rectBetween } from './arrange';
+import { SelectionBar } from './SelectionBar';
 import { FaultOverlay, SimOverlay } from './SimOverlay';
 import { evaluateMultimeter, type ProbeTarget } from './multimeter';
 import { useSimBinding } from './useSimBinding';
@@ -25,6 +27,8 @@ interface CircuitCanvasProps {
   onStatusChange: (msg: string) => void;
   onCoordinatesChange: (coords: { x: number; y: number }) => void;
   onPlaced: (part: Part) => void;
+  /** Runs a menu action by its label. */
+  onAction: (action: string) => void;
 }
 
 const GRID = 20;
@@ -37,6 +41,25 @@ const VIRTUAL_MIN_X = -200;
 const VIRTUAL_MIN_Y = -200;
 
 interface DragState { ids: string[]; startX: number; startY: number; dx: number; dy: number; moved: boolean; }
+
+/** A selection box being drawn, in canvas coordinates so zoom and pan don't disturb it. */
+interface Marquee {
+  start: { x: number; y: number };
+  end: { x: number; y: number };
+  /** Where the mouse went down on screen. */
+  clientX: number;
+  clientY: number;
+  /** False until the mouse has moved far enough not to be a click. */
+  drawn: boolean;
+  /** Parts that stay selected whatever the box touches. */
+  keep: string[];
+}
+/** Screen pixels the mouse moves before a press becomes a selection box. */
+const MARQUEE_MIN_PX = 4;
+
+/** Shift or Ctrl (Cmd on a Mac) adds to the selection. */
+const addsToSelection = (e: React.MouseEvent) => e.shiftKey || e.ctrlKey || e.metaKey;
+const selectedMessage = (n: number) => (n === 0 ? 'Nothing selected' : `${n} part${n === 1 ? '' : 's'} selected`);
 
 /** Dev check: the engine's pin names must match the Wokwi element's. */
 function checkPinNames(type: string, pinInfo: unknown) {
@@ -53,7 +76,7 @@ function partRect(p: Part, dx = 0, dy = 0): Rect {
 
 export function CircuitCanvas({
   activeTool, zoom, placeType, showGrid, snapToGrid, darkMode,
-  onZoomChange, onStatusChange, onCoordinatesChange, onPlaced,
+  onZoomChange, onStatusChange, onCoordinatesChange, onPlaced, onAction,
 }: CircuitCanvasProps) {
   const parts = useProjectStore((s) => s.parts);
   const wires = useProjectStore((s) => s.wires);
@@ -65,6 +88,7 @@ export function CircuitCanvas({
   const panDrag = useRef<{ x: number; y: number } | null>(null);
   const [isPanning, setIsPanning] = useState(false);
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [marquee, setMarquee] = useState<Marquee | null>(null);
   const [wireStart, setWireStart] = useState<CanvasPin | null>(null);
   const [wirePreview, setWirePreview] = useState<{ x: number; y: number } | null>(null);
   const [hoveredPin, setHoveredPin] = useState<CanvasPin | null>(null);
@@ -77,7 +101,15 @@ export function CircuitCanvas({
   const scale = zoom / 100;
   const step = snapToGrid ? GRID : FREE_STEP;
 
-  const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const marqueeSelection = useCallback(
+    (m: Marquee, end = m.end) => [...new Set([...m.keep, ...partsInRect(parts, rectBetween(m.start, end))])],
+    [parts]
+  );
+  // While a box is drawn, show what it would select.
+  const selected = useMemo(
+    () => new Set(marquee?.drawn ? marqueeSelection(marquee) : selectedIds),
+    [marquee, marqueeSelection, selectedIds]
+  );
   const offsetOf = useCallback(
     (id: string) => (drag && drag.ids.includes(id) ? { dx: drag.dx, dy: drag.dy } : { dx: 0, dy: 0 }),
     [drag]
@@ -240,6 +272,7 @@ export function CircuitCanvas({
     if (drag) {
       // One undo step per drag.
       if (drag.moved) {
+        actions().select(drag.ids);
         actions().moveParts(drag.ids, drag.dx, drag.dy);
         onStatusChange(drag.ids.length === 1 ? 'Part moved' : `${drag.ids.length} parts moved`);
       }
@@ -251,9 +284,51 @@ export function CircuitCanvas({
 
   const justDragged = useRef(false);
   const handleMouseUp = useCallback(() => {
-    justDragged.current = !!drag?.moved;
+    if (drag?.moved) justDragged.current = true;
     endDrag();
   }, [drag, endDrag]);
+
+  const startMarquee = useCallback((e: React.MouseEvent) => {
+    if (activeTool !== 'select' || e.button !== 0 || e.altKey) return;
+    const start = toCanvas(e.clientX, e.clientY);
+    setMarquee({
+      start, end: start, clientX: e.clientX, clientY: e.clientY, drawn: false,
+      keep: addsToSelection(e) ? actions().selectedIds : [],
+    });
+  }, [activeTool, toCanvas, actions]);
+
+  // Follow the mouse on the window, so the box survives leaving the canvas.
+  useEffect(() => {
+    if (!marquee) return;
+    const finish = (e: MouseEvent) => {
+      setMarquee(null);
+      if (!marquee.drawn && Math.hypot(e.clientX - marquee.clientX, e.clientY - marquee.clientY) < MARQUEE_MIN_PX) return;
+      justDragged.current = true;
+      const ids = marqueeSelection(marquee, toCanvas(e.clientX, e.clientY));
+      actions().select(ids);
+      onStatusChange(selectedMessage(ids.length));
+    };
+    const move = (e: MouseEvent) => {
+      // The button was released outside the browser window.
+      if (!(e.buttons & 1)) { finish(e); return; }
+      const drawn = marquee.drawn || Math.hypot(e.clientX - marquee.clientX, e.clientY - marquee.clientY) >= MARQUEE_MIN_PX;
+      if (drawn) setMarquee({ ...marquee, drawn, end: toCanvas(e.clientX, e.clientY) });
+    };
+    const cancel = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMarquee(null);
+      // Letting go of the button afterwards isn't a click on the canvas.
+      justDragged.current = true;
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', finish);
+    window.addEventListener('keydown', cancel);
+    return () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', finish);
+      window.removeEventListener('keydown', cancel);
+    };
+  }, [marquee, marqueeSelection, toCanvas, actions, onStatusChange]);
 
   const handleCanvasClick = useCallback((e: React.MouseEvent) => {
     if (editing) { setEditing(null); return; }
@@ -297,7 +372,7 @@ export function CircuitCanvas({
       onPlaced(part);
       return;
     }
-    if (activeTool === 'select') actions().clearSelection();
+    if (activeTool === 'select' && !addsToSelection(e)) actions().clearSelection();
   }, [editing, activeTool, toCanvas, allPins, wireStart, finishWire, onStatusChange, placeType, actions, onPlaced, nextProbe]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
@@ -323,12 +398,12 @@ export function CircuitCanvas({
       onStatusChange(`Deleted ${part.label} (${part.type})`);
       return;
     }
-    if (e.shiftKey || e.ctrlKey) {
-      const sel = actions().selectedIds;
-      actions().select(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
-    } else {
-      actions().select([id]);
+    if (addsToSelection(e)) {
+      actions().toggleSelect(id);
+      onStatusChange(selectedMessage(actions().selectedIds.length));
+      return;
     }
+    actions().select([id]);
     if (isSimulating && activeTool === 'select') {
       if (part.type === 'pir') {
         useSimulationStore.getState().setInput(id, 1, 'motion');
@@ -345,8 +420,12 @@ export function CircuitCanvas({
     if (activeTool !== 'select' || e.button !== 0) return;
     e.stopPropagation();
     const sel = actions().selectedIds;
-    const ids = sel.includes(id) ? sel : [id];
-    if (!sel.includes(id)) actions().select([id]);
+    let ids = sel;
+    if (!sel.includes(id)) {
+      // Adding to the selection waits for the click, or for the drag to end.
+      ids = addsToSelection(e) ? [...sel, id] : [id];
+      if (!addsToSelection(e)) actions().select(ids);
+    }
     const raw = toCanvas(e.clientX, e.clientY);
     setDrag({ ids, startX: raw.x, startY: raw.y, dx: 0, dy: 0, moved: false });
   }, [activeTool, actions, toCanvas]);
@@ -475,11 +554,15 @@ export function CircuitCanvas({
           {soundOn ? 'Sound on' : 'Sound off'}
         </button>
       )}
+      {activeTool === 'select' && selectedIds.length > 1 && !marquee?.drawn && !drag?.moved && (
+        <SelectionBar count={selectedIds.length} darkMode={darkMode} onAction={onAction} />
+      )}
       <div
         id="circuit-canvas-container"
         ref={containerRef}
         className={`flex-1 overflow-hidden relative ${cursorClass}`}
         onMouseMove={handleMouseMove}
+        onMouseDownCapture={() => { justDragged.current = false; }}
         onMouseDown={handleMouseDown}
         onMouseUp={handleMouseUp}
         onMouseLeave={endDrag}
@@ -489,7 +572,7 @@ export function CircuitCanvas({
         onDragOver={(e) => e.preventDefault()}
         onDrop={handleDrop}
       >
-        <svg width="100%" height="100%" style={{ display: 'block', userSelect: 'none' }}>
+        <svg width="100%" height="100%" style={{ display: 'block', userSelect: 'none' }} onMouseDown={startMarquee}>
           <defs>
             <pattern id="smallGrid" width={GRID * scale} height={GRID * scale} patternUnits="userSpaceOnUse" x={pan.x - GRID * scale / 2} y={pan.y - GRID * scale / 2}>
               <circle cx={GRID * scale / 2} cy={GRID * scale / 2} r={scale < 0.6 ? 0.65 : 1} fill={darkMode ? '#3c424a' : '#d5d9d8'} />
@@ -579,6 +662,17 @@ export function CircuitCanvas({
                 </g>
               );
             })}
+
+            {marquee?.drawn && (() => {
+              const r = rectBetween(marquee.start, marquee.end);
+              return (
+                <rect
+                  data-marquee x={r.x} y={r.y} width={r.w} height={r.h}
+                  fill="#0078d7" fillOpacity={0.1} stroke="#0078d7" strokeWidth={1} vectorEffect="non-scaling-stroke"
+                  style={{ pointerEvents: 'none' }}
+                />
+              );
+            })()}
 
             <g opacity="0.2">
               <line x1="0" y1="-20" x2="0" y2="20" stroke="#888" strokeWidth="1" />
