@@ -74,6 +74,20 @@ describe('project store', () => {
     expect(temperature()).toBeUndefined();
   });
 
+  it('keeps a run of nudges as one undo step', () => {
+    const a = store().addPart('resistor', 0, 0);
+    const b = store().addPart('led', 200, 0);
+    const steps = store().past.length;
+    store().moveParts([a.id], 20, 0, 'nudge-a');
+    store().moveParts([a.id], 0, 20, 'nudge-a');
+    expect(store().past).toHaveLength(steps + 1);
+    store().moveParts([b.id], 20, 0, 'nudge-b');
+    expect(store().past).toHaveLength(steps + 2);
+    store().undo();
+    store().undo();
+    expect(store().parts.map((p) => [p.x, p.y])).toEqual([[0, 0], [200, 0]]);
+  });
+
   it('ends a gesture when the circuit changes in between', () => {
     const s = store().addPart('dht22', 0, 0);
     store().editPart(s.id, { attrs: { humidity: '10' } }, 'drag');

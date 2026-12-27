@@ -130,7 +130,7 @@ function FileTreeNode({
         {ext === "ino" && (
           <span
             className="font-mono"
-            style={{ fontSize: "10px", color: dm ? "#fb923c" : "#c84b14", marginLeft: "6px", opacity: 0.85 }}
+            style={{ fontSize: "10px", color: dm ? "#fb923c" : "#c84b14", marginLeft: "6px" }}
           >
             ino
           </span>

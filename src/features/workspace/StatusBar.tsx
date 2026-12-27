@@ -60,7 +60,7 @@ export function StatusBar({ statusMessage, zoom, coordinates, componentCount, da
       {/* Status indicator dot + message */}
       <div className={`flex items-center gap-1.5 px-2.5 border-r ${dm ? 'border-white/10' : 'border-[#e1e3e2]'} min-w-0`}>
         <div className="w-2 h-2 rounded-full bg-[#15803d] shrink-0" />
-        <span className={`text-[11px] truncate font-medium ${dm ? 'text-[#e2e8f0]' : 'text-[#191e25]'}`}>{statusMessage}</span>
+        <span role="status" className={`text-[11px] truncate font-medium ${dm ? 'text-[#e2e8f0]' : 'text-[#191e25]'}`}>{statusMessage}</span>
       </div>
 
       <PowerReadout darkMode={dm} />

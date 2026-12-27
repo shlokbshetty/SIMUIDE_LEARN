@@ -24,6 +24,7 @@ test('GitHub Actions CI workflow exists and covers all required verification che
     'scripts/*.test.mjs',
     'npm run validate:lessons',
     'npm run build',
+    'playwright test',
   ]) {
     assert.ok(yaml.includes(snippet), `ci.yml is missing expected step: ${snippet}`);
   }

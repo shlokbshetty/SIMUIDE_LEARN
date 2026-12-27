@@ -159,3 +159,6 @@ message-1.txt
 .agent/
 .agents/
 
+# Playwright
+test-results/
+playwright-report/

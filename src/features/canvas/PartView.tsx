@@ -3,6 +3,8 @@ import type { Part } from '../../project/types';
 import { Breadboard } from './Breadboard';
 import { CustomPartSvg } from './CustomPartSvg';
 import { BREADBOARD_SIZES, CUSTOM_PART_SIZES, elementAttrs, UNSUPPORTED_SIZE, WOKWI_MAP } from './partVisuals';
+import { partName } from './ComponentPanel';
+import { describeValue } from './partProperties';
 import { rotatedPartBounds } from './pins';
 
 interface PartViewProps {
@@ -12,6 +14,7 @@ interface PartViewProps {
   dy: number;
   /** While wiring, clicks go to the canvas for pin snapping. */
   passThrough: boolean;
+  onFocus: (id: string) => void;
   onClick: (id: string, e: React.MouseEvent) => void;
   onMouseDown: (id: string, e: React.MouseEvent) => void;
   onContextMenu: (id: string, e: React.MouseEvent) => void;
@@ -20,14 +23,20 @@ interface PartViewProps {
 
 const SELECT_RING = { fill: 'none', stroke: '#0078d7', strokeWidth: 1.5, strokeDasharray: '4 2', rx: 3 };
 
-function PartViewImpl({ part, selected, dx, dy, passThrough, onClick, onMouseDown, onContextMenu, registerElement }: PartViewProps) {
+function PartViewImpl({ part, selected, dx, dy, passThrough, onFocus, onClick, onMouseDown, onContextMenu, registerElement }: PartViewProps) {
   const groupProps = {
     transform: `translate(${part.x + dx}, ${part.y + dy})`,
-    className: 'cursor-pointer',
+    className: 'canvas-part cursor-pointer',
+    tabIndex: 0,
+    role: 'group',
+    'aria-roledescription': 'part',
+    'aria-label': `${part.label}, ${partName(part.type)} ${describeValue(part)}`.trimEnd(),
+    'data-part-id': part.id,
     style: {
       filter: selected ? 'drop-shadow(0 0 4px rgba(0,120,215,0.6))' : undefined,
       pointerEvents: passThrough ? ('none' as const) : undefined,
     },
+    onFocus: () => onFocus(part.id),
     onClick: (e: React.MouseEvent) => { e.stopPropagation(); onClick(part.id, e); },
     onMouseDown: (e: React.MouseEvent) => onMouseDown(part.id, e),
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); onContextMenu(part.id, e); },
@@ -36,6 +45,13 @@ function PartViewImpl({ part, selected, dx, dy, passThrough, onClick, onMouseDow
   const rot = ((part.rotation % 360) + 360) % 360;
   const bounds = rotatedPartBounds(part);
   const labelY = bounds.y - part.y + bounds.h + 14;
+  // Drawn by studio.css only, so that exported SVGs don't include it.
+  const focusRing = (
+    <rect
+      className="part-focus" fill="none" rx={5}
+      x={bounds.x - part.x - 7} y={bounds.y - part.y - 7} width={bounds.w + 14} height={bounds.h + 14}
+    />
+  );
 
   const wokwi = WOKWI_MAP[part.type];
   if (wokwi) {
@@ -50,7 +66,8 @@ function PartViewImpl({ part, selected, dx, dy, passThrough, onClick, onMouseDow
           </foreignObject>
           {selected && <rect x="-3" y="-3" width={wokwi.width + 6} height={wokwi.height + 6} {...SELECT_RING} />}
         </g>
-        <text x={wokwi.width / 2} y={labelY} textAnchor="middle" fontSize="10" fill="#555" fontFamily="monospace">{part.label}</text>
+        <text x={wokwi.width / 2} y={labelY} textAnchor="middle" fontSize="10" fill="#555" className="part-label" fontFamily="monospace">{part.label}</text>
+        {focusRing}
       </g>
     );
   }
@@ -63,7 +80,8 @@ function PartViewImpl({ part, selected, dx, dy, passThrough, onClick, onMouseDow
         <g transform={rotTransform}>
           <Breadboard cols={bb.cols} w={bb.width} h={bb.height} selected={selected} />
         </g>
-        <text x={bb.width / 2} y={labelY} textAnchor="middle" fontSize="9" fill="#555" fontFamily="monospace">{part.label}</text>
+        <text x={bb.width / 2} y={labelY} textAnchor="middle" fontSize="9" fill="#555" className="part-label" fontFamily="monospace">{part.label}</text>
+        {focusRing}
       </g>
     );
   }
@@ -77,7 +95,8 @@ function PartViewImpl({ part, selected, dx, dy, passThrough, onClick, onMouseDow
           <CustomPartSvg type={part.type} attrs={part.attrs} />
           {selected && <rect x="-3" y="-3" width={custom.width + 6} height={custom.height + 6} {...SELECT_RING} />}
         </g>
-        <text x={custom.width / 2} y={labelY} textAnchor="middle" fontSize="9" fill="#555" fontFamily="monospace">{part.label}</text>
+        <text x={custom.width / 2} y={labelY} textAnchor="middle" fontSize="9" fill="#555" className="part-label" fontFamily="monospace">{part.label}</text>
+        {focusRing}
       </g>
     );
   }
@@ -94,7 +113,8 @@ function PartViewImpl({ part, selected, dx, dy, passThrough, onClick, onMouseDow
         <text x={w / 2} y={34} textAnchor="middle" fontSize="8" fill="#9e9e9e">not supported yet</text>
         {selected && <rect x="-3" y="-3" width={w + 6} height={h + 6} {...SELECT_RING} />}
       </g>
-      <text x={w / 2} y={labelY} textAnchor="middle" fontSize="9" fill="#555" fontFamily="monospace">{part.label}</text>
+      <text x={w / 2} y={labelY} textAnchor="middle" fontSize="9" fill="#555" className="part-label" fontFamily="monospace">{part.label}</text>
+      {focusRing}
     </g>
   );
 }

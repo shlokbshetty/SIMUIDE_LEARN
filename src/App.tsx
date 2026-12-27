@@ -373,7 +373,7 @@ export default function App() {
     >
       <header className="studio-head">
         <div className="studio-project">
-          <a href="/" className="wordmark" aria-label="SimuIDE Learn">
+          <a href="/" className="wordmark" aria-label="SimuIDE Sandbox, back to Learn">
             <img src="/curriculum/preview/assets/mark.svg" alt="" />
             <span>SimuIDE <b>Sandbox</b></span>
           </a>
@@ -383,12 +383,23 @@ export default function App() {
           <button aria-pressed={activeView === 'simulation'} onClick={() => setActiveView('simulation')}><CircuitBoard /> Circuit</button>
           <button aria-pressed={activeView === 'code-editor'} onClick={() => setActiveView('code-editor')}><Code2 /> Code</button>
         </nav>
-        <div className="studio-actions relative" ref={settingsRef}>
+        <div
+          className="studio-actions relative" ref={settingsRef}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || !(settingsOpen || profileMenuOpen)) return;
+            e.stopPropagation();
+            e.currentTarget.querySelector<HTMLElement>(settingsOpen ? '[title="Settings"]' : '[data-profile]')?.focus();
+            setSettingsOpen(false);
+            setProfileMenuOpen(false);
+          }}
+        >
           <a className="studio-tool" href="/" title="SimuIDE Learn · 30 interactive labs"><BookOpen /><span>Learn</span></a>
           {isAuthed && (
           <div className="relative">
             <button
               className="studio-tool"
+              data-profile
+              aria-expanded={profileMenuOpen}
               onClick={() => setProfileMenuOpen((o) => !o)}
               title={
                 firebaseUser
@@ -450,7 +461,7 @@ export default function App() {
                     }
                     window.location.replace('/');
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12.5px] font-semibold text-[#dc2626] hover:bg-[#dc2626]/10"
+                  className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12.5px] font-semibold ${dm ? 'text-[#f87171]' : 'text-[#dc2626]'} hover:bg-[#dc2626]/10`}
                 >
                   <LogOut size={14} /> Sign out
                 </button>
@@ -501,7 +512,7 @@ export default function App() {
         boardName={hasUno ? 'Arduino Uno' : ''}
       />
 
-      <div className="studio-body flex flex-1 overflow-hidden">
+      <main className="studio-body flex flex-1 overflow-hidden">
         {activeView === 'code-editor' ? (
           filesOpen && <Sidebar
             onOpenFile={(node) => { if (node.type === 'file') { openFile(node.id); if (window.innerWidth < 820) setFilesOpen(false); } }}
@@ -536,6 +547,7 @@ export default function App() {
               />
               {simError && (
                 <div
+                  role="alert"
                   className="absolute top-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2.5 rounded-lg shadow-lg border"
                   style={{
                     background: dm ? 'linear-gradient(135deg, #3c1518, #2d1215)' : '#fef2f2',
@@ -580,7 +592,7 @@ export default function App() {
           fixRequests={fixRequests}
           darkMode={darkMode}
         />
-      </div>
+      </main>
 
       {helpDialog === 'examples' && <ExamplesDialog onPick={loadExample} onPickTemplate={loadTemplate} onClose={() => setHelpDialog(null)} darkMode={darkMode} />}
       {shareLink && <ShareLinkDialog link={shareLink} onClose={() => setShareLink(null)} darkMode={darkMode} />}

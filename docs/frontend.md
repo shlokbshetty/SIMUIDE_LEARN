@@ -128,7 +128,7 @@ Other entries listed in `ComponentPanel.tsx` are hidden from the palette until m
 ## Keyboard Shortcuts
 
 - **Global:** `Ctrl+S` (Save), `Ctrl+Shift+S` (Save As), `Ctrl+O` (Open), `Ctrl+N` (New Project), `Ctrl+R` (Verify/Compile), `Ctrl+U` (Upload), `Ctrl+,` (Preferences), `Ctrl+Shift+M` (Serial Monitor), `Shift+Alt+F` (Format Code, in the Code view), `Ctrl+G` (Toggle Grid), `F5` (Simulate), `F6` (Stop Simulation).
-- **Canvas view:** `Escape` (Select / cancel), `W` (Wire tool), `R` (Rotate selection 90°), `Space` (Pan tool), `Del`/`Backspace` (Delete the selected parts or wire), `0` `2` `3` `4` `5` `6` `7` `9` (Wire colour: black, red, orange, yellow, green, blue, purple, white), `Ctrl+Z` / `Ctrl+Y` (Undo/Redo), `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+A` (Clipboard/Select All), `Ctrl++` / `Ctrl+-` (Zoom), `Ctrl+Shift+H` (Fit to Window).
+- **Canvas view:** `Tab` / `Shift+Tab` (Next / previous part), arrow keys (Move the selection one grid square, or 1 px with Snap to Grid off), `Shift` + arrow (Five times as far), `Enter` (Edit the selected part, `Escape` to go back), `Escape` (Select / cancel), `W` (Wire tool), `R` (Rotate selection 90°), `Space` (Pan tool), `Del`/`Backspace` (Delete the selected parts or wire), `0` `2` `3` `4` `5` `6` `7` `9` (Wire colour: black, red, orange, yellow, green, blue, purple, white), `Ctrl+Z` / `Ctrl+Y` (Undo/Redo), `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+A` (Clipboard/Select All), `Ctrl++` / `Ctrl+-` (Zoom), `Ctrl+Shift+H` (Fit to Window).
 
 **`src/app/App.tsx`** — The main application component. Manages:
 
@@ -448,6 +448,7 @@ Defines **40+ electronic components** organized by category:
 npm run dev:full         # Vite (5173) + Express (3000)
 npm test                 # Vitest (src/**/*.test.ts)
 npm test --prefix server # Server tests (node:test)
+npm run test:e2e         # Browser smoke tests (e2e/*.spec.ts, Playwright)
 npm run build            # TypeScript check + Vite build
 npm run lint             # ESLint
 ```

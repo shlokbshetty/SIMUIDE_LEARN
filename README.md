@@ -63,6 +63,8 @@ All of its code is in [agent/](agent/README.md), which also explains how to debu
 ```bash
 npm test                 # frontend and simulator (Vitest)
 npm test --prefix server # server (node:test)
+npx playwright install --only-shell chromium # once, for the browser tests
+npm run test:e2e         # build, then smoke test it in a browser (Playwright)
 npm run test:learn       # Learn lessons and tutor (node:test)
 npm run eval:tutor       # try the tutor on golden cases (needs GEMINI_API_KEY)
 ```

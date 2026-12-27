@@ -160,7 +160,12 @@ export function MenuBar({ projectName, onMenuAction, checkedItems = {}, cloudSav
           </div>
           <div>
             {group.items.map((item, i) => 'type' in item ? <hr key={i} /> : (
-              <button key={item.label} onClick={() => { setGroup(null); onMenuAction?.(item.label); }}>
+              <button key={item.label} onClick={() => {
+                // This button goes away with the menu, and a dialog returns focus to whatever had it.
+                trigger.current?.focus();
+                setGroup(null);
+                onMenuAction?.(item.label);
+              }}>
                 {item.label}
                 {checkedItems[item.label] && <Check size={15} />}
                 {item.shortcut && <kbd>{item.shortcut}</kbd>}

@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import type React from 'react';
 import { useProjectStore } from '../project/projectStore';
 import { ALIGN_ACTIONS, alignParts, DISTRIBUTE_ACTIONS, distributeParts } from '../features/canvas/arrange';
+import { isDialogOpen, isPartControl, keepFocusOnCanvas } from '../features/canvas/keyboard';
 import { requestFormat } from '../features/editor/formatEvent';
 
 export type ActiveView = 'simulation' | 'code-editor';
@@ -42,6 +43,12 @@ interface MenuDeps {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/** One part by its label, or how many there are. Screen readers skip a message that repeats the last one. */
+function describe(ids: string[]): string {
+  const only = ids.length === 1 && useProjectStore.getState().parts.find((p) => p.id === ids[0]);
+  return only ? only.label : plural(ids.length, 'part');
+}
+
 /** Menu bar actions and keyboard shortcuts. */
 export function useMenuActions(d: MenuDeps) {
   const { report } = d;
@@ -55,6 +62,7 @@ export function useMenuActions(d: MenuDeps) {
   }, [store, report]);
   const cut = useCallback(() => {
     const n = store().cutSelection();
+    if (n) keepFocusOnCanvas();
     report(n ? `Cut ${plural(n, 'part')}` : 'Nothing selected to cut');
   }, [store, report]);
   const paste = useCallback(() => {
@@ -83,11 +91,14 @@ export function useMenuActions(d: MenuDeps) {
     if (selectedWireId) {
       store().removeWires([selectedWireId]);
       report('Wire deleted');
+      keepFocusOnCanvas();
       return;
     }
     if (ids.length === 0) return;
+    const name = describe(ids);
     store().removeParts(ids);
-    report(`Deleted ${plural(ids.length, 'part')}`);
+    report(`Deleted ${name}`);
+    keepFocusOnCanvas();
   }, [store, report]);
   const rotateSelection = useCallback(() => {
     const ids = store().selectedIds;
@@ -96,7 +107,8 @@ export function useMenuActions(d: MenuDeps) {
       return;
     }
     store().rotateParts(ids, 90);
-    report(`Rotated ${plural(ids.length, 'part')}`);
+    const part = store().parts.find((p) => p.id === ids[0]);
+    report(`Rotated ${describe(ids)}${ids.length === 1 && part ? ` to ${part.rotation}°` : ''}`);
   }, [store, report]);
   const selectAll = useCallback(() => {
     store().selectAll();
@@ -185,8 +197,8 @@ export function useMenuActions(d: MenuDeps) {
     const typing = (target instanceof HTMLInputElement && target.type !== 'range') || target instanceof HTMLTextAreaElement
       || (target instanceof HTMLElement && target.isContentEditable);
     const interactive = typing || target instanceof HTMLButtonElement || target instanceof HTMLSelectElement
-      || target instanceof HTMLAnchorElement;
-    const onCanvas = d.activeView === 'simulation' && !typing;
+      || target instanceof HTMLAnchorElement || isPartControl(e);
+    const onCanvas = d.activeView === 'simulation' && !typing && !isDialogOpen();
     const key = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
       if (key === 's') { e.preventDefault(); d.files.save(e.shiftKey); return; }
