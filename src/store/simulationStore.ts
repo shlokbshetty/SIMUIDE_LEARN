@@ -3,6 +3,7 @@ import { EMPTY_VIEW, SimEngine, FRAME_CYCLES, type Diagnostic, type SimView } fr
 import { CPU_HZ } from '../sim/avr';
 import { nearestBaud } from '../sim/serial';
 import { useProjectStore } from '../project/projectStore';
+import type { PinRef } from '../project/types';
 import { appendOutput, appendSent, type SerialEntry } from './serialLog';
 import { appendLogicSample, type LogicSample } from '../features/editor/logicAnalyzer';
 
@@ -25,6 +26,7 @@ interface SimulationState {
   stop: () => void;
   setInput: (partId: string, value: number, channel?: string) => void;
   probePin: (partId: string, pin: string) => { voltage: number; floating: boolean } | null;
+  probeContinuity: (a: PinRef, b: PinRef) => boolean;
   setMonitorBaud: (baud: number) => void;
   sendSerial: (text: string, lineEnding: string) => void;
   clearSerial: () => void;
@@ -111,6 +113,8 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   setInput: (partId, value, channel) => engine?.setInput(partId, value, channel),
 
   probePin: (partId, pin) => engine?.probeNetVoltage(partId, pin) ?? null,
+
+  probeContinuity: (a, b) => engine?.hasContinuity(a, b) ?? false,
 
   setMonitorBaud: (baud) => {
     set({ monitorBaud: baud });

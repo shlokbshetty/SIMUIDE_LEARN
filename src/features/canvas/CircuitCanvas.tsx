@@ -181,28 +181,31 @@ export function CircuitCanvas({
     cancelWire(wire ? `Wire: ${wireStart.pin} → ${end.pin}` : 'Those pins are already connected');
   }, [wireStart, actions, cancelWire]);
 
+  const clearProbes = useCallback(() => {
+    setRedProbe(null);
+    setBlackProbe(null);
+    setNextProbe('red');
+  }, []);
+
+  // Clear when a run ends, but keep probes that were placed before it started.
+  useEffect(() => (isSimulating ? clearProbes : undefined), [isSimulating, clearProbes]);
+
   useEffect(() => {
     if (activeTool !== 'wire' && wireStart) cancelWire();
-    if (activeTool !== 'probe' && (redProbe || blackProbe)) {
-      setRedProbe(null);
-      setBlackProbe(null);
-      setNextProbe('red');
-    }
-  }, [activeTool, wireStart, cancelWire, redProbe, blackProbe]);
+    if (activeTool !== 'probe' && (redProbe || blackProbe)) clearProbes();
+  }, [activeTool, wireStart, cancelWire, redProbe, blackProbe, clearProbes]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && wireStart) cancelWire('Wire drawing cancelled');
       if (e.key === 'Escape' && (redProbe || blackProbe)) {
-        setRedProbe(null);
-        setBlackProbe(null);
-        setNextProbe('red');
+        clearProbes();
         onStatusChange('Multimeter probes cleared');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [wireStart, cancelWire, redProbe, blackProbe, onStatusChange]);
+  }, [wireStart, cancelWire, redProbe, blackProbe, clearProbes, onStatusChange]);
 
   // ── Mouse handlers ────────────────────────────────────────────────────────
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
@@ -590,10 +593,11 @@ export function CircuitCanvas({
 
         {activeTool === 'probe' && (() => {
           void simView;
-          const probeFn = useSimulationStore.getState().probePin;
+          const { probePin: probeFn, probeContinuity } = useSimulationStore.getState();
           const redReading = isSimulating && redProbe ? probeFn(redProbe.partId, redProbe.pin) : null;
           const blackReading = isSimulating && blackProbe ? probeFn(blackProbe.partId, blackProbe.pin) : null;
-          const meter = evaluateMultimeter(redReading, blackReading);
+          const connected = isSimulating && redProbe && blackProbe ? probeContinuity(redProbe, blackProbe) : false;
+          const meter = evaluateMultimeter(redReading, blackReading, connected);
           return (
             <div
               role="status"
@@ -605,7 +609,7 @@ export function CircuitCanvas({
                 <span className="font-bold tracking-tight">Multimeter</span>
                 <button
                   type="button"
-                  onClick={() => { setRedProbe(null); setBlackProbe(null); setNextProbe('red'); }}
+                  onClick={clearProbes}
                   className="text-[10.5px] opacity-70 hover:opacity-100"
                 >
                   Clear

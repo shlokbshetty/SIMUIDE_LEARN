@@ -18,16 +18,24 @@ export interface MultimeterResult {
   status: string;
 }
 
+/** Differences below this show as the same voltage. */
+const SAME_VOLTAGE_V = 0.05;
+
 const fmtV = (reading: ProbeReading | null) => {
   if (!reading) return '—';
   if (reading.floating) return 'FLOAT';
   return `${reading.voltage.toFixed(2)} V`;
 };
 
-/** Evaluate two multimeter probe readings into display strings and continuity status. */
+/**
+ * Evaluate two multimeter probe readings into display strings and continuity
+ * status. `connected` is whether the circuit joins the two pins: equal voltages
+ * don't show that by themselves.
+ */
 export function evaluateMultimeter(
   red: ProbeReading | null,
-  black: ProbeReading | null
+  black: ProbeReading | null,
+  connected = false
 ): MultimeterResult {
   const redText = fmtV(red);
   const blackText = fmtV(black);
@@ -70,9 +78,11 @@ export function evaluateMultimeter(
       redText,
       blackText,
       deltaText: 'FLOAT',
-      continuity: false,
+      continuity: connected,
       status: red.floating && black.floating
-        ? 'Both probed pins are floating.'
+        ? connected
+          ? 'Continuity: these pins are connected, but both are floating.'
+          : 'Both probed pins are floating.'
         : red.floating
           ? 'Red probe pin is floating.'
           : 'Black (COM) probe pin is floating.',
@@ -80,13 +90,16 @@ export function evaluateMultimeter(
   }
 
   const deltaV = red.voltage - black.voltage;
-  const continuity = Math.abs(deltaV) < 0.05;
   return {
     deltaV,
     redText,
     blackText,
     deltaText: `${deltaV.toFixed(2)} V`,
-    continuity,
-    status: continuity ? 'Continuity / equipotential (~0 V difference)' : 'Potential difference measured',
+    continuity: connected,
+    status: connected
+      ? 'Continuity: these pins are connected.'
+      : Math.abs(deltaV) < SAME_VOLTAGE_V
+        ? 'Same voltage, but not connected.'
+        : 'Potential difference measured',
   };
 }

@@ -1,4 +1,4 @@
-import type { Part, Wire } from '../project/types';
+import type { Part, PinRef, Wire } from '../project/types';
 import { Atmega328p, CPU_HZ } from './avr';
 import { Netlist } from './netlist';
 import type { LcdView } from './devices';
@@ -46,6 +46,8 @@ const LED_FULL_AMPS = 0.01;
 const LED_MAX_AMPS = 0.03;
 const PIN_MAX_AMPS = 0.04;
 const SUPPLY_MAX_AMPS = 0.5;
+/** Most resistance per element that still counts as connected, like a meter's continuity beep. */
+const CONTINUITY_MAX_OHMS = 1;
 const INPUT_HIGH_V = 3.0;
 const INPUT_LOW_V = 1.5;
 const SERVO_MIN_V = 4.5;
@@ -166,6 +168,30 @@ export class SimEngine {
       voltage: sol.voltage[net] ?? 0,
       floating: Boolean(sol.floating[net]),
     };
+  }
+
+  /**
+   * Whether two pins are joined by wires, a part's internal links or closed
+   * contacts. Equal voltages alone don't count: two LOW outputs both read 0 V.
+   */
+  hasContinuity(a: PinRef, b: PinRef): boolean {
+    const from = this.netlist.net(a.partId, a.pin);
+    const to = this.netlist.net(b.partId, b.pin);
+    if (from < 0 || to < 0) return false;
+    if (from === to) return true;
+
+    const joins = this.elementsWith(new Map())
+      .filter((e) => e.el.kind === 'R' && e.el.ohms <= CONTINUITY_MAX_OHMS)
+      .map((e) => e.nets);
+    const reached = new Set([from]);
+    // A Set also visits what is added to it during the loop.
+    for (const net of reached) {
+      for (const [p, q] of joins) {
+        if (p === net) reached.add(q);
+        else if (q === net) reached.add(p);
+      }
+    }
+    return reached.has(to);
   }
 
   /** Run one frame of CPU time, then update the circuit. */
