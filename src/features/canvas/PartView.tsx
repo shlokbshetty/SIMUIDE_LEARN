@@ -1,7 +1,8 @@
 import React, { memo } from 'react';
 import type { Part } from '../../project/types';
 import { Breadboard } from './Breadboard';
-import { BREADBOARD_SIZES, UNSUPPORTED_SIZE, WOKWI_MAP } from './partVisuals';
+import { CustomPartSvg } from './CustomPartSvg';
+import { BREADBOARD_SIZES, CUSTOM_PART_SIZES, UNSUPPORTED_SIZE, WOKWI_MAP } from './partVisuals';
 import { rotatedPartBounds } from './pins';
 
 interface PartViewProps {
@@ -67,43 +68,16 @@ function PartViewImpl({ part, selected, dx, dy, passThrough, onClick, onMouseDow
     );
   }
 
-  if (part.type === 'capacitor') {
-    const w = 48;
-    const h = 64;
-    const rotTransform = rot ? `rotate(${rot} ${w / 2} ${h / 2})` : undefined;
-    const capVal = part.attrs?.capacitance || part.attrs?.value || '100 nF';
+  const custom = CUSTOM_PART_SIZES[part.type];
+  if (custom) {
+    const rotTransform = rot ? `rotate(${rot} ${custom.width / 2} ${custom.height / 2})` : undefined;
     return (
       <g {...groupProps}>
         <g transform={rotTransform}>
-          <line x1="16" y1="36" x2="16" y2="58" stroke="#9ca3af" strokeWidth="2.5" strokeLinecap="round" />
-          <line x1="32" y1="36" x2="32" y2="58" stroke="#9ca3af" strokeWidth="2.5" strokeLinecap="round" />
-          <ellipse cx="24" cy="22" rx="16" ry="18" fill="#d97706" stroke="#92400e" strokeWidth="1.5" />
-          <text x="24" y="25" textAnchor="middle" fontSize="8" fontWeight="600" fill="#fef3c7" fontFamily="monospace">{capVal}</text>
-          {selected && <rect x="-3" y="-3" width={w + 6} height={h + 6} {...SELECT_RING} />}
+          <CustomPartSvg type={part.type} attrs={part.attrs} />
+          {selected && <rect x="-3" y="-3" width={custom.width + 6} height={custom.height + 6} {...SELECT_RING} />}
         </g>
-        <text x={w / 2} y={labelY} textAnchor="middle" fontSize="9" fill="#555" fontFamily="monospace">{part.label}</text>
-      </g>
-    );
-  }
-
-  if (part.type === 'battery') {
-    const w = 76;
-    const h = 112;
-    const rotTransform = rot ? `rotate(${rot} ${w / 2} ${h / 2})` : undefined;
-    return (
-      <g {...groupProps}>
-        <g transform={rotTransform}>
-          <rect x="18" y="6" width="12" height="10" rx="2" fill="#d1d5db" stroke="#6b7280" strokeWidth="1" />
-          <rect x="46" y="6" width="12" height="10" rx="2" fill="#d1d5db" stroke="#6b7280" strokeWidth="1" />
-          <rect x="6" y="16" width="64" height="90" rx="6" fill="#1e293b" stroke="#0f172a" strokeWidth="1.5" />
-          <rect x="6" y="16" width="64" height="28" rx="4" fill="#b45309" />
-          <text x="24" y="34" textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff">+</text>
-          <text x="52" y="34" textAnchor="middle" fontSize="12" fontWeight="700" fill="#fff">−</text>
-          <text x="38" y="70" textAnchor="middle" fontSize="13" fontWeight="700" fill="#f8fafc" fontFamily="monospace">9V</text>
-          <text x="38" y="86" textAnchor="middle" fontSize="8" fill="#94a3b8" fontFamily="monospace">DC</text>
-          {selected && <rect x="-3" y="-3" width={w + 6} height={h + 6} {...SELECT_RING} />}
-        </g>
-        <text x={w / 2} y={labelY} textAnchor="middle" fontSize="9" fill="#555" fontFamily="monospace">{part.label}</text>
+        <text x={custom.width / 2} y={labelY} textAnchor="middle" fontSize="9" fill="#555" fontFamily="monospace">{part.label}</text>
       </g>
     );
   }

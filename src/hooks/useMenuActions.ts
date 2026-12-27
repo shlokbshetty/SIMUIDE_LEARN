@@ -20,6 +20,7 @@ interface MenuDeps {
   toggleDarkMode: () => void;
   openSettings: () => void;
   openCloudDialog: () => void;
+  cloudSaveEnabled?: boolean;
   showSerial: () => void;
   files: {
     save: (askName?: boolean) => void;
@@ -28,8 +29,8 @@ interface MenuDeps {
     exportSvg: () => void;
     exportBom: () => void;
     exportNetlist: () => void;
-    exportFritzing: () => void;
     saveToCloud: () => void;
+    shareCloudLink: () => void;
   };
   build: { verify: () => void; upload: () => void; simulate: () => void; stopSimulation: () => void; checkWiring: () => void };
 }
@@ -91,12 +92,21 @@ export function useMenuActions(d: MenuDeps) {
       case 'Open...': d.files.open(); break;
       case 'Save': d.files.save(); break;
       case 'Save As...': d.files.save(true); break;
-      case 'Save to Cloud...': d.files.saveToCloud(); break;
-      case 'Open from Cloud...': d.openCloudDialog(); break;
+      case 'Save to Cloud...':
+        if (!d.cloudSaveEnabled) { report('Cloud save is disabled on this server'); break; }
+        d.files.saveToCloud();
+        break;
+      case 'Open from Cloud...':
+        if (!d.cloudSaveEnabled) { report('Cloud save is disabled on this server'); break; }
+        d.openCloudDialog();
+        break;
+      case 'Share Cloud Link...':
+        if (!d.cloudSaveEnabled) { report('Cloud save is disabled on this server'); break; }
+        d.files.shareCloudLink();
+        break;
       case 'Export Project as ZIP...': d.files.exportZip(); break;
       case 'Export Circuit (SVG)...': d.files.exportSvg(); break;
-      case 'Export KiCad Netlist (.net)...': d.files.exportNetlist(); break;
-      case 'Export Fritzing (.fz)...': d.files.exportFritzing(); break;
+      case 'Export Netlist (.cir)...': d.files.exportNetlist(); break;
       case 'Generate BOM...': d.files.exportBom(); break;
       case 'Undo': undo(); break;
       case 'Redo': redo(); break;

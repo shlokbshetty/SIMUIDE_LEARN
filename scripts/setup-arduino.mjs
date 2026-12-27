@@ -1,99 +1,73 @@
-#!/usr/bin/env node
-/**
- * Idempotent local Arduino toolchain setup for SimuIDE & SimuIDE Learn.
- * Installs `arduino:avr` core and all allowlisted Arduino libraries.
- * Pass `--check` to verify without modifying, or `--with-esp32` to also install `esp32:esp32`.
- */
-import { spawnSync } from "node:child_process";
-import { resolveArduinoCliBinary, getInstallInstructions } from "../server/services/compiler-server.mjs";
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const REQUIRED_LIBS = [
-  "Servo",
-  "DHT sensor library",
-  "LiquidCrystal I2C",
-  "Adafruit GFX Library",
-  "Adafruit SSD1306",
-  "Keypad",
-  "PubSubClient",
-  "RTClib",
-  "Adafruit MPU6050",
-];
+export const REQUIRED_CORE = 'arduino:avr';
 
-const args = new Set(process.argv.slice(2));
-const checkOnly = args.has("--check");
-const withEsp32 = args.has("--with-esp32") || process.env.SETUP_ESP32 === "1";
+export const REQUIRED_LIBRARIES = Object.freeze([
+  'Servo',
+  'LiquidCrystal',
+  'LiquidCrystal I2C',
+  'Keypad',
+  'RTClib',
+  'Adafruit GFX Library',
+  'Adafruit NeoPixel',
+  'Adafruit SSD1306',
+  'Adafruit MPU6050',
+  'DHT sensor library',
+]);
 
-const cli = resolveArduinoCliBinary();
+/** Resolve local arduino-cli binary without shell interpolation. */
+export function resolveCliBinary() {
+  const configured = (process.env.ARDUINO_CLI_PATH || process.env.ARDUINO_CLI_BIN || '').replace(/^"(.*)"$/, '$1');
+  if (configured && fs.existsSync(configured)) return configured;
 
-function run(cmdArgs) {
-  return spawnSync(cli, cmdArgs, { encoding: "utf8", shell: false });
+  const candidates = process.platform === 'win32'
+    ? [
+      process.env.ProgramFiles && path.join(process.env.ProgramFiles, 'Arduino CLI', 'arduino-cli.exe'),
+      process.env['ProgramFiles(x86)'] && path.join(process.env['ProgramFiles(x86)'], 'Arduino CLI', 'arduino-cli.exe'),
+      process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'Arduino CLI', 'arduino-cli.exe'),
+    ].filter(Boolean)
+    : ['/usr/local/bin/arduino-cli', '/usr/bin/arduino-cli'];
+
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return process.platform === 'win32' ? 'arduino-cli.exe' : 'arduino-cli';
 }
 
-const ver = run(["version"]);
-if (ver.status !== 0) {
-  console.error(`[setup:arduino] arduino-cli not found (${cli}).`);
-  console.error(`Install it first: ${getInstallInstructions("arduino-cli")}`);
-  process.exit(1);
+/** Build ordered arduino-cli commands to install the AVR core and all required libraries. */
+export function buildSetupCommands(cliBinary = resolveCliBinary()) {
+  return [
+    { bin: cliBinary, args: ['core', 'update-index'], label: 'Updating Arduino core index' },
+    { bin: cliBinary, args: ['core', 'install', REQUIRED_CORE], label: `Installing core ${REQUIRED_CORE}` },
+    { bin: cliBinary, args: ['lib', 'install', ...REQUIRED_LIBRARIES], label: `Installing ${REQUIRED_LIBRARIES.length} Arduino libraries` },
+  ];
 }
-console.log(`[setup:arduino] Found ${ver.stdout.trim()}`);
 
-const coreList = run(["core", "list"]);
-const installedCores = coreList.stdout || "";
-const hasAvr = /arduino:avr/i.test(installedCores);
-const hasEsp32 = /esp32:esp32/i.test(installedCores);
-
-if (!hasAvr) {
-  if (checkOnly) {
-    console.log("[setup:arduino] Missing core: arduino:avr");
-  } else {
-    console.log("[setup:arduino] Installing arduino:avr core...");
-    run(["core", "update-index"]);
-    const inst = run(["core", "install", "arduino:avr"]);
-    if (inst.status !== 0) {
-      console.error(inst.stderr || inst.stdout);
+function main() {
+  const commands = buildSetupCommands();
+  for (const cmd of commands) {
+    console.log(`→ ${cmd.label}...`);
+    const res = spawnSync(cmd.bin, cmd.args, { stdio: 'inherit', shell: false });
+    if (res.error) {
+      console.error(`Failed to run ${cmd.bin}: ${res.error.message}`);
+      console.error(
+        process.platform === 'win32'
+          ? 'Install Arduino CLI first: winget install ArduinoSA.CLI'
+          : 'Install Arduino CLI first: https://arduino.github.io/arduino-cli/latest/installation/'
+      );
       process.exit(1);
     }
-  }
-} else {
-  console.log("[setup:arduino] Core arduino:avr already installed.");
-}
-
-if (withEsp32 && !hasEsp32) {
-  if (checkOnly) {
-    console.log("[setup:arduino] Missing core: esp32:esp32");
-  } else {
-    console.log("[setup:arduino] Installing esp32:esp32 core...");
-    run([
-      "config", "add", "board_manager.additional_urls",
-      "https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json",
-    ]);
-    run(["core", "update-index"]);
-    const inst = run(["core", "install", "esp32:esp32"]);
-    if (inst.status !== 0) {
-      console.error(inst.stderr || inst.stdout);
-      process.exit(1);
+    if (res.status !== 0) {
+      process.exit(res.status ?? 1);
     }
   }
+  console.log('✓ Arduino CLI toolchain and SimuIDE libraries are ready.');
 }
 
-const libList = run(["lib", "list"]);
-const installedLibs = libList.stdout || "";
-for (const lib of REQUIRED_LIBS) {
-  const present = installedLibs.toLowerCase().includes(lib.toLowerCase());
-  if (present) {
-    console.log(`[setup:arduino] Library already installed: ${lib}`);
-    continue;
-  }
-  if (checkOnly) {
-    console.log(`[setup:arduino] Missing library: ${lib}`);
-    continue;
-  }
-  console.log(`[setup:arduino] Installing library: ${lib}...`);
-  const res = run(["lib", "install", lib]);
-  if (res.status !== 0) {
-    console.error(`[setup:arduino] Failed to install ${lib}: ${res.stderr || res.stdout}`);
-    process.exit(1);
-  }
+const isEntrypoint = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (isEntrypoint) {
+  main();
 }
-
-console.log("[setup:arduino] Done.");

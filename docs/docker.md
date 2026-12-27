@@ -34,6 +34,12 @@ docker compose up --build
 
 Serves the app on `http://localhost:3000` with a `curl`-based healthcheck against `http://localhost:3000/api/health`. In production mode (`NODE_ENV=production`), `/api/arduino/upload` and `/api/arduino/ports` are disabled.
 
+`docker-compose.yml` forwards optional environment variables from your host shell or `.env` file with safe defaults:
+- `GEMINI_API_KEY` (default empty — AI Tutor runs in local check mode until set)
+- `GEMINI_MODEL` (default `gemini-2.5-flash`)
+- `ENABLE_CLOUD_SAVE` (default `false`)
+- `MONGODB_URI` (default empty — only used when `ENABLE_CLOUD_SAVE=true`)
+
 ### Development (Hot Reload + API)
 
 ```bash

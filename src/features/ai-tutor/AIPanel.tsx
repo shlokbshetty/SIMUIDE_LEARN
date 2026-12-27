@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Code2, Mic, MicOff, PanelRightClose, Pause, Play, Send, Square, Undo2, Volume2, VolumeX } from 'lucide-react';
+import { Code2, Mic, MicOff, PanelRightClose, Pause, Phone, PhoneOff, Play, RefreshCw, RotateCcw, Send, Undo2, VolumeX } from 'lucide-react';
 import { useProjectStore } from '../../project/projectStore';
 import { applyAiCircuit, describeSupportedParts, type AiCircuitPatch } from './aiCircuit';
+import { checkTutorHealth, formatTutorFailure } from './aiHealth';
+import { createSandboxVoiceSession, type SandboxVoiceSession, type VoiceSnapshot } from './sandboxVoice';
 import type { Part, Wire } from '../../project/types';
 import { useSimulationStore } from '../../store/simulationStore';
 import { checkCircuit } from '../../sim/engine';
-import { createVoiceSession, type VoiceSnapshot } from './voiceSession';
 
 interface AIPanelProps {
   onBuild: () => void;
@@ -17,11 +18,25 @@ interface AIPanelProps {
   darkMode?: boolean;
 }
 
+interface VoiceInput {
+  start(): void;
+  abort(): void;
+  lang: string;
+  onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+  onerror: (event: { error: string }) => void;
+  onend: () => void;
+}
+type VoiceConstructor = new () => VoiceInput;
+const voiceWindow = window as Window & { SpeechRecognition?: VoiceConstructor; webkitSpeechRecognition?: VoiceConstructor };
+const Recognition = voiceWindow.SpeechRecognition ?? voiceWindow.webkitSpeechRecognition;
+
 interface ChatMsg {
   role: 'assistant' | 'user';
   text: string;
   code?: string;
   circuit?: AiCircuitPatch;
+  retryPrompt?: string;
+  isError?: boolean;
 }
 
 interface AiUndoState {
@@ -38,11 +53,19 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
   const dm = darkMode;
   const [geminiOnline, setGeminiOnline] = useState(false);
   const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
-  const voiceRef = useRef<ReturnType<typeof createVoiceSession> | null>(null);
+  const [checkingHealth, setCheckingHealth] = useState(false);
+  const microphone = useRef<VoiceInput | null>(null);
+  const voiceSessionRef = useRef<SandboxVoiceSession | null>(null);
+  const sendPromptRef = useRef<(overrideText?: string, opts?: { voiceMode?: boolean }) => Promise<string | null>>(async () => null);
   const [voiceSnap, setVoiceSnap] = useState<VoiceSnapshot>({
-    state: 'idle', active: false, paused: false, muted: false, cloudVoice: false, interim: '', lastError: null,
+    state: 'idle',
+    active: false,
+    muted: false,
+    paused: false,
+    interim: '',
+    lastError: null,
   });
-  const listening = voiceSnap.active;
+  const [listening, setListening] = useState(false);
   const [lastEdit, setLastEdit] = useState<AiUndoState | null>(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -51,16 +74,22 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
   ]);
   const endRef = useRef<HTMLDivElement>(null);
 
+  const refreshHealth = async () => {
+    setCheckingHealth(true);
+    const health = await checkTutorHealth();
+    setGeminiOnline(health.online);
+    setGeminiModel(health.model);
+    setCheckingHealth(false);
+    return health;
+  };
+
   useEffect(() => {
     let mounted = true;
-    fetch('/api/learn/health')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!mounted || !d) return;
-        setGeminiOnline(Boolean(d.gemini?.configured ?? d.geminiConfigured));
-        if (d.gemini?.model) setGeminiModel(String(d.gemini.model));
-      })
-      .catch(() => {});
+    void checkTutorHealth().then((health) => {
+      if (!mounted) return;
+      setGeminiOnline(health.online);
+      setGeminiModel(health.model);
+    });
     return () => { mounted = false; };
   }, []);
 
@@ -120,10 +149,9 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
     say(lastEdit.circuit && lastEdit.code ? 'Restored your previous circuit and sketch.' : lastEdit.circuit ? 'Restored your previous circuit.' : 'Restored your previous sketch.');
   };
 
-  const sendPrompt = async (overrideText?: string, opts?: { voiceMode?: boolean }): Promise<{ text: string }> => {
+  const sendPrompt = async (overrideText?: string, opts?: { voiceMode?: boolean }): Promise<string | null> => {
     const q = (overrideText ?? input).trim();
-    const isVoiceTurn = Boolean(opts?.voiceMode);
-    if (!q || sending || (listening && !overrideText)) return { text: '' };
+    if (!q || sending || (listening && !overrideText)) return null;
     setInput('');
     const history = messages.slice(-10).map((m) => ({
       role: m.role === 'user' ? 'user' : 'model',
@@ -138,14 +166,19 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
     const simProblems = useSimulationStore.getState().problems;
     const allProblems = [...problems, ...simProblems];
 
-    if (geminiOnline) {
+    let online = geminiOnline;
+    if (!online) {
+      const latestHealth = await refreshHealth();
+      online = latestHealth.online;
+    }
+
+    if (online) {
       try {
         const resp = await fetch('/api/tutor', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             question: q,
-            voiceMode: isVoiceTurn,
             lessonId: 'sandbox',
             lessonTitle: store.name || 'Free Sandbox',
             board: 'wokwi-arduino-uno',
@@ -156,6 +189,7 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
             supportedParts: describeSupportedParts(),
             wiringSummary: allProblems.map((p) => ({ level: p.level, message: p.message })),
             code: main?.content || '',
+            voiceMode: Boolean(opts?.voiceMode),
             history,
           }),
         });
@@ -169,36 +203,49 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
           const action = data.action as string | null;
           const isCircuitAction = action === 'build_circuit' || action === 'edit_circuit' || action === 'build_and_run';
           const isCodeAction = action === 'write_code' || action === 'write_and_run';
+          let spoken = String(replyText);
 
-          let finalMsg = String(replyText);
           if ((isCircuitAction || isCodeAction) && (currentFile !== main || store.parts !== latest.parts || store.wires !== latest.wires)) {
-            finalMsg = 'The circuit or sketch changed while I was working. Ask again to use the latest version.';
-            say(finalMsg);
+            spoken = 'The circuit or sketch changed while I was working. Ask again to use the latest version.';
+            say(spoken);
           } else if (action === 'build_and_run') {
             applyPatch(circuit, code, 'canvas');
-            say(replyText);
+            say(spoken);
             onRun();
           } else if (isCircuitAction && circuit) {
             applyPatch(circuit, code, 'canvas');
-            say(replyText);
+            say(spoken);
           } else if (isCodeAction && code && main) {
             applyPatch(undefined, code, 'code');
-            say(replyText);
+            say(spoken);
             if (action === 'write_and_run') onRun();
           } else if (action === 'run_code') {
-            say(replyText);
+            say(spoken);
             onRun();
           } else if (isCodeAction) {
-            finalMsg = 'I did not receive a complete sketch. Your editor is unchanged.';
-            say(finalMsg);
+            spoken = 'I did not receive a complete sketch. Your editor is unchanged.';
+            say(spoken);
           } else {
-            setMessages((prev) => [...prev, { role: 'assistant', text: replyText, code, circuit }]);
+            setMessages((prev) => [...prev, { role: 'assistant', text: spoken, code, circuit }]);
           }
           setSending(false);
-          return { text: finalMsg };
+          return spoken;
         }
-      } catch {
-        // Fall through to honest deterministic local helper
+        if (!resp.ok) {
+          if (resp.status === 503) setGeminiOnline(false);
+          const errMsg = formatTutorFailure(resp.status, data);
+          setMessages((prev) => [
+            ...prev,
+            { role: 'assistant', text: errMsg, isError: true, retryPrompt: q },
+          ]);
+          setSending(false);
+          return errMsg;
+        }
+      } catch (err) {
+        const message = formatTutorFailure(0, { error: err instanceof Error ? err.message : String(err) });
+        setMessages((prev) => [...prev, { role: 'assistant', text: message, isError: true, retryPrompt: q }]);
+        setSending(false);
+        return message;
       }
     }
 
@@ -206,39 +253,74 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
       ? 'No parts on canvas yet. Select or drag Arduino Uno, an LED, and a resistor from Components on the left.'
       : allProblems.length > 0
         ? `Circuit notes (${allProblems.length}): ${allProblems.map((p) => p.message).join(' ')}`
-        : `${store.parts.length} parts and ${store.wires.length} wires. The wiring check found no faults.` +
-          (geminiOnline ? ' I couldn’t reach Gemini just now.' : ' Local mode checks wiring. Connect Gemini to build circuits and generate code.');
+        : `${store.parts.length} parts and ${store.wires.length} wires. The wiring check found no faults. Local mode checks wiring. Connect Gemini to build circuits and generate code.`;
     setMessages((prev) => [...prev, { role: 'assistant', text: summary }]);
     setSending(false);
-    return { text: summary };
+    return summary;
   };
 
-  const sendPromptRef = useRef(sendPrompt);
   useEffect(() => {
     sendPromptRef.current = sendPrompt;
   });
 
-  useEffect(() => {
-    return () => {
-      voiceRef.current?.end();
-      voiceRef.current = null;
-    };
+  useEffect(() => () => {
+    const active = microphone.current;
+    microphone.current = null;
+    active?.abort();
+    voiceSessionRef.current?.stop();
+    voiceSessionRef.current = null;
   }, [collapsed]);
 
-  const listen = () => {
-    if (voiceRef.current?.getSnapshot().active) {
-      voiceRef.current.end();
+  const toggleVoiceCall = () => {
+    if (voiceSessionRef.current?.getSnapshot().active) {
+      voiceSessionRef.current.stop();
       return;
     }
-    if (!voiceRef.current) {
-      voiceRef.current = createVoiceSession({
+    if (microphone.current) {
+      microphone.current.abort();
+      microphone.current = null;
+      setListening(false);
+    }
+    if (!voiceSessionRef.current) {
+      voiceSessionRef.current = createSandboxVoiceSession({
         onAsk: (transcript) => sendPromptRef.current(transcript, { voiceMode: true }),
-        onStateChange: (snap) => setVoiceSnap(snap),
+        onStateChange: setVoiceSnap,
       });
     }
-    const ok = voiceRef.current.start();
-    if (!ok) {
-      say(voiceRef.current.getSnapshot().lastError || 'Voice input is unavailable in this browser. Type a question below.');
+    if (!voiceSessionRef.current.start()) {
+      say(voiceSessionRef.current.getSnapshot().lastError || 'Voice conversation is unavailable in this browser.');
+    }
+  };
+
+  const listen = () => {
+    if (microphone.current) {
+      microphone.current.abort();
+      return;
+    }
+    if (!Recognition) {
+      say('Voice input is unavailable in this browser. Type a question below.');
+      return;
+    }
+    const voice = new Recognition();
+    voice.lang = navigator.language || 'en-US';
+    microphone.current = voice;
+    voice.onresult = (e) => {
+      const transcript = e.results[0]?.[0]?.transcript.trim();
+      if (transcript && microphone.current === voice) void sendPrompt(transcript);
+    };
+    voice.onerror = (e) => {
+      if (e.error !== 'aborted') say('I could not hear you. Check microphone access or type your request.');
+    };
+    voice.onend = () => {
+      if (microphone.current === voice) microphone.current = null;
+      if (!microphone.current) setListening(false);
+    };
+    try {
+      setListening(true);
+      voice.start();
+    } catch {
+      voice.onend();
+      say('Could not start voice input. Type your request or try again.');
     }
   };
 
@@ -258,21 +340,100 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
             </span>
           </div>
         </div>
-        <button
-          className={`p-1.5 rounded-md transition-colors ${dm ? 'hover:bg-white/10 text-[#94a3b8] hover:text-white' : 'hover:bg-[#eef0ef] text-[#64748b] hover:text-[#191e25]'}`}
-          onClick={onToggleCollapse}
-          title="Collapse"
-        >
-          <PanelRightClose size={16} />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            className={`p-1.5 rounded-md transition-colors ${
+              voiceSnap.active
+                ? 'bg-[#c84b14] text-white hover:bg-[#ae3f0f]'
+                : dm ? 'hover:bg-white/10 text-[#94a3b8] hover:text-white' : 'hover:bg-[#eef0ef] text-[#64748b] hover:text-[#191e25]'
+            }`}
+            onClick={toggleVoiceCall}
+            aria-pressed={voiceSnap.active}
+            title={voiceSnap.active ? 'End voice conversation' : 'Start hands-free voice conversation'}
+            aria-label={voiceSnap.active ? 'End voice conversation' : 'Start hands-free voice conversation'}
+          >
+            {voiceSnap.active ? <PhoneOff size={14} /> : <Phone size={14} />}
+          </button>
+          <button
+            className={`p-1.5 rounded-md transition-colors ${dm ? 'hover:bg-white/10 text-[#94a3b8] hover:text-white' : 'hover:bg-[#eef0ef] text-[#64748b] hover:text-[#191e25]'}`}
+            onClick={() => { void refreshHealth(); }}
+            disabled={checkingHealth}
+            title="Refresh Gemini connection status"
+            aria-label="Refresh Gemini connection status"
+          >
+            <RefreshCw size={14} className={checkingHealth ? 'animate-spin' : ''} />
+          </button>
+          <button
+            className={`p-1.5 rounded-md transition-colors ${dm ? 'hover:bg-white/10 text-[#94a3b8] hover:text-white' : 'hover:bg-[#eef0ef] text-[#64748b] hover:text-[#191e25]'}`}
+            onClick={onToggleCollapse}
+            title="Collapse"
+          >
+            <PanelRightClose size={16} />
+          </button>
+        </div>
       </div>
+
+      {voiceSnap.active && (
+        <div
+          role="status"
+          className={`px-3 py-2 border-b text-[11px] flex flex-col gap-1.5 ${
+            dm ? 'bg-[#252a32] border-white/10 text-[#e2e8f0]' : 'bg-[#fff7f2] border-[#f3c4ae] text-[#191e25]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold capitalize">Voice: {voiceSnap.state}</span>
+            <div className="flex items-center gap-1">
+              {voiceSnap.state === 'speaking' && (
+                <button
+                  type="button"
+                  onClick={() => voiceSessionRef.current?.interrupt()}
+                  className="px-1.5 py-0.5 rounded border border-current text-[10px] font-semibold"
+                  title="Interrupt Pico and speak"
+                >
+                  Interrupt
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => voiceSessionRef.current?.toggleMute()}
+                className="p-1 rounded hover:bg-black/10"
+                title={voiceSnap.muted ? 'Unmute Pico voice' : 'Mute Pico voice'}
+                aria-pressed={voiceSnap.muted}
+              >
+                {voiceSnap.muted ? <VolumeX size={12} /> : <Mic size={12} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => voiceSessionRef.current?.togglePause()}
+                className="p-1 rounded hover:bg-black/10"
+                title={voiceSnap.paused ? 'Resume voice conversation' : 'Pause voice conversation'}
+                aria-pressed={voiceSnap.paused}
+              >
+                {voiceSnap.paused ? <Play size={12} /> : <Pause size={12} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => voiceSessionRef.current?.stop()}
+                className="p-1 rounded hover:bg-black/10 text-[#c84b14]"
+                title="End voice call"
+              >
+                <MicOff size={12} />
+              </button>
+            </div>
+          </div>
+          {voiceSnap.interim && <p className="opacity-75 truncate">“{voiceSnap.interim}”</p>}
+          {voiceSnap.lastError && <p className="text-[#dc2626]">{voiceSnap.lastError}</p>}
+        </div>
+      )}
 
       <div role="log" className="flex-1 overflow-y-auto p-3 space-y-2.5">
         {messages.map((m, i) => (
           <div key={i} className={`rounded-lg px-3 py-2 text-[12px] leading-relaxed border ${
             m.role === 'user'
               ? (dm ? 'bg-[#252a32] border-white/10 ml-5' : 'bg-[#fff1ea] border-[#f3c4ae] ml-5 text-[#191e25]')
-              : (dm ? 'bg-[#181b20] border-white/10 mr-3' : 'bg-white border-[#e1e3e2] mr-3 text-[#191e25]')
+              : m.isError
+                ? (dm ? 'bg-[#2d1215] border-[#7f1d1d] mr-3 text-[#fca5a5]' : 'bg-[#fef2f2] border-[#fca5a5] mr-3 text-[#991b1b]')
+                : (dm ? 'bg-[#181b20] border-white/10 mr-3' : 'bg-white border-[#e1e3e2] mr-3 text-[#191e25]')
           }`}>
             <p className="whitespace-pre-wrap">{m.text}</p>
             {(m.code || m.circuit) && (
@@ -284,6 +445,16 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
                 {m.circuit && m.code ? 'Apply circuit & code' : m.circuit ? 'Apply circuit' : 'Apply code to sketch'}
               </button>
             )}
+            {m.retryPrompt && (
+              <button
+                type="button"
+                disabled={sending}
+                onClick={() => { void sendPrompt(m.retryPrompt); }}
+                className="mt-2 inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold border border-current opacity-85 hover:opacity-100 disabled:opacity-40"
+              >
+                <RotateCcw size={11} /> Retry
+              </button>
+            )}
           </div>
         ))}
         {sending && <p role="status">Working on your circuit…</p>}
@@ -291,32 +462,6 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
       </div>
 
       <div className={`p-3 border-t space-y-2.5 ${dm ? 'border-white/10 bg-[#181b20]' : 'border-[#e1e3e2] bg-white'}`}>
-        {voiceSnap.active && (
-          <div className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border text-[11px] ${dm ? 'bg-[#252a32] border-white/15 text-[#e2e8f0]' : 'bg-[#fff7f3] border-[#f3c4ae] text-[#191e25]'}`}>
-            <span className="font-mono truncate">
-              {voiceSnap.state === 'listening' && (voiceSnap.interim ? `"${voiceSnap.interim}"` : 'Listening…')}
-              {voiceSnap.state === 'thinking' && 'Pico thinking…'}
-              {voiceSnap.state === 'speaking' && (voiceSnap.cloudVoice ? 'Speaking (Gemini)…' : 'Speaking…')}
-              {voiceSnap.state === 'paused' && 'Voice paused'}
-            </span>
-            <div className="flex items-center gap-1 shrink-0">
-              {voiceSnap.state === 'speaking' && (
-                <button type="button" onClick={() => voiceRef.current?.interrupt()} className="px-1.5 py-0.5 rounded bg-[#c84b14] text-white text-[10px]" title="Interrupt Pico">
-                  Interrupt
-                </button>
-              )}
-              <button type="button" onClick={() => voiceRef.current?.togglePause()} className="p-1 rounded hover:bg-black/10" title={voiceSnap.paused ? 'Resume voice' : 'Pause voice'}>
-                {voiceSnap.paused ? <Play size={12} /> : <Pause size={12} />}
-              </button>
-              <button type="button" onClick={() => voiceRef.current?.toggleMute()} className="p-1 rounded hover:bg-black/10" title={voiceSnap.muted ? 'Unmute voice' : 'Mute voice'}>
-                {voiceSnap.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
-              </button>
-              <button type="button" onClick={() => voiceRef.current?.end()} className="p-1 rounded hover:bg-black/10 text-[#dc2626]" title="End voice">
-                <Square size={11} />
-              </button>
-            </div>
-          </div>
-        )}
         <div className="flex flex-wrap gap-1.5">
           {['Check wiring', 'Explain circuit', ...(geminiOnline ? ['Build blink circuit', 'Write code'] : [])].map((q) => (
             <button
@@ -340,8 +485,8 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
             className={`flex-1 rounded-md px-2.5 py-1.5 text-[12px] border outline-none focus:border-[#c84b14] ${dm ? 'bg-[#252a32] border-white/10 text-white placeholder-[#64748b]' : 'bg-[#fcfcfa] border-[#d0d5d3] text-[#191e25] placeholder-[#94a3b8]'}`}
           />
           <button type="button" className="studio-tool" aria-pressed={listening} disabled={sending}
-            title={listening ? 'End voice session' : 'Start hands-free voice session'} onClick={listen}>
-            {listening ? <MicOff /> : <Mic />}
+            title={listening ? 'Cancel voice input' : 'Ask Pico by voice'} onClick={listen}>
+            <Mic />
           </button>
           <button
             type="submit"

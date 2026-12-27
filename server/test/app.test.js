@@ -16,13 +16,18 @@ async function withServer(env, fn) {
 const post = (url, body) =>
     fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-test("GET /api/health and /health return ok", async () => {
+test("GET /api/health and /health return ok and cloudSave capability", async () => {
     await withServer({}, async (base) => {
         for (const p of ["/api/health", "/health"]) {
             const res = await fetch(base + p);
             assert.equal(res.status, 200);
-            assert.deepEqual(await res.json(), { ok: true });
+            assert.deepEqual(await res.json(), { ok: true, cloudSave: false });
         }
+    });
+    await withServer({ ENABLE_CLOUD_SAVE: "true" }, async (base) => {
+        const res = await fetch(`${base}/api/health`);
+        assert.equal(res.status, 200);
+        assert.deepEqual(await res.json(), { ok: true, cloudSave: true });
     });
 });
 

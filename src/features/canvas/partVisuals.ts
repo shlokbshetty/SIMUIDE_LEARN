@@ -65,6 +65,12 @@ export const BREADBOARD_SIZES: Record<string, { cols: number; width: number; hei
   'breadboard-half': { cols: 30, width: 240, height: 160 },
 };
 
+export const CUSTOM_PART_SIZES: Record<string, { width: number; height: number }> = {
+  battery:   { width: 72,  height: 96 },
+  capacitor: { width: 64,  height: 48 },
+  relay:     { width: 112, height: 76 },
+};
+
 export const UNSUPPORTED_SIZE = { width: 80, height: 50 };
 
 export function partSize(type: string): { width: number; height: number } {

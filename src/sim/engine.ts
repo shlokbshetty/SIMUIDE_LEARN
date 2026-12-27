@@ -2,7 +2,7 @@ import type { Part, Wire } from '../project/types';
 import { Atmega328p, CPU_HZ } from './avr';
 import { Netlist } from './netlist';
 import type { LcdView } from './devices';
-import { isSupportedPart, PART_DEFS, POWER_PINS, sensorActive, UNO_IO, type McuPinMode } from './parts';
+import { isSupportedPart, PART_DEFS, POWER_PINS, sensorActive, UNO_DIGITAL, UNO_IO, type McuPinMode } from './parts';
 import { Peripherals, type OledView } from './peripherals';
 import { solve, type NetElement, type Solution } from './solver';
 
@@ -32,17 +32,12 @@ export interface SimView {
   modules: Record<string, { power: boolean; active: boolean }>;
   /** Onboard Arduino Uno indicator LEDs. */
   unos: Record<string, { power: boolean; l: boolean; tx: boolean; rx: boolean }>;
-  /** Voltage at each part pin (`partId:pin`), in volts. */
-  nodeVolts?: Record<string, number>;
-  /** Net ID at each part pin (`partId:pin`), for continuity checks. */
-  netIds?: Record<string, number>;
-  /** Uno/MCU I/O pin voltages (`0..13`, `A0..A5`), in volts. */
-  pinVolts?: Record<string, number>;
+  /** Digital pin levels and PWM duty-cycle statistics for the Logic Analyzer. */
+  pins: Record<string, { high: boolean; duty: number; edges: number }>;
 }
 
 export const EMPTY_VIEW: SimView = {
-  leds: {}, servos: {}, buzzers: {}, segments: {}, pixels: {}, lcds: {}, oleds: {}, modules: {}, unos: {},
-  nodeVolts: {}, netIds: {}, pinVolts: {},
+  leds: {}, servos: {}, buzzers: {}, segments: {}, pixels: {}, lcds: {}, oleds: {}, modules: {}, unos: {}, pins: {},
 };
 
 export const FRAME_CYCLES = Math.round(CPU_HZ / 60);
@@ -128,7 +123,7 @@ export class SimEngine {
     this.parts = parts.filter((p) => isSupportedPart(p.type));
     this.wires = wires;
     this.netlist = new Netlist(this.parts, wires);
-    this.uno = this.parts.find((p) => p.type === 'arduino-uno' || p.type === 'arduino-nano');
+    this.uno = this.parts.find((p) => p.type === 'arduino-uno');
     this.lastSolution = null;
     this.peripherals?.setCircuit(this.parts);
   }
@@ -162,6 +157,17 @@ export class SimEngine {
     return [...this.problems.values()];
   }
 
+  /** Probe the latest solved voltage and floating state of a part pin (for virtual multimeter). */
+  probeNetVoltage(partId: string, pin: string): { voltage: number; floating: boolean } | null {
+    const net = this.netlist.net(partId, pin);
+    if (net < 0) return null;
+    const sol = this.lastSolution ?? this.solveWith(new Map()).sol;
+    return {
+      voltage: sol.voltage[net] ?? 0,
+      floating: Boolean(sol.floating[net]),
+    };
+  }
+
   /** Run one frame of CPU time, then update the circuit. */
   step(cycles = FRAME_CYCLES): SimView {
     if (this.mcu) {
@@ -184,16 +190,21 @@ export class SimEngine {
     return overrides.get(pin) ?? this.mcu?.mode(pin) ?? 'input';
   }
 
-  private elementsWith(overrides: Map<string, McuPinMode>): NetElement[] {
+  private elementsWith(overrides: Map<string, McuPinMode>, relayState?: Map<string, boolean>): NetElement[] {
     const out: NetElement[] = [];
     for (const part of this.parts) {
-      // Only the first AVR board is simulated.
-      if ((part.type === 'arduino-uno' || part.type === 'arduino-nano') && part !== this.uno) continue;
+      // Only the first Uno is simulated.
+      if (part.type === 'arduino-uno' && part !== this.uno) continue;
       const def = PART_DEFS.get(part.type)!;
       const els = def.elements({
         part,
         input: this.inputs.get(part.id) ?? 0,
-        channel: (name, fallback = 0) => this.inputs.get(`${part.id}:${name}`) ?? fallback,
+        channel: (name, fallback = 0) => {
+          if (part.type === 'relay' && name === 'energized' && relayState?.has(part.id)) {
+            return relayState.get(part.id) ? 1 : 0;
+          }
+          return this.inputs.get(`${part.id}:${name}`) ?? fallback;
+        },
         mcuPin: (pin) => this.mcuMode(pin, overrides),
       });
       for (const el of els) {
@@ -204,24 +215,58 @@ export class SimEngine {
     return out;
   }
 
-  private solveWith(overrides: Map<string, McuPinMode>): { sol: Solution; els: NetElement[] } {
-    const els = this.elementsWith(overrides);
-    const sol = solve(this.netlist.size, els);
-    if (overrides.size === 0) this.lastSolution = sol;
-    return { sol, els };
-  }
-
-  /** Whether a part's supply pins have enough voltage between them. */
-  private hasPower(part: Part): boolean {
+  private hasPowerOn(sol: Solution, part: Part): boolean {
     const pins = POWER_PINS[part.type];
     if (!pins) return true;
-    const sol = this.lastSolution ?? this.solveWith(new Map()).sol;
     const gnd = this.netlist.net(part.id, pins.gnd);
     if (gnd < 0 || sol.floating[gnd]) return false;
     return pins.vcc.some((pin) => {
       const vcc = this.netlist.net(part.id, pin);
       return vcc >= 0 && !sol.floating[vcc] && sol.voltage[vcc] - sol.voltage[gnd] >= pins.volts;
     });
+  }
+
+  private solveWith(overrides: Map<string, McuPinMode>): { sol: Solution; els: NetElement[] } {
+    const relays = this.parts.filter((p) => p.type === 'relay');
+    const relayState = new Map<string, boolean>();
+    for (const r of relays) relayState.set(r.id, (this.inputs.get(`${r.id}:energized`) ?? 0) > 0);
+
+    let els = this.elementsWith(overrides, relayState);
+    let sol = solve(this.netlist.size, els);
+
+    if (relays.length > 0) {
+      let changed = false;
+      for (const r of relays) {
+        const inNet = this.netlist.net(r.id, 'IN');
+        const gndNet = this.netlist.net(r.id, 'GND');
+        const energized = this.hasPowerOn(sol, r)
+          && inNet >= 0 && gndNet >= 0
+          && !sol.floating[inNet] && !sol.floating[gndNet]
+          && sol.voltage[inNet] - sol.voltage[gndNet] >= 2.5;
+        if (energized !== relayState.get(r.id)) {
+          relayState.set(r.id, energized);
+          changed = true;
+        }
+      }
+      if (changed) {
+        els = this.elementsWith(overrides, relayState);
+        sol = solve(this.netlist.size, els);
+      }
+      if (overrides.size === 0) {
+        for (const [id, energized] of relayState.entries()) {
+          this.inputs.set(`${id}:energized`, energized ? 1 : 0);
+        }
+      }
+    }
+
+    if (overrides.size === 0) this.lastSolution = sol;
+    return { sol, els };
+  }
+
+  /** Whether a part's supply pins have enough voltage between them. */
+  private hasPower(part: Part): boolean {
+    const sol = this.lastSolution ?? this.solveWith(new Map()).sol;
+    return this.hasPowerOn(sol, part);
   }
 
   private unoNet(pin: string): number {
@@ -317,7 +362,10 @@ export class SimEngine {
     for (const part of this.parts) {
       if (part.type in POWER_PINS) {
         const power = this.hasPower(part);
-        modules[part.id] = { power, active: power && sensorActive(part) };
+        const active = part.type === 'relay'
+          ? power && (this.inputs.get(`${part.id}:energized`) ?? 0) > 0
+          : power && sensorActive(part);
+        modules[part.id] = { power, active };
       }
       if (part.type === 'servo') {
         const powered = v(this.netlist.net(part.id, 'V+')) - v(this.netlist.net(part.id, 'GND')) >= SERVO_MIN_V
@@ -349,28 +397,18 @@ export class SimEngine {
       const rx = this.mcu !== null && this.mcu.cycles - this.lastRxCycle < CPU_HZ * 0.08;
       unos[this.uno.id] = { power: true, l, tx, rx };
     }
-    const displays = this.peripherals?.view() ?? { pixels: {}, lcds: {}, oleds: {} };
-    const nodeVolts: Record<string, number> = {};
-    const netIds: Record<string, number> = {};
-    const pinVolts: Record<string, number> = {};
-    for (const part of this.parts) {
-      if (part.type.startsWith('breadboard')) continue;
-      const def = PART_DEFS.get(part.type);
-      if (!def) continue;
-      for (const pin of def.pins) {
-        const net = this.netlist.net(part.id, pin);
-        const key = `${part.id}:${pin}`;
-        netIds[key] = net;
-        nodeVolts[key] = net >= 0 ? Number(snapshot.sol.voltage[net].toFixed(3)) : 0;
-      }
-    }
+    const pins: SimView['pins'] = {};
     if (this.uno) {
-      for (const pin of UNO_IO) {
-        const net = this.unoNet(pin);
-        pinVolts[pin] = net >= 0 ? Number(snapshot.sol.voltage[net].toFixed(3)) : 0;
+      for (const pin of UNO_DIGITAL) {
+        const s = this.stats.get(pin);
+        const duty = s && frame > 0 ? Math.min(1, Math.max(0, s.highCycles / frame)) : (v(this.unoNet(pin)) > 2.5 ? 1 : 0);
+        const edges = s?.edges ?? 0;
+        const high = v(this.unoNet(pin)) > 2.5 || duty >= 0.5;
+        pins[pin] = { high, duty, edges };
       }
     }
-    return { leds, servos, buzzers, segments, modules, unos, nodeVolts, netIds, pinVolts, ...displays };
+    const displays = this.peripherals?.view() ?? { pixels: {}, lcds: {}, oleds: {} };
+    return { leds, servos, buzzers, segments, modules, unos, pins, ...displays };
   }
 
   /** Uno pin wired straight to one of these pins of a part, if any. */
@@ -442,17 +480,15 @@ export function checkCircuit(parts: Part[], wires: Wire[]): Diagnostic[] {
     out.push({ level: 'info', key: `unsupported-${p.id}`, partId: p.id,
       message: `${p.label} (${p.type}) isn't supported yet, so it is left out of the simulation.` });
   }
-  const mcuTypes = new Set(['arduino-uno', 'arduino-nano', 'arduino-mega', 'esp32']);
-  const unos = parts.filter((p) => mcuTypes.has(p.type));
-  const hasSupply = unos.length > 0 || parts.some((p) => p.type === 'battery');
-  if (!hasSupply) {
+  const unos = parts.filter((p) => p.type === 'arduino-uno');
+  if (unos.length === 0) {
     out.push({ level: 'error', key: 'no-uno', message: 'Add an Arduino Uno: it runs the sketch and powers the circuit.' });
   } else if (unos.length > 1) {
     out.push({ level: 'warning', key: 'many-unos', message: `Only ${unos[0].label} is simulated; the other boards are left out.` });
   }
   const wired = new Set(wires.flatMap((w) => [w.from.partId, w.to.partId]));
   for (const p of parts) {
-    if (!isSupportedPart(p.type) || mcuTypes.has(p.type) || p.type === 'ir-remote' || p.type.startsWith('breadboard')) continue;
+    if (!isSupportedPart(p.type) || p.type === 'arduino-uno' || p.type.startsWith('breadboard')) continue;
     if (!wired.has(p.id)) {
       out.push({ level: 'warning', key: `unconnected-${p.id}`, partId: p.id, message: `${p.label} isn't connected to anything.` });
     }
