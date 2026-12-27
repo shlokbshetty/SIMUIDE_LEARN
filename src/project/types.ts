@@ -51,8 +51,10 @@ export interface Project {
   mainFileId: string;
 }
 
-/** What one undo step restores. Code edits use the editor's own undo. */
+/** What one undo step restores. Batched agent turns include sketch files too. */
 export interface CircuitSnapshot {
   parts: Part[];
   wires: Wire[];
+  files?: SketchFile[];
+  mainFileId?: string;
 }

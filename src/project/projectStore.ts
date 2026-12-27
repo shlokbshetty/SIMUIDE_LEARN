@@ -77,6 +77,9 @@ export interface ProjectState extends Project {
   setFileContent: (id: string, content: string) => void;
 
   // History and whole-project operations
+  beginBatch: () => void;
+  commitBatch: () => void;
+  abortBatch: () => void;
   undo: () => boolean;
   redo: () => boolean;
   loadProject: (project: Project) => void;
@@ -86,8 +89,10 @@ export interface ProjectState extends Project {
   getProject: () => Project;
 }
 
-function snapshot(s: CircuitSnapshot): CircuitSnapshot {
-  return { parts: s.parts, wires: s.wires };
+function snapshot(s: CircuitSnapshot, includeFiles = false): CircuitSnapshot {
+  return includeFiles && s.files
+    ? { parts: s.parts, wires: s.wires, files: s.files, mainFileId: s.mainFileId }
+    : { parts: s.parts, wires: s.wires };
 }
 
 function projectFields(p: Project) {
@@ -108,7 +113,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     return next.some((w, i) => w !== wires[i]) ? next : wires;
   };
 
-  /** Apply a circuit change as one undo step. */
+  /** Snapshot taken when an atomic multi-tool batch begins (e.g. one Pico turn). */
+  let activeBatch: CircuitSnapshot | null = null;
+
+  /** Apply a circuit change as one undo step (or defer history push during an active batch). */
   const commit = (next: Partial<CircuitSnapshot>, extra: Partial<ProjectState> = {}) => {
     const s = get();
     set({
@@ -116,8 +124,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       selectedWireId: keepWire(s.selectedWireId, next.wires ?? s.wires),
       ...(extra.selectedIds?.length ? { selectedWireId: null } : {}),
       ...extra,
-      past: [...s.past, snapshot(s)].slice(-MAX_HISTORY),
-      future: [],
+      ...(activeBatch ? {} : {
+        past: [...s.past, snapshot(s)].slice(-MAX_HISTORY),
+        future: [],
+      }),
     });
   };
 
@@ -335,15 +345,54 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       set({ files: get().files.map((f) => (f.id === id ? { ...f, content } : f)) });
     },
 
+    beginBatch: () => {
+      if (activeBatch) return;
+      const s = get();
+      activeBatch = { parts: s.parts, wires: s.wires, files: s.files, mainFileId: s.mainFileId };
+    },
+
+    commitBatch: () => {
+      if (!activeBatch) return;
+      const before = activeBatch;
+      activeBatch = null;
+      const s = get();
+      const changed = s.parts !== before.parts || s.wires !== before.wires
+        || s.files !== before.files || s.mainFileId !== before.mainFileId;
+      if (!changed) return;
+      set({
+        past: [...s.past, before].slice(-MAX_HISTORY),
+        future: [],
+      });
+    },
+
+    abortBatch: () => {
+      if (!activeBatch) return;
+      const before = activeBatch;
+      activeBatch = null;
+      const s = get();
+      const ids = new Set(before.parts.map((p) => p.id));
+      set({
+        parts: before.parts,
+        wires: before.wires,
+        ...(before.files ? { files: before.files, mainFileId: before.mainFileId ?? s.mainFileId } : {}),
+        selectedWireId: keepWire(s.selectedWireId, before.wires),
+        selectedIds: s.selectedIds.filter((id) => ids.has(id)),
+      });
+    },
+
     undo: () => {
       const s = get();
       const prev = s.past[s.past.length - 1];
       if (!prev) return false;
+      activeBatch = null;
       const ids = new Set(prev.parts.map((p) => p.id));
+      const restoreFiles = Boolean(prev.files);
       set({
-        ...prev,
+        parts: prev.parts,
+        wires: prev.wires,
+        ...(restoreFiles ? { files: prev.files, mainFileId: prev.mainFileId ?? s.mainFileId } : {}),
         past: s.past.slice(0, -1),
-        future: [snapshot(s), ...s.future],
+        future: [snapshot(s, restoreFiles), ...s.future],
         selectedWireId: keepWire(s.selectedWireId, prev.wires),
         selectedIds: s.selectedIds.filter((id) => ids.has(id)),
       });
@@ -354,10 +403,14 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const s = get();
       const next = s.future[0];
       if (!next) return false;
+      activeBatch = null;
       const ids = new Set(next.parts.map((p) => p.id));
+      const restoreFiles = Boolean(next.files);
       set({
-        ...next,
-        past: [...s.past, snapshot(s)],
+        parts: next.parts,
+        wires: next.wires,
+        ...(restoreFiles ? { files: next.files, mainFileId: next.mainFileId ?? s.mainFileId } : {}),
+        past: [...s.past, snapshot(s, restoreFiles)],
         future: s.future.slice(1),
         selectedWireId: keepWire(s.selectedWireId, next.wires),
         selectedIds: s.selectedIds.filter((id) => ids.has(id)),
@@ -365,7 +418,10 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       return true;
     },
 
-    loadProject: (project) => set({ ...projectFields(project), cloud: null, selectedIds: [], selectedWireId: null, past: [], future: [] }),
+    loadProject: (project) => {
+      activeBatch = null;
+      set({ ...projectFields(project), cloud: null, selectedIds: [], selectedWireId: null, past: [], future: [] });
+    },
     newProject: () => get().loadProject(emptyProject()),
     setName: (name) => set({ name }),
     setCloud: (cloud) => set({ cloud }),
