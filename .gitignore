@@ -144,3 +144,6 @@ vite.config.ts.timestamp-*
 
 # Binaries and archives
 *.zip
+
+# Tools downloaded by run.sh
+.tools/

@@ -9,6 +9,16 @@ An Arduino workspace in the browser: place parts on a breadboard, wire them to a
 - Node.js 20+ and npm 10+
 - `arduino-cli` with the AVR core, to build sketches (simulation needs a build too)
 
+## Quick start
+
+```bash
+./run.sh
+```
+
+This installs whatever is missing (npm packages, `arduino-cli`, the AVR core and the Arduino libraries), starts the app and opens http://localhost:5173. It needs Node.js 20.19 or newer and works on Linux, macOS and Windows (in Git Bash). The first run downloads a lot; later runs skip what is already there. `./run.sh --help` lists the options.
+
+To set things up by hand instead, follow the steps below.
+
 ## 1) Install
 
 ```bash
