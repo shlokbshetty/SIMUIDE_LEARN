@@ -28,6 +28,7 @@ interface MenuDeps {
     exportZip: () => void;
     exportSvg: () => void;
     exportBom: () => void;
+    exportNetlist: () => void;
     saveToCloud: () => void;
   };
   build: { verify: () => void; upload: () => void; simulate: () => void; stopSimulation: () => void; checkWiring: () => void };
@@ -100,6 +101,7 @@ export function useMenuActions(d: MenuDeps) {
         break;
       case 'Export Project as ZIP...': d.files.exportZip(); break;
       case 'Export Circuit (SVG)...': d.files.exportSvg(); break;
+      case 'Export Netlist (.cir)...': d.files.exportNetlist(); break;
       case 'Generate BOM...': d.files.exportBom(); break;
       case 'Undo': undo(); break;
       case 'Redo': redo(); break;

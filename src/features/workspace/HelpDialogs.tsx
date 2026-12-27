@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { EXAMPLE_SKETCHES, type ExampleSketch } from '../../project/examples';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CIRCUIT_TEMPLATES, EXAMPLE_SKETCHES, type CircuitTemplate, type ExampleSketch } from '../../project/examples';
 
 interface DialogProps {
   title: string;
@@ -23,7 +23,7 @@ function Dialog({ title, onClose, darkMode, children }: DialogProps) {
         role="dialog"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className={`w-[440px] max-w-[90vw] rounded-xl shadow-2xl border ${darkMode ? 'bg-[#1f232a] border-white/10 text-[#f1f4f9]' : 'bg-white border-[#e1e3e2] text-[#191e25]'}`}
+        className={`w-[480px] max-w-[92vw] rounded-xl shadow-2xl border ${darkMode ? 'bg-[#1f232a] border-white/10 text-[#f1f4f9]' : 'bg-white border-[#e1e3e2] text-[#191e25]'}`}
       >
         <div className={`flex items-center justify-between px-4 py-3 border-b text-[13.5px] font-bold ${darkMode ? 'border-white/10' : 'border-[#e1e3e2]'}`} style={{ fontFamily: "'Manrope', 'DM Sans', sans-serif" }}>
           {title}
@@ -35,20 +35,54 @@ function Dialog({ title, onClose, darkMode, children }: DialogProps) {
   );
 }
 
-export function ExamplesDialog({ onPick, onClose, darkMode }: { onPick: (example: ExampleSketch) => void; onClose: () => void; darkMode: boolean }) {
+export function ExamplesDialog({
+  onPick,
+  onPickTemplate,
+  onClose,
+  darkMode,
+}: {
+  onPick: (example: ExampleSketch) => void;
+  onPickTemplate?: (template: CircuitTemplate) => void;
+  onClose: () => void;
+  darkMode: boolean;
+}) {
+  const [tab, setTab] = useState<'templates' | 'sketches'>(onPickTemplate ? 'templates' : 'sketches');
+  const itemClass = `block w-full text-left px-3 py-2 rounded-lg border transition-colors ${darkMode ? 'border-white/10 bg-[#252a32] hover:border-[#f65b17]' : 'border-[#e1e3e2] bg-[#fcfcfa] hover:border-[#c84b14] hover:bg-[#fff1ea]/40'}`;
+  const tabBtn = (active: boolean) =>
+    `px-3 py-1.5 rounded-md text-[12px] font-semibold transition-colors ${
+      active
+        ? 'bg-[#c84b14] text-white'
+        : darkMode ? 'text-[#94a3b8] hover:bg-white/10' : 'text-[#64748b] hover:bg-[#eef0ef]'
+    }`;
+
   return (
-    <Dialog title="Example sketches" onClose={onClose} darkMode={darkMode}>
-      <div className="flex flex-col gap-1.5">
-        {EXAMPLE_SKETCHES.map((ex) => (
-          <button
-            key={ex.name}
-            onClick={() => onPick(ex)}
-            className={`block w-full text-left px-3 py-2 rounded-lg border transition-colors ${darkMode ? 'border-white/10 bg-[#252a32] hover:border-[#f65b17]' : 'border-[#e1e3e2] bg-[#fcfcfa] hover:border-[#c84b14] hover:bg-[#fff1ea]/40'}`}
-          >
-            <span className="font-semibold text-[13px]">{ex.name}</span>
-            <span className="block text-[11.5px] opacity-70">{ex.description}</span>
+    <Dialog title="Templates & examples" onClose={onClose} darkMode={darkMode}>
+      {onPickTemplate && (
+        <div className="flex gap-1.5 mb-3">
+          <button type="button" className={tabBtn(tab === 'templates')} onClick={() => setTab('templates')}>
+            Circuit Templates
           </button>
-        ))}
+          <button type="button" className={tabBtn(tab === 'sketches')} onClick={() => setTab('sketches')}>
+            Code-Only Sketches
+          </button>
+        </div>
+      )}
+      <div className="flex flex-col gap-1.5 max-h-[60vh] overflow-y-auto">
+        {tab === 'templates' && onPickTemplate ? (
+          CIRCUIT_TEMPLATES.map((tpl) => (
+            <button key={tpl.name} onClick={() => onPickTemplate(tpl)} className={itemClass}>
+              <span className="font-semibold text-[13px]">{tpl.name}</span>
+              <span className="block text-[11.5px] opacity-70">{tpl.description}</span>
+            </button>
+          ))
+        ) : (
+          EXAMPLE_SKETCHES.map((ex) => (
+            <button key={ex.name} onClick={() => onPick(ex)} className={itemClass}>
+              <span className="font-semibold text-[13px]">{ex.name}</span>
+              <span className="block text-[11.5px] opacity-70">{ex.description}</span>
+            </button>
+          ))
+        )}
       </div>
     </Dialog>
   );

@@ -44,6 +44,7 @@ export const menuData: MenuGroup[] = [
       { type: 'separator' },
       { label: 'Export Project as ZIP...' },
       { label: 'Export Circuit (SVG)...' },
+      { label: 'Export Netlist (.cir)...' },
       { type: 'separator' },
       { label: 'Close Project' },
     ],

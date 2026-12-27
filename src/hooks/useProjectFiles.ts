@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import JSZip from 'jszip';
 import { useProjectStore, type CloudLink } from '../project/projectStore';
 import { fromJSON, parseProject, PROJECT_FILE_EXTENSION, stringifyProject, toJSON, type LoadResult } from '../project/serialize';
+import { exportSpiceNetlist } from '../project/netlistExport';
 import { loadCircuit, saveCircuit } from '../api/circuits';
 import { downloadBlob, downloadText, fileNameFor, pickTextFile } from '../lib/browserFiles';
 
@@ -118,6 +119,14 @@ export function useProjectFiles(report: (msg: string) => void) {
     report('Bill of materials exported');
   }, [report]);
 
+  const exportNetlist = useCallback(() => {
+    const project = useProjectStore.getState().getProject();
+    if (project.parts.length === 0) { report('No parts to export'); return; }
+    const fileName = `${fileNameFor(project.name)}.cir`;
+    downloadText(exportSpiceNetlist(project), fileName, 'text/plain');
+    report(`Netlist exported as ${fileName}`);
+  }, [report]);
+
   const saveToCloud = useCallback(async () => {
     const store = useProjectStore.getState();
     const name = window.prompt('Project name:', store.name);
@@ -139,5 +148,5 @@ export function useProjectFiles(report: (msg: string) => void) {
     }
   }, [apply, report]);
 
-  return { save, open, exportZip, exportSvg, exportBom, saveToCloud, openFromCloud };
+  return { save, open, exportZip, exportSvg, exportBom, exportNetlist, saveToCloud, openFromCloud };
 }

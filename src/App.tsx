@@ -13,7 +13,7 @@ const Editor = lazy(() => import('./features/editor/Editor').then((m) => ({ defa
 import { Sidebar } from './features/editor/Sidebar';
 import type { FileNode, OpenTab } from './features/editor/types';
 import { checkNewFile, checkRename, isIno, newFileContent } from './project/fileNames';
-import type { ExampleSketch } from './project/examples';
+import type { CircuitTemplate, ExampleSketch } from './project/examples';
 import ArduinoToolbar from './features/editor/ArduinoToolbar';
 import LoadDialog from './features/workspace/LoadDialog';
 import { useArduinoStore } from './store/arduinoStore';
@@ -228,6 +228,19 @@ export default function App() {
     setStatusMessage(`Loaded the ${example.name} example: ${example.description}`);
   }, [openFile]);
 
+  const loadTemplate = useCallback((template: CircuitTemplate) => {
+    if (!window.confirm(`Load the "${template.name}" circuit template? This replaces the current circuit and main sketch.`)) return;
+    const project = useProjectStore.getState();
+    project.applyCircuitSnapshot(template.parts, template.wires);
+    const main = project.files.find((f) => f.id === project.mainFileId);
+    if (main) project.setFileContent(main.id, template.code);
+    project.setName(template.name);
+    setActiveView('simulation');
+    setHelpDialog(null);
+    setStatusMessage(`Loaded template: ${template.name}`);
+    window.dispatchEvent(new CustomEvent('simuide-reset-view'));
+  }, []);
+
   const selectLibPart = useCallback((type: string) => {
     setPlaceType(type);
     setActiveTool('place');
@@ -404,7 +417,7 @@ export default function App() {
         />
       </div>
 
-      {helpDialog === 'examples' && <ExamplesDialog onPick={loadExample} onClose={() => setHelpDialog(null)} darkMode={darkMode} />}
+      {helpDialog === 'examples' && <ExamplesDialog onPick={loadExample} onPickTemplate={loadTemplate} onClose={() => setHelpDialog(null)} darkMode={darkMode} />}
       {helpDialog === 'about' && <AboutDialog onClose={() => setHelpDialog(null)} darkMode={darkMode} />}
 
       <LoadDialog
