@@ -11,6 +11,9 @@ import analogHex from './__fixtures__/analog_serial.hex?raw';
 import servoHex from './__fixtures__/servo_pos.hex?raw';
 import toneHex from './__fixtures__/tone_pin8.hex?raw';
 import fadeHex from './__fixtures__/fade_quarter.hex?raw';
+import ultrasonicHex from './__fixtures__/ultrasonic.hex?raw';
+import { levelBefore, measure } from './logicCapture';
+import { CPU_HZ } from './avr';
 
 const FPS = 60;
 function runFor(engine: SimEngine, seconds: number): SimView {
@@ -117,5 +120,46 @@ describe('firmware', () => {
     expect(sawPower).toBe(true);
     expect(sawTx).toBe(true);
     expect(seenL).toEqual(new Set([false, true]));
+  });
+});
+
+describe('logic capture', () => {
+  it.each([
+    { name: 'PWM', hex: fadeHex, pin: '9', seconds: 0.1, hz: 490.2, duty: 0.25 },
+    { name: 'tone()', hex: toneHex, pin: '8', seconds: 0.1, hz: 1000, duty: 0.5 },
+    { name: 'a blink', hex: blinkHex, pin: '13', seconds: 0.3, hz: 5, duty: 0.5 },
+  ])('measures $name from a real sketch', ({ hex, pin, seconds, hz, duty }) => {
+    const engine = new SimEngine([part('arduino-uno')], [], hex);
+    runFor(engine, seconds);
+    const m = measure(engine.logic.trace(pin)!, engine.logic.now)!;
+    expect(Math.abs(m.hz / hz - 1)).toBeLessThan(0.01);
+    expect(m.duty).toBeCloseTo(duty, 2);
+  });
+
+  it('follows a button on an input pin, without a false dip when its pull-up turns on', () => {
+    const uno = part('arduino-uno'), btn = part('pushbutton');
+    const engine = new SimEngine([uno, btn], [wire(uno, '2', btn, '1.l'), wire(btn, '2.l', uno, 'GND.1')], buttonHex);
+    const trace = engine.logic.trace('2')!;
+    runFor(engine, 0.1);
+    expect(trace).toMatchObject({ count: 1, high: true });
+    engine.setInput(btn.id, 1);
+    expect(trace).toMatchObject({ count: 2, high: false });
+    runFor(engine, 0.1);
+    engine.setInput(btn.id, 0);
+    expect(trace).toMatchObject({ count: 3, high: true });
+  });
+
+  it('times an ultrasonic echo that is much shorter than a frame', () => {
+    const uno = part('arduino-uno'), sonar = part('hcsr04', { distance: '20' });
+    const wires = [
+      wire(uno, '5V', sonar, 'VCC'), wire(uno, 'GND.1', sonar, 'GND'),
+      wire(uno, '9', sonar, 'TRIG'), wire(uno, '10', sonar, 'ECHO'),
+    ];
+    const engine = new SimEngine([uno, sonar], wires, ultrasonicHex);
+    runFor(engine, 0.1);
+    const echo = engine.logic.trace('10')!;
+    const rise = [...Array(echo.count).keys()].find((i) => !levelBefore(echo, i))!;
+    const micros = ((echo.at(rise + 1) - echo.at(rise)) / CPU_HZ) * 1e6;
+    expect(Math.abs(micros - 20 * 58)).toBeLessThan(10);
   });
 });

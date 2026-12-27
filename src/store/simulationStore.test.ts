@@ -43,6 +43,25 @@ describe('serial log in the simulation store', () => {
     expect(sim().serialLog.map((e) => [e.type, e.text])).toEqual([['sent', '21 °C'], ['output', '21 °C\n']]);
   });
 
+  it('keeps the pin history after a stop and starts afresh on the next run', () => {
+    sim().start(blinkHex);
+    frames(8);
+    sim().stop();
+    const first = sim().logic!;
+    const kept = first.trace('13')!.count;
+    expect(kept).toBeGreaterThan(1);
+    sim().start(blinkHex);
+    expect(sim().logic).not.toBe(first);
+    frames(8);
+    expect(first.trace('13')!.count).toBe(kept);
+
+    sim().clearLogic();
+    expect(sim().logic!.trace('13')!.count).toBe(0);
+    sim().stop();
+    sim().clearLogic();
+    expect(sim().logic).toBeNull();
+  });
+
   it('does nothing when no simulation is running', () => {
     sim().clearSerial();
     sim().sendSerial('hello', '\n');

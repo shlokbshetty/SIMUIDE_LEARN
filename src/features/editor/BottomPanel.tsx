@@ -6,15 +6,22 @@ import {
   Trash2,
   AlertCircle,
   CheckCircle2,
+  ZoomIn, ZoomOut,
 } from "lucide-react";
 import { useSimulationStore } from "../../store/simulationStore";
+import { UNO_DIGITAL } from "../../sim/parts";
 import { BAUD_RATES } from "../../sim/serial";
+import type { LogicCapture } from "../../sim/logicCapture";
 import { extractPlotSeries } from "./serialPlotter";
 import {
-  ALL_LOGIC_CHANNELS,
-  buildStepWavePoints,
+  buildLogicPath,
+  cyclesOfMs,
   DEFAULT_LOGIC_CHANNELS,
-  formatDutyPct,
+  DEFAULT_TIMEBASE_MS,
+  describeTrace,
+  formatTimebase,
+  stepTimebase,
+  viewEnd,
 } from "./logicAnalyzer";
 
 type PanelTab = "problems" | "output" | "serial" | "plotter" | "logic";
@@ -364,34 +371,56 @@ function SerialPlotterTab({ dm }: { dm: boolean }) {
   );
 }
 
-function LogicAnalyzerTab({ dm }: { dm: boolean }) {
-  const { logicSamples, clearLogicSamples, isRunning } = useSimulationStore();
-  const [channels, setChannels] = useState<string[]>(DEFAULT_LOGIC_CHANNELS);
-  const [paused, setPaused] = useState(false);
-  const [frozen, setFrozen] = useState(logicSamples);
+/** Grid lines that split the visible time into ten. */
+const DIVISIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
-  const source = paused ? frozen : logicSamples;
+function LogicAnalyzerTab({ dm }: { dm: boolean }) {
+  const { logic, clearLogic } = useSimulationStore();
+  const [channels, setChannels] = useState<string[]>(DEFAULT_LOGIC_CHANNELS);
+  const [timebase, setTimebase] = useState(DEFAULT_TIMEBASE_MS);
+  const [paused, setPaused] = useState(false);
+  const [frozen, setFrozen] = useState<LogicCapture | null>(null);
+
+  const source = paused ? frozen : logic;
+  const traces = channels.flatMap((pin) => {
+    const trace = source?.trace(pin);
+    return trace ? [{ pin, trace }] : [];
+  });
+  const span = cyclesOfMs(timebase);
+  const end = source ? viewEnd(traces.map((t) => t.trace), source.now, span) : 0;
   const controlBg = dm ? "#1f232a" : "#fcfcfa";
   const borderCol = dm ? "rgba(255,255,255,0.1)" : "#e1e3e2";
   const textCol = dm ? "#e2e8f0" : "#191e25";
   const mutedCol = dm ? "#94a3b8" : "#64748b";
   const rowBg = dm ? "rgba(255,255,255,0.03)" : "#f8fafc";
+  const gridCol = dm ? "rgba(255,255,255,0.08)" : "#e5e7eb";
 
   const toggleChannel = (pin: string) => {
     setChannels((prev) => (prev.includes(pin) ? prev.filter((c) => c !== pin) : [...prev, pin].sort((a, b) => Number(a) - Number(b))));
   };
 
   const togglePause = () => {
-    setPaused((prev) => {
-      if (!prev) setFrozen(logicSamples);
-      return !prev;
-    });
+    setFrozen(paused ? null : logic?.snapshot() ?? null);
+    setPaused(!paused);
   };
+
+  const zoomButton = (label: string, direction: -1 | 1, Icon: typeof ZoomIn) => (
+    <button
+      onClick={() => setTimebase(stepTimebase(timebase, direction))}
+      disabled={stepTimebase(timebase, direction) === timebase}
+      aria-label={label}
+      title={label}
+      className={`p-1 rounded disabled:opacity-40 ${dm ? "hover:bg-white/10" : "hover:bg-[#eef0ef]"}`}
+      style={{ color: textCol }}
+    >
+      <Icon size={12} />
+    </button>
+  );
 
   const traceColors = ["#c84b14", "#2563eb", "#16a34a", "#9333ea", "#ca8a04", "#0891b2"];
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden">
+    <div className="flex flex-col flex-1 overflow-hidden" style={{ scrollbarColor: `${mutedCol} transparent` }}>
       <div
         className="flex items-center gap-1.5 px-3 py-1.5 flex-shrink-0 overflow-x-auto"
         style={{ borderBottom: `1px solid ${borderCol}`, background: controlBg }}
@@ -404,7 +433,14 @@ function LogicAnalyzerTab({ dm }: { dm: boolean }) {
           {paused ? <Play size={11} /> : <Pause size={11} />}
           {paused ? "Resume" : "Pause"}
         </button>
-        {ALL_LOGIC_CHANNELS.map((pin) => {
+        <div className="flex items-center shrink-0 rounded border" style={{ borderColor: borderCol }}>
+          {zoomButton("Show more time", 1, ZoomOut)}
+          <span className="font-mono text-[10.5px] w-[46px] text-center whitespace-nowrap" style={{ color: textCol }} title="Time shown">
+            {formatTimebase(timebase)}
+          </span>
+          {zoomButton("Show less time", -1, ZoomIn)}
+        </div>
+        {UNO_DIGITAL.map((pin) => {
           const on = channels.includes(pin);
           return (
             <button
@@ -424,7 +460,7 @@ function LogicAnalyzerTab({ dm }: { dm: boolean }) {
         })}
         <div className="flex-1" />
         <button
-          onClick={() => { clearLogicSamples(); setFrozen([]); }}
+          onClick={() => { clearLogic(); setFrozen(null); }}
           className={`flex items-center gap-1 px-2 py-0.5 rounded whitespace-nowrap ${dm ? "hover:bg-white/10" : "hover:bg-[#eef0ef]"}`}
           style={{ fontSize: "11px", color: mutedCol }}
           title="Clear"
@@ -435,24 +471,24 @@ function LogicAnalyzerTab({ dm }: { dm: boolean }) {
       <div className="flex-1 overflow-y-auto px-3 py-1.5 space-y-1.5">
         {channels.length === 0 ? (
           <div className="py-6 text-center text-[12px]" style={{ color: mutedCol }}>Select one or more digital pins above to inspect waveforms.</div>
-        ) : source.length === 0 ? (
+        ) : !source ? (
           <div className="py-6 text-center text-[12px]" style={{ color: mutedCol }}>
-            {isRunning ? "Capturing digital pin states…" : "Start the simulation to capture digital pin waveforms and PWM duty cycles."}
+            {paused ? "Paused. Resume to see the latest pin activity." : "Start the simulation to capture digital pin waveforms, frequencies and duty cycles."}
           </div>
         ) : (
-          channels.map((pin, idx) => {
-            const values = source.map((s) => Boolean(s[pin]?.high));
-            const latest = source[source.length - 1]?.[pin];
+          traces.map(({ pin, trace }, idx) => {
             const color = traceColors[idx % traceColors.length];
-            const pts = buildStepWavePoints(values, 560, 22);
             return (
               <div key={pin} className="flex items-center gap-2 px-2 py-1 rounded" style={{ background: rowBg, border: `1px solid ${borderCol}` }}>
                 <span className="font-mono text-[11px] font-semibold w-[36px] shrink-0" style={{ color }}>D{pin}</span>
                 <svg viewBox="0 0 560 22" className="flex-1 h-[22px]" preserveAspectRatio="none" role="img" aria-label={`Waveform for pin D${pin}`}>
-                  <polyline fill="none" stroke={color} strokeWidth="2" points={pts} vectorEffect="non-scaling-stroke" />
+                  {DIVISIONS.map((n) => (
+                    <line key={n} x1={n * 56} x2={n * 56} y1="0" y2="22" stroke={gridCol} strokeWidth="1" vectorEffect="non-scaling-stroke" />
+                  ))}
+                  <path fill="none" stroke={color} strokeWidth="1.5" d={buildLogicPath(trace, end - span, end, 560, 22)} vectorEffect="non-scaling-stroke" />
                 </svg>
-                <span className="font-mono text-[10.5px] w-[82px] text-right shrink-0" style={{ color: mutedCol }}>
-                  {latest?.high ? "HIGH" : "LOW"} · {formatDutyPct(latest?.duty ?? 0)}
+                <span className="font-mono text-[10.5px] w-[104px] text-right shrink-0" style={{ color: mutedCol }}>
+                  {describeTrace(trace, source.now)}
                 </span>
               </div>
             );

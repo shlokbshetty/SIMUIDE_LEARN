@@ -1,10 +1,11 @@
 import { create } from 'zustand';
 import { EMPTY_VIEW, SimEngine, FRAME_CYCLES, type Diagnostic, type SimView } from '../sim/engine';
 import { CPU_HZ } from '../sim/avr';
+import type { LogicCapture } from '../sim/logicCapture';
 import { nearestBaud } from '../sim/serial';
 import { useProjectStore } from '../project/projectStore';
+import type { PinRef } from '../project/types';
 import { appendOutput, appendSent, type SerialEntry } from './serialLog';
-import { appendLogicSample, type LogicSample } from '../features/editor/logicAnalyzer';
 
 /** Most simulated time per tick, so a throttled or slow tab can't freeze the page. */
 const MAX_STEP_SECONDS = 0.25;
@@ -12,7 +13,8 @@ const MAX_STEP_SECONDS = 0.25;
 interface SimulationState {
   isRunning: boolean;
   serialLog: SerialEntry[];
-  logicSamples: LogicSample[];
+  /** Pin history of the current or last run. It grows in place; `view` changes with every frame. */
+  logic: LogicCapture | null;
   /** Speed chosen in the Serial Monitor. */
   monitorBaud: number;
   /** Speed the running sketch uses, or null if it has not started Serial. */
@@ -25,10 +27,11 @@ interface SimulationState {
   stop: () => void;
   setInput: (partId: string, value: number, channel?: string) => void;
   probePin: (partId: string, pin: string) => { voltage: number; floating: boolean } | null;
+  probeContinuity: (a: PinRef, b: PinRef) => boolean;
   setMonitorBaud: (baud: number) => void;
   sendSerial: (text: string, lineEnding: string) => void;
   clearSerial: () => void;
-  clearLogicSamples: () => void;
+  clearLogic: () => void;
 }
 
 let engine: SimEngine | null = null;
@@ -43,7 +46,7 @@ const mergeProblems = (a: Diagnostic[], b: Diagnostic[]) => {
 export const useSimulationStore = create<SimulationState>((set, get) => ({
   isRunning: false,
   serialLog: [],
-  logicSamples: [],
+  logic: null,
   monitorBaud: 9600,
   sketchBaud: null,
   view: EMPTY_VIEW,
@@ -75,10 +78,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       const seconds = last === null ? 1 / 60 : Math.min((now - last) / 1000, MAX_STEP_SECONDS);
       last = now;
       const view = e.step(Math.max(1, Math.round(seconds * CPU_HZ)) || FRAME_CYCLES);
-      const update: Partial<SimulationState> = {
-        view,
-        logicSamples: appendLogicSample(get().logicSamples, view.pins),
-      };
+      const update: Partial<SimulationState> = { view };
       if (pending.length > 0) {
         // Streaming: a multi-byte character can be split between frames.
         const text = decoder.decode(new Uint8Array(pending), { stream: true });
@@ -95,7 +95,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       set(update);
       frame = requestAnimationFrame(tick);
     };
-    set({ isRunning: true, serialLog: [], logicSamples: [], sketchBaud: null, view: EMPTY_VIEW });
+    set({ isRunning: true, serialLog: [], logic: e.logic, sketchBaud: null, view: EMPTY_VIEW });
     frame = requestAnimationFrame(tick);
   },
 
@@ -112,6 +112,8 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
 
   probePin: (partId, pin) => engine?.probeNetVoltage(partId, pin) ?? null,
 
+  probeContinuity: (a, b) => engine?.hasContinuity(a, b) ?? false,
+
   setMonitorBaud: (baud) => {
     set({ monitorBaud: baud });
     engine?.setMonitorBaud(baud);
@@ -124,5 +126,8 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   },
 
   clearSerial: () => set({ serialLog: [] }),
-  clearLogicSamples: () => set({ logicSamples: [] }),
+  clearLogic: () => {
+    if (engine) engine.logic.clear();
+    else set({ logic: null });
+  },
 }));

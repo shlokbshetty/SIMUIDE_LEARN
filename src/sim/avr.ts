@@ -75,6 +75,10 @@ export class Atmega328p {
   onSerial?: (char: string) => void;
   onPinEdge?: PinEdgeListener;
   onPinMode?: PinModeListener;
+  /** The logic level on a pin, whether the sketch or the circuit drives it. */
+  onPinLevel?: PinEdgeListener;
+  private readonly inputs = new Map<string, boolean>();
+  private readonly levels = new Map<string, boolean>();
 
   constructor(hex: string) {
     this.cpu.progMem.set(new Uint16Array(parseHex(hex).buffer));
@@ -109,6 +113,8 @@ export class Atmega328p {
         const isHigh = now === 'high';
         if (isHigh !== wasHigh) this.onPinEdge?.(pin, isHigh, this.cpu.cycles);
         this.onPinMode?.(pin, now, before, this.cpu.cycles);
+        // After onPinMode, which can bring a new pull-up's level in.
+        this.updateLevel(pin);
       });
     }
   }
@@ -211,7 +217,18 @@ export class Atmega328p {
   /** Drive an input pin from the circuit. */
   setInput(pin: string, high: boolean): void {
     const m = UNO_PORT_MAP[pin];
-    if (m) this.ports[m.port].setPin(m.bit, high);
+    if (!m) return;
+    this.ports[m.port].setPin(m.bit, high);
+    this.inputs.set(pin, high);
+    this.updateLevel(pin);
+  }
+
+  private updateLevel(pin: string): void {
+    const mode = this.mode(pin);
+    const high = mode === 'high' || (mode !== 'low' && (this.inputs.get(pin) ?? false));
+    if (high === (this.levels.get(pin) ?? false)) return;
+    this.levels.set(pin, high);
+    this.onPinLevel?.(pin, high, this.cpu.cycles);
   }
 
   /** Set the voltage an analog pin (A0–A5) sees, in volts. */
