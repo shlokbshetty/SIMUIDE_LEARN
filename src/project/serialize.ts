@@ -1,5 +1,6 @@
-import type { Part, Project, SketchFile, Wire } from './types';
+import type { Part, Point, Project, SketchFile, Wire } from './types';
 import { newId } from './ids';
+import { withBends } from './wires';
 import { BLINK_SKETCH } from './starter';
 
 /** Marks a SimuIDE project file. */
@@ -61,6 +62,9 @@ const num = (v: unknown, fallback = 0): number => {
 const attrsOf = (v: unknown): Record<string, string> =>
   isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, val]) => [k, str(val)])) : {};
 
+const bendsOf = (v: unknown): Point[] =>
+  (Array.isArray(v) ? v : []).flatMap((b) => (isObj(b) && Number.isFinite(b.x) && Number.isFinite(b.y) ? [{ x: b.x as number, y: b.y as number }] : []));
+
 /**
  * Read any project SimuIDE has saved: the current format, the old canvas JSON
  * ({components, wires}) and old cloud documents ({components, connections, code}).
@@ -94,12 +98,12 @@ function readCurrent(raw: Obj): LoadResult {
   });
   const wires = raw.wires.map((w, i) => {
     if (!isObj(w) || !isObj(w.from) || !isObj(w.to)) throw new ProjectFormatError(`Wire ${i + 1} is malformed.`);
-    return {
+    return withBends({
       id: str(w.id) || newId(),
       from: { partId: str(w.from.partId), pin: str(w.from.pin) },
       to: { partId: str(w.to.partId), pin: str(w.to.pin) },
       color: str(w.color, '#1b9e1b'),
-    } satisfies Wire;
+    }, bendsOf(w.bends));
   });
   const files = raw.files.map((f, i) => {
     if (!isObj(f) || typeof f.name !== 'string') throw new ProjectFormatError(`File ${i + 1} is malformed.`);

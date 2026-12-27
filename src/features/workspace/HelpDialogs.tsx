@@ -8,7 +8,7 @@ interface DialogProps {
   children: ReactNode;
 }
 
-function Dialog({ title, onClose, darkMode, children }: DialogProps) {
+export function Dialog({ title, onClose, darkMode, children }: DialogProps) {
   // Kept in a ref so the listener stays put: other Escape handlers can re-render the app before this one runs.
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; });

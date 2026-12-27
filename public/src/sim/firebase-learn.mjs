@@ -1,3 +1,5 @@
+import { fromCloudProgress, toCloudProgress } from "../../curriculum/preview/progress.mjs";
+
 const FIREBASE_CDN = "https://www.gstatic.com/firebasejs/11.4.0";
 
 let state = { configured: false, app: null, auth: null, db: null, mods: null, user: null };
@@ -148,27 +150,19 @@ export async function loadLearnProgressFromFirestore(uid) {
   if (!s.configured || !uid) return null;
   const { fsMod } = s.mods;
   const snap = await fsMod.getDoc(fsMod.doc(s.db, "users", uid, "learnProgress", "summary"));
-  return snap.exists() ? snap.data() : null;
+  return snap.exists() ? fromCloudProgress(snap.data()) : null;
 }
 
 export async function saveLearnProgressToFirestore(uid, store) {
   const s = await initFirebaseLearn();
   if (!s.configured || !uid) return;
   const { fsMod } = s.mods;
+  const progress = toCloudProgress(store);
   await fsMod.setDoc(
     fsMod.doc(s.db, "users", uid, "learnProgress", "summary"),
-    {
-      completedLabs: store.completedLabs || [],
-      lastLessonId: store.lastLessonId || "m1-l1-blink-external-led",
-      stepDoneByLesson: store.stepDoneByLesson || {},
-      calcByLesson: store.calcByLesson || {},
-      measureByLesson: store.measureByLesson || {},
-      explainByLesson: store.explainByLesson || {},
-      codeByKey: store.codeByKey || {},
-      practiceByLesson: store.practiceByLesson || {},
-      updatedAt: fsMod.serverTimestamp(),
-    },
-    { merge: true }
+    { ...progress, updatedAt: fsMod.serverTimestamp() },
+    // Unlike `merge: true`, this replaces each map, so what was reset doesn't come back.
+    { mergeFields: [...Object.keys(progress), "updatedAt"] }
   );
   await fsMod.setDoc(
     fsMod.doc(s.db, "users", uid),

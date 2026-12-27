@@ -957,6 +957,18 @@
       border-bottom: 1px solid var(--border);
       background: #fcfcfa;
     }
+    .backup-message { margin: 0; padding: 8px 22px; font-size: 13px; color: var(--ink); background: var(--accent-soft); }
+    .backup-message.is-error { color: var(--danger); background: var(--danger-soft); }
+    .course-certificates {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+      padding: 8px 22px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .course-certificates a { color: var(--accent); font-weight: 700; }
     .course-filters {
       display: flex;
       align-items: center;
@@ -1656,12 +1668,17 @@
             <input type="checkbox" id="teacherModeToggle" />
             <span>Teacher mode (unlock all)</span>
           </label>
+          <button class="btn btn-sm" id="exportProgressBtn" type="button">Export progress</button>
+          <button class="btn btn-sm" id="importProgressBtn" type="button">Import progress</button>
+          <input id="importProgressInput" type="file" accept=".json,application/json" hidden />
           <button class="btn btn-sm" id="resetProgressBtn" type="button">Reset progress</button>
           <button class="btn btn-accent btn-sm" id="resumeLabBtn" type="button">Resume latest</button>
           <button class="btn btn-sm" id="closeCourseMapBtn" type="button">Close</button>
         </div>
       </div>
+      <p class="backup-message" id="backupMessage" role="status" hidden></p>
       <div class="course-toolbar" id="courseMapToolbar"></div>
+      <div class="course-certificates" id="courseCertificates"></div>
       <div class="modal-body" id="courseMapBody"></div>
     </div>
   </div>
@@ -1789,6 +1806,11 @@
         // Problem → highest hint level given for it in this visit.
         hintLevels: {},
         faultPlanted: false,
+        /** The learner's own work while the fault is on the canvas. */
+        beforeFault: null,
+        /** Code being repaired, kept apart from the learner's own. */
+        faultCode: {},
+        canvasAsSaved: "",
         execState: "Ready",
         codeStale: false,
         diagnostics: [],
@@ -2020,7 +2042,7 @@
       function persistStepDone(lessonId) {
         store.stepDoneByLesson[lessonId] = [...state.completedSteps];
         if (STEP_DEFS.every((s) => state.completedSteps.has(s.key))) {
-          if (!store.completedLabs.includes(lessonId)) store.completedLabs.push(lessonId);
+          SimuEngine.markLessonComplete(store, lessonId);
         }
         SimuEngine.saveProgressStore(store);
       }
@@ -2051,16 +2073,16 @@
       populateLessonSelect();
 
       const COURSE_MAP_MODULES = {
-        0: { title: "Circuits Without Code", sub: "Breadboard strips, closed loops, polarity, and Ohm's law.", track: "basics", label: "Basics" },
-        1: { title: "First Firmware & Outputs", sub: "Digital pins, timing delays, traffic state, and pin arrays.", track: "basics", label: "Basics" },
-        2: { title: "Digital Input & Debounce", sub: "Pull-up inputs, edge detection with millis(), and Serial.", track: "io", label: "Input & I/O" },
-        3: { title: "Analog ADC & PWM", sub: "10-bit voltage reads, RGB mixing, and LDR hysteresis.", track: "io", label: "Analog" },
-        4: { title: "Sound & Motion", sub: "Square-wave tones, servo PWM pulses, and ultrasonic echo.", track: "io", label: "Actuators" },
-        5: { title: "Sensors & Displays", sub: "Single-wire DHT22, I2C LCD1602, and SSD1306 OLED buffers.", track: "io", label: "Displays" },
-        6: { title: "Integrated Systems", sub: "PIR alarm, matrix keypad lock, and relay gas threshold.", track: "io", label: "Systems" },
-        7: { title: "Under the Hood (AVR)", sub: "DDRB/PORTB registers, Timer1 interrupts, and sbi/cbi ASM.", track: "sys", label: "Bare-Metal" },
-        8: { title: "ESP32 Hardware Basics", sub: "3.3V GPIO limits, resistive dividers, and 12-bit LEDC PWM.", track: "sys", label: "ESP32" },
-        9: { title: "Connected IoT Devices", sub: "SoftAP HTTP server, camera doorbell, and MQTT telemetry.", track: "sys", label: "IoT Cloud" }
+        0: { sub: "Breadboard strips, closed loops, polarity, and Ohm's law.", track: "basics", label: "Basics" },
+        1: { sub: "Digital pins, timing delays, traffic state, and pin arrays.", track: "basics", label: "Basics" },
+        2: { sub: "Pull-up inputs, edge detection with millis(), and Serial.", track: "io", label: "Input & I/O" },
+        3: { sub: "10-bit voltage reads, RGB mixing, and LDR hysteresis.", track: "io", label: "Analog" },
+        4: { sub: "Square-wave tones, servo PWM pulses, and ultrasonic echo.", track: "io", label: "Actuators" },
+        5: { sub: "Single-wire DHT22, I2C LCD1602, and SSD1306 OLED buffers.", track: "io", label: "Displays" },
+        6: { sub: "PIR alarm, matrix keypad lock, and relay gas threshold.", track: "io", label: "Systems" },
+        7: { sub: "DDRB/PORTB registers, Timer1 interrupts, and sbi/cbi ASM.", track: "sys", label: "Bare-Metal" },
+        8: { sub: "3.3V GPIO limits, resistive dividers, and 12-bit LEDC PWM.", track: "sys", label: "ESP32" },
+        9: { sub: "SoftAP HTTP server, camera doorbell, and MQTT telemetry.", track: "sys", label: "IoT Cloud" }
       };
 
       const COURSE_FILTERS = [
@@ -2266,13 +2288,20 @@
           });
         }
 
+        document.getElementById("courseCertificates").innerHTML = "<strong>Certificates</strong>" + SimuEngine.CERTIFICATES.map(({ id, level }) => {
+          const { earned, done, total } = SimuEngine.certificateStatus(id, data.lessons, store);
+          return earned
+            ? `<a href="./certificate.html?for=${id}" target="_blank" rel="noopener">${escapeHtml(level)}: view</a>`
+            : `<span>${escapeHtml(level)}: ${done}/${total}</span>`;
+        }).join("");
+
         el.courseMapBody.innerHTML = "";
         const currentId = currentLesson().id;
         const upNext = recommendation();
         for (let m = 0; m <= 9; m++) {
           const mLessons = data.lessons.filter((l) => l.module === m && activeFilter.test(m, l));
           if (mLessons.length === 0) continue;
-          const meta = COURSE_MAP_MODULES[m] || { title: `Module ${m}`, sub: "", track: "basics", label: "Module" };
+          const meta = COURSE_MAP_MODULES[m] || { sub: "", track: "basics", label: "Module" };
           const tInfo = getTrackInfo(mLessons[0]);
           const mDone = mLessons.filter((l) => SimuEngine.getLessonStatus(l, data.lessons, store) === "done").length;
           const mPct = Math.round((mDone / mLessons.length) * 100);
@@ -2286,7 +2315,7 @@
                 <div class="module-thumb"></div>
                 <div class="module-copy">
                   <span class="module-eyebrow" style="display:inline-flex;align-items:center;gap:6px;">${renderBarsHtml(tInfo.level)} Module ${m} · ${escapeHtml(tInfo.label)}</span>
-                  <h3 class="module-title">${escapeHtml(meta.title)}</h3>
+                  <h3 class="module-title">${escapeHtml(SimuEngine.MODULE_TITLES[m] || `Module ${m}`)}</h3>
                   <p class="module-sub">${escapeHtml(meta.sub)}</p>
                 </div>
               </div>
@@ -2367,6 +2396,46 @@
         }
       }
 
+      function canvasSnapshot(lessonId) {
+        return JSON.parse(JSON.stringify({
+          wires: state.userWires[lessonId] || [],
+          positions: state.partPositions[lessonId] || {},
+          rotations: state.partRotations[lessonId] || {},
+          attrs: state.partAttrOverrides[lessonId] || {}
+        }));
+      }
+
+      function showCanvasSnapshot(lessonId, canvas) {
+        state.userWires[lessonId] = canvas.wires;
+        state.partPositions[lessonId] = canvas.positions;
+        state.partRotations[lessonId] = canvas.rotations;
+        state.partAttrOverrides[lessonId] = canvas.attrs;
+      }
+
+      /** Put the learner's own canvas back, or the lesson's starting one. */
+      function restoreCanvas(lesson) {
+        const saved = SimuEngine.savedCanvas(store, lesson);
+        if (saved) showCanvasSnapshot(lesson.id, saved);
+        else {
+          for (const kept of [state.userWires, state.partPositions, state.partRotations, state.partAttrOverrides]) delete kept[lesson.id];
+          initLessonWires(lesson);
+        }
+        state.canvasAsSaved = JSON.stringify(canvasSnapshot(lesson.id));
+      }
+
+      /** Runs after anything that can change the canvas, and stores it only if it did. */
+      function saveCanvas() {
+        // The planted fault is an exercise, not the learner's circuit.
+        if (state.beforeFault) return;
+        const lesson = currentLesson();
+        const canvas = canvasSnapshot(lesson.id);
+        const json = JSON.stringify(canvas);
+        if (json === state.canvasAsSaved) return;
+        state.canvasAsSaved = json;
+        SimuEngine.saveCanvas(store, lesson.id, canvas);
+        SimuEngine.saveProgressStore(store);
+      }
+
       function pushUndoSnapshot() {
         const lesson = currentLesson();
         state.undoStack.push({
@@ -2442,12 +2511,13 @@
         thought.removeAttribute("phase");
         stopTutorial(false);
         stopSimulation();
+        leaveFault();
         state.lessonIndex = Math.max(0, Math.min(data.lessons.length - 1, idx));
         const lesson = currentLesson();
         store.lastLessonId = lesson.id;
         SimuEngine.saveProgressStore(store);
 
-        initLessonWires(lesson);
+        restoreCanvas(lesson);
         el.select.value = String(state.lessonIndex);
         state.activeStep = "theory";
         state.rightMode = lesson.rightPane.defaultMode || "canvas";
@@ -2606,8 +2676,10 @@
       }
 
       function openStep(key) {
+        const leftFault = key !== "fixFault" && leaveFault();
         state.activeStep = key;
         if (key === "fixFault" && !state.faultPlanted) loadFaultIntoCanvas();
+        if (leftFault) { renderCanvas(); renderCodeWindow(currentLesson()); }
         renderStepperAndBody();
       }
 
@@ -3201,6 +3273,7 @@
           if (!dragState.moved) state.undoStack.pop();
           dragState.wrap.classList.remove("is-dragging");
           dragState = null;
+          saveCanvas();
         }
       }
       window.addEventListener("pointerup", stopDragOrPan);
@@ -3527,6 +3600,7 @@
       function renderCanvas() {
         const lesson = currentLesson();
         initLessonWires(lesson);
+        saveCanvas();
         const { parts } = getCurrentPartsAndWires(lesson);
 
         el.faultToggleBtn.textContent = state.faultPlanted ? "Reload clean" : "Load fault";
@@ -4095,7 +4169,7 @@
 
         const variant = lesson.rightPane.code.variants[state.activeLang];
         const editKey = `${lesson.id}::${state.activeLang}`;
-        const saved = store.codeByKey[editKey];
+        const saved = state.faultCode[editKey] ?? store.codeByKey[editKey];
         const codeText = saved !== undefined ? saved : (lesson.starterCode || variant.starterCode);
 
         el.codeEditor.value = codeText;
@@ -4459,15 +4533,50 @@
         }
       }
 
+      /** Remember the open sketch. `undefined` goes back to the starter code. */
+      function keepCode(code) {
+        const editKey = `${currentLesson().id}::${state.activeLang}`;
+        const codes = state.beforeFault ? state.faultCode : store.codeByKey;
+        if (code === undefined) delete codes[editKey];
+        else codes[editKey] = code;
+        if (!state.beforeFault) SimuEngine.saveProgressStore(store);
+      }
+
+      /** Bring back the learner's wires and code. True if a fault had replaced them. */
+      function leaveFault() {
+        const before = state.beforeFault;
+        if (!before) return false;
+        const lesson = currentLesson();
+        const repaired = !state.faultPlanted;
+        state.beforeFault = null;
+        state.faultPlanted = false;
+        stopSimulation();
+        // Someone who came here with nothing of their own keeps the circuit they repaired.
+        if (!repaired || before.canvas.wires.length > 0) {
+          showCanvasSnapshot(lesson.id, before.canvas);
+          state.undoStack = before.undoStack;
+          state.redoStack = before.redoStack;
+        }
+        if (repaired) store.codeByKey = { ...state.faultCode, ...store.codeByKey };
+        state.faultCode = {};
+        state.selectedWireIdx = null;
+        SimuEngine.saveProgressStore(store);
+        saveCanvas();
+        return true;
+      }
+
       function loadFaultIntoCanvas() {
         const lesson = currentLesson();
-        pushUndoSnapshot();
+        if (!state.beforeFault) {
+          state.beforeFault = { canvas: canvasSnapshot(lesson.id), undoStack: state.undoStack, redoStack: state.redoStack };
+          state.undoStack = [];
+          state.redoStack = [];
+        } else pushUndoSnapshot();
         state.faultPlanted = true;
         state.userWires[lesson.id] = (lesson.faultDiagram?.connections || lesson.rightPane.canvas.faultDiagram.connections || []).map((c) => [...c]);
         if (lesson.faultCode) {
           const editKey = `${lesson.id}::${state.activeLang}`;
-          store.codeByKey[editKey] = lesson.faultCode;
-          SimuEngine.saveProgressStore(store);
+          state.faultCode[editKey] = lesson.faultCode;
           el.codeEditor.value = lesson.faultCode;
           syncHighlightAndGutter(lesson.faultCode);
           state.codeStale = true;
@@ -4495,19 +4604,98 @@
       });
       el.closeCourseMapBtn.addEventListener("click", () => { el.courseMapModal.classList.remove("is-open"); el.courseMapModal.setAttribute("aria-hidden", "true"); });
       document.getElementById("resetProgressBtn")?.addEventListener("click", () => {
-        localStorage.removeItem("simuide.learn.v1");
-        store = SimuEngine.loadProgressStore();
-        state.userWires = {};
-        state.partPositions = {};
-        renderCourseMap();
+        if (!window.confirm("Reset all progress? This clears your completed lessons, wires, code and answers. Export a backup first if you may want them back.")) return;
+        store = SimuEngine.normalizeProgress({ teacherMode: store.teacherMode });
+        SimuEngine.saveProgressStore(store);
+        showProgress();
+        syncProgressNow({ reset: true });
+        setBackupMessage("Progress reset.");
+      });
+      /** Show a store that was replaced as a whole. */
+      function showProgress() {
+        state.beforeFault = null;
+        state.faultPlanted = false;
+        state.faultCode = {};
         loadLesson(state.lessonIndex);
-      });
-      // Progress from the student's other devices has arrived.
-      window.addEventListener("simuide-progress-synced", () => {
-        store = SimuEngine.loadProgressStore();
-        for (const step of store.stepDoneByLesson[currentLesson().id] || []) state.completedSteps.add(step);
+        renderCourseMap();
+      }
+
+      /** Ask the account script below to update the cloud copy. */
+      function syncProgressNow(detail = {}) {
+        window.dispatchEvent(new CustomEvent("simuide-learn-sync", { detail }));
+      }
+
+      // The cloud copy was merged into the stored progress. Without this, the next save would undo that.
+      window.addEventListener("simuide-learn-merged", () => {
+        const before = JSON.stringify(store.canvasByLesson[currentLesson().id]);
+        const { lastLessonId } = store;
+        store = { ...SimuEngine.loadProgressStore(), lastLessonId };
+        const lesson = currentLesson();
+        state.completedSteps = new Set(store.stepDoneByLesson[lesson.id] || []);
+        state.calcValue = store.calcByLesson[lesson.id] ?? "";
+        state.explainText = store.explainByLesson[lesson.id] ?? "";
         renderStepperAndBody();
+        renderCourseMap();
+        if (state.beforeFault || JSON.stringify(store.canvasByLesson[lesson.id]) === before) return;
+        restoreCanvas(lesson);
+        renderCanvas();
+        renderCodeWindow(lesson);
       });
+
+      // Another tab saved. Building on its copy keeps the work of both.
+      window.addEventListener("storage", (e) => {
+        if (e.key === SimuEngine.STORAGE_KEY || e.key === null) store = SimuEngine.loadProgressStore();
+      });
+
+      // ── Backup file ──
+      const backupMessage = document.getElementById("backupMessage");
+      const importInput = document.getElementById("importProgressInput");
+
+      function setBackupMessage(text, failed = false) {
+        backupMessage.textContent = text;
+        backupMessage.classList.toggle("is-error", failed);
+        backupMessage.hidden = !text;
+      }
+
+      function downloadFile(name, type, text) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type }));
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+
+      document.getElementById("exportProgressBtn").addEventListener("click", () => {
+        const backup = SimuEngine.createBackup(store, data.lessons);
+        const name = `simuide-learn-progress-${backup.exportedAt.slice(0, 10)}.json`;
+        downloadFile(name, "application/json", JSON.stringify(backup, null, 2));
+        setBackupMessage(`Saved ${name}. Keep it somewhere safe.`);
+      });
+
+      document.getElementById("importProgressBtn").addEventListener("click", () => importInput.click());
+      importInput.addEventListener("change", async () => {
+        const [file] = importInput.files;
+        importInput.value = ""; // so the same file can be chosen again
+        if (!file) return;
+        let backup;
+        try {
+          if (file.size > SimuEngine.MAX_BACKUP_BYTES) throw new Error("This file is too large to be a progress backup.");
+          backup = SimuEngine.readBackup(await file.text(), data.lessons);
+        } catch (err) {
+          setBackupMessage(`Nothing was imported. ${err.message}`, true);
+          return;
+        }
+        const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+        const { completedLabs, canvasByLesson } = backup.progress;
+        const made = backup.exportedAt ? ` from ${new Date(backup.exportedAt).toLocaleDateString()}` : "";
+        if (!window.confirm(`Import the backup${made}? It has ${count(completedLabs.length, "completed lesson")} and wires for ${count(Object.keys(canvasByLesson).length, "lesson")}.\n\nYour completed lessons are kept. Where both have wires, code or answers for a lesson, the backup's are used.`)) return;
+        store = SimuEngine.applyBackup(store, backup);
+        SimuEngine.saveProgressStore(store);
+        showProgress();
+        syncProgressNow();
+        setBackupMessage(`Progress imported.${backup.skipped ? ` Skipped ${count(backup.skipped, "lesson")} that this course no longer has.` : ""}`);
+      });
+
       el.teacherModeToggle.addEventListener("change", (e) => { store.teacherMode = e.target.checked; SimuEngine.saveProgressStore(store); renderCourseMap(); });
       el.resumeLabBtn.addEventListener("click", () => {
         const idx = data.lessons.findIndex((l) => l.id === store.lastLessonId);
@@ -4540,12 +4728,7 @@
           boxes.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#f8fafc" stroke="#191e25" stroke-width="1.2"/><text x="${x + 6}" y="${y + 14}" font-family="monospace" font-size="10" fill="#191e25">${escapeHtml(part.id)} (${escapeHtml(part.type)})</text>`);
         });
         const svgDoc = `<svg xmlns="http://www.w3.org/2000/svg" width="680" height="450" viewBox="0 0 680 450"><rect width="680" height="450" fill="#fcfcfa"/>${boxes.join("")}${wiresMarkup}</svg>`;
-        const blob = new Blob([svgDoc], { type: "image/svg+xml" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `${lesson.id || "simuide-circuit"}.svg`;
-        a.click();
-        URL.revokeObjectURL(a.href);
+        downloadFile(`${lesson.id || "simuide-circuit"}.svg`, "image/svg+xml", svgDoc);
         addTutorMessage("tutor", `Exported ${lesson.id}.svg schematic.`);
       });
 
@@ -4582,10 +4765,14 @@
 
       el.faultToggleBtn.addEventListener("click", () => {
         if (state.faultPlanted) {
-          state.faultPlanted = false;
-          el.resetLayoutBtn.click();
+          leaveFault();
+          renderCanvas();
+          renderCodeWindow(currentLesson());
         } else {
+          // A fault is always repaired in its own step, so leaving the step ends it.
+          state.activeStep = "fixFault";
           loadFaultIntoCanvas();
+          renderStepperAndBody();
         }
       });
 
@@ -4598,24 +4785,20 @@
         const lesson = currentLesson();
         const starter = lesson.starterCode || lesson.rightPane.code.variants[state.activeLang].starterCode;
         el.codeEditor.value = starter;
-        store.codeByKey[`${lesson.id}::${state.activeLang}`] = starter;
-        SimuEngine.saveProgressStore(store);
+        keepCode(starter);
         syncHighlightAndGutter(starter);
         if (state.execState === "Running") { state.codeStale = true; setExecState("Running"); }
       });
 
       el.resetCodeBtn.addEventListener("click", () => {
         const lesson = currentLesson();
-        delete store.codeByKey[`${lesson.id}::${state.activeLang}`];
-        SimuEngine.saveProgressStore(store);
+        keepCode(undefined);
         renderCodeWindow(lesson);
         if (state.execState === "Running") { state.codeStale = true; setExecState("Running"); }
       });
 
       el.codeEditor.addEventListener("input", () => {
-        const lesson = currentLesson();
-        store.codeByKey[`${lesson.id}::${state.activeLang}`] = el.codeEditor.value;
-        SimuEngine.saveProgressStore(store);
+        keepCode(el.codeEditor.value);
         syncHighlightAndGutter(el.codeEditor.value);
         if (state.execState === "Running") { state.codeStale = true; setExecState("Running"); }
       });
@@ -4668,8 +4851,7 @@
           ? customCode
           : (lesson.solutionCode || lesson.rightPane.code.variants[state.activeLang]?.solutionCode || "");
         el.codeEditor.value = sol;
-        store.codeByKey[editKey] = sol;
-        SimuEngine.saveProgressStore(store);
+        keepCode(sol);
         syncHighlightAndGutter(sol);
         el.undoAiCodeBtn.hidden = false;
         if (compact.matches) showPanel(false);
@@ -4684,8 +4866,7 @@
         if (!stack || stack.length === 0) return;
         const prev = stack.pop();
         el.codeEditor.value = prev;
-        store.codeByKey[editKey] = prev;
-        SimuEngine.saveProgressStore(store);
+        keepCode(prev);
         syncHighlightAndGutter(prev);
         el.undoAiCodeBtn.hidden = stack.length === 0;
         addTutorMessage("tutor", "Restored previous code in editor.", "pass");
@@ -5133,8 +5314,6 @@
       loadLearnProgressFromFirestore,
       saveLearnProgressToFirestore
     } from "/src/sim/firebase-learn.mjs";
-    import { mergePractice } from "/agent/learn/mastery.mjs";
-    import { mergeLearnProgress } from "./lab-engine.mjs";
     import {
       computeGuestStatus,
       formatRemaining,
@@ -5198,25 +5377,45 @@
         redirectToCommonSignIn();
         return;
       }
-      if (user?.uid) {
-        try {
-          const remote = await loadLearnProgressFromFirestore(user.uid);
-          if (remote && window.SimuLabEngine) {
-            const local = window.SimuLabEngine.loadProgressStore();
-            const merged = {
-              ...mergeLearnProgress(local, remote),
-              practiceByLesson: mergePractice(local.practiceByLesson, remote.practiceByLesson),
-              codeByKey: { ...(remote.codeByKey || {}), ...(local.codeByKey || {}) },
-              calcByLesson: { ...(remote.calcByLesson || {}), ...(local.calcByLesson || {}) },
-              measureByLesson: { ...(remote.measureByLesson || {}), ...(local.measureByLesson || {}) },
-              explainByLesson: { ...(remote.explainByLesson || {}), ...(local.explainByLesson || {}) },
-            };
-            window.SimuLabEngine.saveProgressStore(merged);
-            // The lesson page holds its own copy, and would save over this one.
-            window.dispatchEvent(new CustomEvent("simuide-progress-synced"));
+      await syncWithCloud();
+    });
+
+    /** The account whose cloud copy is already part of the progress here. Until then, saving would overwrite it. */
+    let mergedUid = null;
+    let lastSaved = "";
+    let syncing = false;
+
+    async function syncWithCloud() {
+      const engine = window.SimuLabEngine;
+      const uid = currentUserObj?.uid;
+      if (!uid || !engine || syncing) return;
+      syncing = true;
+      try {
+        if (mergedUid !== uid) {
+          const remote = await loadLearnProgressFromFirestore(uid);
+          if (remote) {
+            engine.saveProgressStore(engine.mergeLearnProgress(engine.loadProgressStore(), remote));
+            window.dispatchEvent(new Event("simuide-learn-merged"));
           }
-        } catch {}
+          mergedUid = uid;
+        }
+        const store = engine.loadProgressStore();
+        const json = uid + JSON.stringify(store);
+        if (json !== lastSaved) {
+          await saveLearnProgressToFirestore(uid, store);
+          lastSaved = json;
+        }
+      } catch {
+        // Offline: the next round tries again.
+      } finally {
+        syncing = false;
       }
+    }
+
+    window.addEventListener("simuide-learn-sync", (e) => {
+      // A reset is meant to replace the cloud copy, not to be merged with it.
+      if (e.detail.reset) mergedUid = currentUserObj?.uid ?? null;
+      void syncWithCloud();
     });
 
     setInterval(() => {
@@ -5224,8 +5423,7 @@
         redirectToCommonSignIn();
         return;
       }
-      if (!currentUserObj?.uid || !window.SimuLabEngine) return;
-      void saveLearnProgressToFirestore(currentUserObj.uid, window.SimuLabEngine.loadProgressStore());
+      void syncWithCloud();
     }, 15000);
 
     authBtn?.addEventListener("click", (e) => {

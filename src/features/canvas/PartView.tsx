@@ -2,7 +2,7 @@ import React, { memo } from 'react';
 import type { Part } from '../../project/types';
 import { Breadboard } from './Breadboard';
 import { CustomPartSvg } from './CustomPartSvg';
-import { BREADBOARD_SIZES, CUSTOM_PART_SIZES, UNSUPPORTED_SIZE, WOKWI_MAP } from './partVisuals';
+import { BREADBOARD_SIZES, CUSTOM_PART_SIZES, elementAttrs, UNSUPPORTED_SIZE, WOKWI_MAP } from './partVisuals';
 import { rotatedPartBounds } from './pins';
 
 interface PartViewProps {
@@ -40,7 +40,7 @@ function PartViewImpl({ part, selected, dx, dy, passThrough, onClick, onMouseDow
   const wokwi = WOKWI_MAP[part.type];
   if (wokwi) {
     const Tag = wokwi.tag as unknown as React.ElementType;
-    const attrs = { ...(wokwi.attrs ?? {}), ...part.attrs };
+    const attrs = { ...(wokwi.attrs ?? {}), ...elementAttrs(part.attrs) };
     const rotTransform = rot ? `rotate(${rot} ${wokwi.width / 2} ${wokwi.height / 2})` : undefined;
     return (
       <g {...groupProps}>

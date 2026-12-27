@@ -17,6 +17,11 @@ export interface Part {
   attrs: Record<string, string>;
 }
 
+export interface Point {
+  x: number;
+  y: number;
+}
+
 export interface PinRef {
   partId: string;
   pin: string;
@@ -27,6 +32,8 @@ export interface Wire {
   from: PinRef;
   to: PinRef;
   color: string;
+  /** Points on the canvas the wire goes through, in order. Left out when there are none. */
+  bends?: Point[];
 }
 
 export interface SketchFile {

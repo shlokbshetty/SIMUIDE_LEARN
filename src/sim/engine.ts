@@ -83,6 +83,12 @@ interface PinStats {
 const brightnessOf = (amps: number) => (amps > LED_LIT_AMPS ? Math.min(amps / LED_FULL_AMPS, 1) : 0);
 const pct = (amps: number) => `${Math.round(Math.abs(amps) * 1000)} mA`;
 
+/** Whether two wire lists join the same pins. Colours and bends make no electrical difference. */
+const sameEnds = (a: Wire[], b: Wire[]) => a === b || (a.length === b.length && a.every((w, i) => {
+  const v = b[i];
+  return w === v || (w.from.partId === v.from.partId && w.from.pin === v.from.pin && w.to.partId === v.to.partId && w.to.pin === v.to.pin);
+}));
+
 /**
  * The wiring engine: the netlist and DC solver around a simulated ATmega328P.
  * Pure TypeScript with no DOM, so it runs in tests as it does in the browser.
@@ -146,7 +152,7 @@ export class SimEngine {
   /** Swap in an edited circuit while running. */
   setCircuit(parts: Part[], wires: Wire[]): void {
     const before = this.parts;
-    const sameWiring = this.netlist !== undefined && wires === this.wires;
+    const sameWiring = this.netlist !== undefined && sameEnds(wires, this.wires);
     this.parts = parts.filter((p) => isSupportedPart(p.type));
     this.uno = this.parts.find((p) => p.type === 'arduino-uno');
     this.lastSolution = null;

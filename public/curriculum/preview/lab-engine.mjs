@@ -4,8 +4,9 @@ import { evaluateStaticDcBehaviour, evaluateEsp32StaticLab } from "../../src/sim
 import { Esp32PreviewRunner } from "../../src/sim/esp32-preview-runner.mjs";
 import { PushbuttonModel, PotentiometerModel, LdrSensorModel, PirModel, GasSensorModel } from "../../src/sim/part-models.mjs";
 import { createHttpCompiler, createWorkerSimulator } from "../../src/sim/interfaces.mjs";
+import * as progress from "./progress.mjs";
 
-const STORAGE_KEY = "simuide.learn.v1";
+export * from "./progress.mjs";
 
 const PIN_ROLES = {
   "wokwi-arduino-uno": {
@@ -90,34 +91,6 @@ export function highlightCpp(source) {
     if (/^(?:0x|0b|\d)/.test(tok)) return `<span class="tok-num">${tok}</span>`;
     return tok;
   }) + "\n";
-}
-
-export function loadProgressStore() {
-  const defaults = {
-    teacherMode: false,
-    lastLessonId: "m1-l1-blink-external-led",
-    completedLabs: [],
-    stepDoneByLesson: {},
-    codeByKey: {},
-    calcByLesson: {},
-    measureByLesson: {},
-    explainByLesson: {},
-    // What went wrong and how many hints it took; see agent/learn/mastery.mjs.
-    practiceByLesson: {}
-  };
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaults;
-    return { ...defaults, ...JSON.parse(raw) };
-  } catch {
-    return defaults;
-  }
-}
-
-export function saveProgressStore(store) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-  } catch {}
 }
 
 /**
@@ -276,20 +249,6 @@ export function createChaserMonitor({ pins = ["2", "3", "4", "5", "6"], bounce =
   };
 }
 
-export function mergeLearnProgress(local = {}, remote = {}) {
-  const completedLabs = [...new Set([
-    ...(Array.isArray(local.completedLabs) ? local.completedLabs : []),
-    ...(Array.isArray(remote.completedLabs) ? remote.completedLabs : []),
-  ])];
-  const stepDoneByLesson = { ...(remote.stepDoneByLesson || {}), ...(local.stepDoneByLesson || {}) };
-  return {
-    ...local,
-    completedLabs,
-    stepDoneByLesson,
-    lastLessonId: local.lastLessonId || remote.lastLessonId || "m1-l1-blink-external-led",
-  };
-}
-
 export async function syncProgressFromServer(token, fetchFn = fetch) {
   if (!token) return null;
   try {
@@ -342,9 +301,7 @@ export const SimuEngine = {
   computeLedCurrentMa,
   describePin,
   highlightCpp,
-  loadProgressStore,
-  saveProgressStore,
-  mergeLearnProgress,
+  ...progress,
   syncProgressFromServer,
   pushProgressToServer,
   getLessonStatus,

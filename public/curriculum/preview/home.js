@@ -5,9 +5,9 @@
   const icon = id => `<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`;
   const moduleNumber = lab => Number(lab.module ?? lab.id.match(/^m(\d+)/)?.[1]);
   const groups = [
-    { name: 'Circuit basics', level: 'Beginner', parts: ['led', 'resistor'], labs: [] },
-    { name: 'Arduino projects', level: 'Intermediate', parts: ['uno'], labs: [] },
-    { name: 'Sensors & IoT', level: 'Advanced', parts: ['esp'], labs: [] }
+    { id: 'beginner', name: 'Circuit basics', level: 'Beginner', parts: ['led', 'resistor'], labs: [] },
+    { id: 'intermediate', name: 'Arduino projects', level: 'Intermediate', parts: ['uno'], labs: [] },
+    { id: 'advanced', name: 'Sensors & IoT', level: 'Advanced', parts: ['esp'], labs: [] }
   ];
   for (const lab of lessons) {
     const module = moduleNumber(lab);
@@ -56,7 +56,18 @@
     return link;
   }
 
+  /** Link the certificate of a finished track, or of the whole course. */
+  async function showCertificate(id) {
+    const link = $('catalogCertificate');
+    link.hidden = true;
+    const progress = await import('./progress.mjs');
+    if (!progress.certificateStatus(id, lessons, progress.loadProgressStore()).earned) return;
+    link.href = 'curriculum/preview/certificate.html?for=' + id;
+    link.hidden = false;
+  }
+
   function show(group) {
+    void showCertificate(group?.id || 'course');
     $('catalogName').textContent = group?.name || 'All lessons';
     $('lessonList').replaceChildren();
     const list = group ? group.labs : lessons;

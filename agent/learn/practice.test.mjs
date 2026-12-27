@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { ASK, EXPLAIN, findProblem, nextHint, POINT, SAY, startLevel, WIRING } from "./hints.mjs";
-import { masteryOf, mergePractice, recommend, recordHint, recordMiss, SKILLS, STEPS, weakSkills } from "./mastery.mjs";
+import { masteryOf, recommend, recordHint, recordMiss, SKILLS, STEPS, weakSkills } from "./mastery.mjs";
 
 const root = new URL("../../", import.meta.url);
 const window = {};
@@ -128,11 +128,4 @@ test("recommends something sensible when every lab is done", () => {
   assert.equal(next(storeWith(all)).kind, "done");
   const review = next(storeWith(all, { "m3-l1-potentiometer": { misses: { compile: 9 }, hints: 5 } }));
   assert.deepEqual([review.kind, review.lessonId], ["review", "m3-l1-potentiometer"]);
-});
-
-test("merges practice from two devices without counting it twice", () => {
-  const a = { x: { misses: { compile: 2, theory: 1 }, hints: 1 } };
-  const b = { x: { misses: { compile: 5 }, hints: 0 }, y: { misses: {}, hints: 3 } };
-  assert.deepEqual(mergePractice(a, b), { x: { misses: { compile: 5, theory: 1 }, hints: 1 }, y: { misses: {}, hints: 3 } });
-  assert.deepEqual(mergePractice(undefined, null), {});
 });

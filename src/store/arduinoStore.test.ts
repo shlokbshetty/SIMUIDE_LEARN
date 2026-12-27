@@ -33,6 +33,21 @@ describe("build log", () => {
         expect(textsOf("stderr")).toContain("✗ Compilation failed.");
     });
 
+    it("locates errors in the sketch, and clears them on the next successful build", async () => {
+        const files = [{ name: "s.ino", content: "void setup() {\n  int x;\n  foo();\n}" }];
+        const { compile, upload } = useArduinoStore.getState();
+        const located = () => useArduinoStore.getState().diagnostics.map((d) => [d.severity, d.line]);
+        vi.mocked(api.compileSketch).mockResolvedValue({ success: false, output: "", error: GCC });
+        await compile(files);
+        expect(located()).toEqual([["warning", 2], ["error", 3]]);
+        vi.mocked(api.compileSketch).mockResolvedValue({ success: true, output: "", hex: ":00" });
+        await compile(files);
+        expect(located()).toEqual([]);
+        vi.mocked(api.uploadSketch).mockResolvedValue({ success: false, output: "", error: GCC });
+        await upload(files);
+        expect(located()).toHaveLength(2);
+    });
+
     it("reports a failure whose format is not recognised", async () => {
         const error = 'avrdude: ser_open(): can\'t open device "COM3"';
         vi.mocked(api.uploadSketch).mockResolvedValue({ success: false, output: "", error });

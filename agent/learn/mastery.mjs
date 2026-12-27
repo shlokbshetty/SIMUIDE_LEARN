@@ -57,19 +57,6 @@ export function recordHint(store, lessonId) {
   save(store, lessonId, practice);
 }
 
-/** Two devices' records of the same student. Counts only grow, so the larger one is the later one. */
-export function mergePractice(local = {}, remote = {}) {
-  const merged = {};
-  for (const id of new Set([...Object.keys(remote ?? {}), ...Object.keys(local ?? {})])) {
-    const a = practiceOf({ practiceByLesson: local }, id);
-    const b = practiceOf({ practiceByLesson: remote }, id);
-    const misses = { ...b.misses };
-    for (const [skill, n] of Object.entries(a.misses)) misses[skill] = Math.max(n, misses[skill] ?? 0);
-    merged[id] = { misses, hints: Math.max(a.hints, b.hints) };
-  }
-  return merged;
-}
-
 const total = (misses) => Object.values(misses).reduce((a, b) => a + b, 0);
 const stepsDone = (store, lessonId) => STEPS.filter((s) => (store.stepDoneByLesson?.[lessonId] ?? []).includes(s));
 

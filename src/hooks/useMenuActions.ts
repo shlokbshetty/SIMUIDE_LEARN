@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import type React from 'react';
 import { useProjectStore } from '../project/projectStore';
 import { ALIGN_ACTIONS, alignParts, DISTRIBUTE_ACTIONS, distributeParts } from '../features/canvas/arrange';
+import { requestFormat } from '../features/editor/formatEvent';
 
 export type ActiveView = 'simulation' | 'code-editor';
 
@@ -30,6 +31,9 @@ interface MenuDeps {
     exportSvg: () => void;
     exportBom: () => void;
     exportNetlist: () => void;
+    importWokwi: () => void;
+    exportWokwi: () => void;
+    copyShareLink: () => void;
     saveToCloud: () => void;
     shareCloudLink: () => void;
   };
@@ -75,7 +79,12 @@ export function useMenuActions(d: MenuDeps) {
     report(`${action}: ${plural(selected.length, 'part')}`);
   }, [store, report]);
   const deleteSelection = useCallback(() => {
-    const ids = store().selectedIds;
+    const { selectedIds: ids, selectedWireId } = store();
+    if (selectedWireId) {
+      store().removeWires([selectedWireId]);
+      report('Wire deleted');
+      return;
+    }
     if (ids.length === 0) return;
     store().removeParts(ids);
     report(`Deleted ${plural(ids.length, 'part')}`);
@@ -126,6 +135,9 @@ export function useMenuActions(d: MenuDeps) {
       case 'Export Project as ZIP...': d.files.exportZip(); break;
       case 'Export Circuit (SVG)...': d.files.exportSvg(); break;
       case 'Export Netlist (.cir)...': d.files.exportNetlist(); break;
+      case 'Import from Wokwi...': d.files.importWokwi(); break;
+      case 'Export Wokwi diagram.json...': d.files.exportWokwi(); break;
+      case 'Copy Share Link': d.files.copyShareLink(); break;
       case 'Generate BOM...': d.files.exportBom(); break;
       case 'Undo': undo(); break;
       case 'Redo': redo(); break;
@@ -151,6 +163,9 @@ export function useMenuActions(d: MenuDeps) {
       case 'Run Simulation': d.build.simulate(); break;
       case 'Stop Simulation': d.build.stopSimulation(); break;
       case 'Verify / Compile': d.build.verify(); break;
+      case 'Format Code':
+        if (!requestFormat(report)) report('Open a sketch file in the Code view to format it');
+        break;
       case 'Upload to Board': d.build.upload(); break;
       case 'Dark Mode':
       case 'Light Mode': d.toggleDarkMode(); break;
@@ -196,6 +211,8 @@ export function useMenuActions(d: MenuDeps) {
       else if (key === 'a') { e.preventDefault(); selectAll(); }
       return;
     }
+    // By position: with Alt held, a Mac types another character.
+    if (e.shiftKey && e.altKey && e.code === 'KeyF') { e.preventDefault(); handleMenuAction('Format Code'); return; }
     if (e.key === 'F5') { e.preventDefault(); d.build.simulate(); return; }
     if (e.key === 'F6') { e.preventDefault(); d.build.stopSimulation(); return; }
     if (!onCanvas) return;

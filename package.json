@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
+    "@wasm-fmt/clang-format": "^23.1.8",
     "@wokwi/elements": "^1.9.2",
     "avr8js": "^0.21.0",
     "firebase": "^13.5.1",

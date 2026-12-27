@@ -67,6 +67,8 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
+    // Pre-bundling would lose track of its .wasm file.
+    exclude: ["@wasm-fmt/clang-format"],
     include: [
       "react",
       "react-dom",

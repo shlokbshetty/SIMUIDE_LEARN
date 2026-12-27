@@ -22,10 +22,10 @@ learnhardware/
 ├── curriculum/                    # 30 structured lessons (M0–M9), schema, scripts & tests
 │   ├── lessons/                   # index.json + m0-l1..m9-l3 lesson JSONs
 │   ├── schema/                    # lesson.schema.json
-│   └── scripts/                   # validate-lessons, build-preview-data, wiring and lab tests
+│   └── scripts/                   # validate-lessons, build-preview-data, wiring, lab and progress tests
 ├── public/                        # Static SimuIDE Learn dashboard & lesson simulator
 │   ├── learn.html                 # SimuIDE Learn landing page
-│   ├── curriculum/preview/        # Interactive lab (index.html, pico-coach, styles, assets, vendor)
+│   ├── curriculum/preview/        # Interactive lab (index.html, progress, certificate, pico-coach, styles, assets, vendor)
 │   └── src/sim/                   # Headless Learn simulator/grader/checker & phase1–5 tests
 ├── server/                        # Node.js / Express backend (port 3000)
 │   ├── index.js                   # Entry point (.env, optional MongoDB, listen)
@@ -47,14 +47,14 @@ learnhardware/
 │   ├── main.tsx                   # Entry point (@wokwi/elements)
 │   ├── App.tsx                    # Root dual-view shell (Circuit / Code) + Pico AI panel
 │   ├── features/
-│   │   ├── canvas/                # CircuitCanvas, ComponentPanel, PartView, Breadboard, pins, partIo, partVisuals, wireRouting, SimOverlay, useSimBinding, PartInspector, partProperties
-│   │   ├── editor/                # Editor, CodeEditor (Monaco), Sidebar (Explorer), BottomPanel, ArduinoToolbar, monaco, types
+│   │   ├── canvas/                # CircuitCanvas, ComponentPanel, PartView, Breadboard, pins, partIo, partVisuals, wireRouting, wireColors, WireLayer, WireBar, useBendDrag, projectRoute, SimOverlay, useSimBinding, PartInspector, partProperties
+│   │   ├── editor/                # Editor, CodeEditor (Monaco), Sidebar (Explorer), BottomPanel, ArduinoToolbar, monaco, arduinoApi, completions, formatCode, formatEvent, types
 │   │   └── workspace/             # MenuBar, MainToolbar, StatusBar, HelpDialogs, LoadDialog
 │   ├── hooks/                     # useBuildActions, useMenuActions, useProjectFiles (+ tests)
 │   ├── lib/                       # browserFiles (file picker / download helpers)
-│   ├── project/                   # Project model, projectStore, serialize, starter, examples, fileNames, labels, ids
+│   ├── project/                   # Project model, projectStore, serialize, wokwi, wokwiZip, shareLink, wires, starter, examples, fileNames, labels, ids
 │   ├── sim/                       # Pure-TS ATmega328P engine: parts (35), netlist, solver, avr, devices, peripherals, serial, engine
-│   ├── store/                     # arduinoStore, simulationStore, buildLog, serialLog
+│   ├── store/                     # arduinoStore, simulationStore, buildLog, diagnostics, serialLog
 │   ├── api/                       # arduino.ts, circuits.ts
 │   ├── styles/                    # index.css, studio.css
 │   └── types/                     # arduino.ts

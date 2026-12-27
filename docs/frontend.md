@@ -27,11 +27,11 @@ Express Backend (port 3000, proxied via Vite /api)
 
 - `src/app/App.tsx`: Root shell coordinating views, toolbar, bottom panel, settings, autosave, and cloud dialog.
 - `src/app/actions/`: `useBuildActions.ts` (verify, upload, simulate), `useMenuActions.ts` (menu commands and global keyboard shortcuts), `useProjectFiles.ts` (autosave, open/save `.simuide.json`, ZIP/SVG/BOM export, optional cloud save), `browserFiles.ts`.
-- `src/app/canvas/`: `PartView.tsx` (Wokwi elements, breadboards, rotation, upright labels), `Breadboard.tsx`, `pins.ts` (pin cache, rotation math, rotated bounds, snap), `wireRouting.ts` (orthogonal routing), `SimOverlay.tsx` (LED glow, buzzer rings), `useSimBinding.ts` (inputs, LEDs, servos, buzzers, onboard Uno LEDs, Web Audio), `partIo.ts` (what each part's element sends to and shows from the simulation), `PartInspector.tsx` (property drawer for the selected part), `partProperties.ts` (editable values, units, limits and sensor readings), `partVisuals.ts`.
+- `src/app/canvas/`: `PartView.tsx` (Wokwi elements, breadboards, rotation, upright labels), `Breadboard.tsx`, `pins.ts` (pin cache, rotation math, rotated bounds, snap), `wireRouting.ts` (routes wires at right angles through their bends and around parts), `WireLayer.tsx` (wires, click areas and bend handles), `useBendDrag.ts` (dragging and snapping bends), `WireBar.tsx` and `wireColors.ts` (colours of the selected wire), `SimOverlay.tsx` (LED glow, buzzer rings), `useSimBinding.ts` (inputs, LEDs, servos, buzzers, onboard Uno LEDs, Web Audio), `partIo.ts` (what each part's element sends to and shows from the simulation), `PartInspector.tsx` (property drawer for the selected part), `partProperties.ts` (editable values, units, limits and sensor readings), `partVisuals.ts`.
 - `src/app/components/`: `CircuitCanvas.tsx`, `ComponentPanel.tsx` (35 supported parts shown via `isSupportedPart`), `MainToolbar.tsx`, `MenuBar.tsx`, `StatusBar.tsx`, `AIPanel.tsx` (switched off).
 - `src/app/components/arduino-ide/`: `Sidebar.tsx` (Explorer), `Editor.tsx`, `BottomPanel.tsx` (`Problems`, `Output`, `Serial Monitor`), `syntaxHighlighter.tsx`, `arduinoData.ts` (`FileNode`, `OpenTab` types).
 - `src/components/`: `arduino/ArduinoToolbar.tsx`, `layout/LoadDialog.tsx`.
-- `src/project/`: `types.ts`, `projectStore.ts`, `serialize.ts`, `starter.ts`, `labels.ts`, `ids.ts`.
+- `src/project/`: `wokwi.ts` and `wokwiZip.ts` (Wokwi `diagram.json` and ZIP), `shareLink.ts` (projects in a URL), `types.ts`, `projectStore.ts`, `serialize.ts`, `starter.ts`, `labels.ts`, `ids.ts`.
 - `src/sim/`: `parts.ts`, `netlist.ts`, `solver.ts`, `avr.ts`, `engine.ts`, `peripherals.ts`, `devices.ts`, `__fixtures__/`.
 - `src/store/`: `arduinoStore.ts`, `simulationStore.ts`.
 - `src/api/`: `arduino.ts`, `circuits.ts`.
@@ -57,7 +57,10 @@ src/
 │           ├── Sidebar.tsx            # File tree, search, libraries, boards
 │           ├── StatusBar.tsx          # Editor status bar
 │           ├── CodeEditor.tsx         # Monaco editor for one file (lazy-loaded)
-│           ├── monaco.ts              # Bundled Monaco: features, Arduino language, themes
+│           ├── monaco.ts              # Bundled Monaco: features, Arduino language, themes, error underlines
+│           ├── arduinoApi.ts          # Arduino functions, constants, members and snippets
+│           ├── completions.ts         # What autocomplete suggests at the cursor
+│           ├── formatCode.ts          # clang-format style and loader
 │           ├── arduinoData.ts         # Arduino library/board data
 │           └── data.ts               # Static data for Arduino IDE panels
 ├── api/
@@ -94,12 +97,38 @@ src/
 
 Selecting one part opens its properties (`PartInspector.tsx`): label, rotation, and its value, LED colour or what a sensor senses. Changes apply straight away, also while simulating. Once closed, the drawer stays closed until a part is right-clicked. Capacitance is saved and exported but does not affect the simulation. Clicking the PIR while simulating triggers it.
 
+Click a wire to select it, then pick a colour or drag a handle to bend it. Double-click a wire to add a bend and a bend to remove it. While drawing a wire, click empty space to add a bend. Wires without bends are routed automatically each time they are drawn; bends are saved with the project. Wires may overlap, and breadboards are always drawn under the other parts.
+
+**Wokwi:** *File > Import from Wokwi* takes a `diagram.json` (the circuit only, can be undone) or a project ZIP (circuit and code). *Export Wokwi diagram.json* and *Export Project as ZIP* write one. Wokwi has no battery or capacitor, and unsupported Wokwi parts are kept as grey boxes.
+
+**Share links:** *File > Copy Share Link* puts the whole project, compressed, after the `#` of `/sandbox#circuit=…`, so no server is needed and none sees it. The reader is asked before it replaces their project. While they sign in, it waits in the tab's session storage. Settings of parts come from other people's files, so only the names in `elementAttrs` (`partVisuals.ts`) reach the page.
+
 Other entries listed in `ComponentPanel.tsx` are hidden from the palette until modeled in `src/sim/parts.ts`; if loaded from a file, they render as a grey *"not supported yet"* box and are excluded from simulation.
+
+## Code Editor
+
+**Errors:** each build stores the errors it can place in the sketch as `diagnostics` in `useArduinoStore` (parsed by `src/store/diagnostics.ts`), and `monaco.ts` underlines them. The next finished build replaces them. The underline is where the compiler reports the error, which for a missing `;` is the start of the next line; the hover says so. Errors inside libraries appear only in Output.
+
+**Autocomplete:** the names, descriptions and snippets are in `arduinoApi.ts`, which also decides which names are coloured. After a dot, suggestions depend on the class the variable was declared with. To support another library, add its class to `MEMBERS`.
+
+**Format Code** (*Tools* menu) uses clang-format compiled to WebAssembly. It is 2.7 MB, so it loads on first use. The style is in `formatCode.ts`.
+
+## Learn Progress
+
+`public/curriculum/preview/progress.mjs` holds everything about a learner's progress, with tests in `curriculum/scripts/learn-progress.test.mjs`. It is kept in `localStorage` under `simuide.learn.v1`.
+
+**Wires:** each lesson's wires, part positions, rotations, resistor values and LED colours are saved whenever they change, and come back when the lesson is opened. The circuit and code of the *Fix fault* step are never saved over the learner's own, which return when they leave the step.
+
+**Cloud:** for signed-in learners, the cloud copy is merged into the local one first and only then updated, every 15 seconds if something changed. Nothing finished on either device is lost, and the newer canvas of a lesson is used. Firestore can't store lists inside lists, so the canvases are one JSON string (`canvasJson`).
+
+**Backup:** *Course map > Export progress* saves a JSON file and *Import progress* reads one. The whole file is checked before anything changes. If the format changes, raise `BACKUP_VERSION` and keep reading the older ones.
+
+**Certificates:** `certificate.html?for=beginner` (or `intermediate`, `advanced`, `course`) is a page to print or save as PDF, once every lesson in it is complete. It is a reward rather than proof, since progress is stored in the learner's own browser.
 
 ## Keyboard Shortcuts
 
-- **Global:** `Ctrl+S` (Save), `Ctrl+Shift+S` (Save As), `Ctrl+O` (Open), `Ctrl+N` (New Project), `Ctrl+R` (Verify/Compile), `Ctrl+U` (Upload), `Ctrl+,` (Preferences), `Ctrl+Shift+M` (Serial Monitor), `Ctrl+G` (Toggle Grid), `F5` (Simulate), `F6` (Stop Simulation).
-- **Canvas view:** `Escape` (Select / cancel), `W` (Wire tool), `R` (Rotate selection 90°), `Space` (Pan tool), `Del`/`Backspace` (Delete), `Ctrl+Z` / `Ctrl+Y` (Undo/Redo), `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+A` (Clipboard/Select All), `Ctrl++` / `Ctrl+-` (Zoom), `Ctrl+Shift+H` (Fit to Window).
+- **Global:** `Ctrl+S` (Save), `Ctrl+Shift+S` (Save As), `Ctrl+O` (Open), `Ctrl+N` (New Project), `Ctrl+R` (Verify/Compile), `Ctrl+U` (Upload), `Ctrl+,` (Preferences), `Ctrl+Shift+M` (Serial Monitor), `Shift+Alt+F` (Format Code, in the Code view), `Ctrl+G` (Toggle Grid), `F5` (Simulate), `F6` (Stop Simulation).
+- **Canvas view:** `Escape` (Select / cancel), `W` (Wire tool), `R` (Rotate selection 90°), `Space` (Pan tool), `Del`/`Backspace` (Delete the selected parts or wire), `0` `2` `3` `4` `5` `6` `7` `9` (Wire colour: black, red, orange, yellow, green, blue, purple, white), `Ctrl+Z` / `Ctrl+Y` (Undo/Redo), `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+A` (Clipboard/Select All), `Ctrl++` / `Ctrl+-` (Zoom), `Ctrl+Shift+H` (Fit to Window).
 
 **`src/app/App.tsx`** — The main application component. Manages:
 
@@ -402,6 +431,7 @@ Defines **40+ electronic components** organized by category:
 | `@xyflow/react` | 12.4.4 | Diagram canvas (nodes/edges) |
 | `@monaco-editor/react` | 4.7.0 | React wrapper for the Monaco code editor |
 | `monaco-editor` | 0.58.0 | Code editor, bundled so it works offline |
+| `@wasm-fmt/clang-format` | 23.1.8 | Formats sketches (WebAssembly, loaded on first use) |
 | `lucide-react` | 0.577.0 | Icon library |
 | `@wokwi/elements` | 1.9.2 | Arduino circuit component web elements |
 | `avr8js` | 0.21.0 | AVR CPU simulator |

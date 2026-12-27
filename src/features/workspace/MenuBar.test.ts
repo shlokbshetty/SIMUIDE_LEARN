@@ -14,6 +14,8 @@ describe('filterMenuGroups', () => {
     }
     expect(labels).toContain('Save');
     expect(labels).toContain('Open...');
+    // These work without a server.
+    expect(labels).toEqual(expect.arrayContaining(['Import from Wokwi...', 'Export Wokwi diagram.json...', 'Copy Share Link']));
   });
 
   it('shows cloud save actions when cloudSaveEnabled is true', () => {
