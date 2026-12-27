@@ -1,31 +1,260 @@
+import type { Point } from '../../project/types';
+
 export interface Rect { x: number; y: number; w: number; h: number; }
-export interface Pt { x: number; y: number; }
 
-const ESCAPE_DIST = 18;
+/** How far a wire goes past its part's edge before it may turn. */
+const EXIT_DIST = 12;
+/** Space kept between a wire and the parts it goes around. */
 const WIRE_PAD = 6;
+/** How much longer a route may be to save one corner. */
+const CORNER_COST = 30;
+/** Cost of each pixel across a part, so that it only happens when there is no way around. */
+const CROSSING_COST = 50;
 
-/** Which edge of a rect a pin is closest to → the direction a wire leaves it. */
-export function escapeDir(px: number, py: number, r: Rect): { dx: number; dy: number } {
-  const dl = px - r.x, dr = r.x + r.w - px, dt = py - r.y, db = r.y + r.h - py;
-  const m = Math.min(dl, dr, dt, db);
-  if (m === dt) return { dx: 0, dy: -1 };
-  if (m === db) return { dx: 0, dy: 1 };
-  if (m === dl) return { dx: -1, dy: 0 };
-  return { dx: 1, dy: 0 };
+/** Headings, clockwise from right. Opposite headings are two apart. */
+const HEADINGS = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 0, dy: -1 }];
+const opposite = (h: number) => (h + 2) % 4;
+
+/** The heading in which a wire leaves a pin: across the nearest edge of its part. */
+export function exitHeading(pin: Point, r: Rect): number {
+  const distances = [r.x + r.w - pin.x, r.y + r.h - pin.y, pin.x - r.x, pin.y - r.y];
+  // On a tie, up and down come first.
+  return [3, 1, 2, 0].reduce((best, h) => (distances[h] < distances[best] ? h : best));
 }
 
-/** Whether an axis-aligned segment passes through a rect. */
-export function segCrossesRect(ax: number, ay: number, bx: number, by: number, r: Rect): boolean {
-  const xMin = Math.min(ax, bx), xMax = Math.max(ax, bx);
-  const yMin = Math.min(ay, by), yMax = Math.max(ay, by);
-  if (xMax <= r.x || xMin >= r.x + r.w || yMax <= r.y || yMin >= r.y + r.h) return false;
-  if (Math.abs(ay - by) < 0.5) return ay > r.y && ay < r.y + r.h;
-  if (Math.abs(ax - bx) < 0.5) return ax > r.x && ax < r.x + r.w;
-  return false;
+function exitPoint(pin: Point, r: Rect, heading: number): Point {
+  switch (heading) {
+    case 0: return { x: r.x + r.w + EXIT_DIST, y: pin.y };
+    case 1: return { x: pin.x, y: r.y + r.h + EXIT_DIST };
+    case 2: return { x: r.x - EXIT_DIST, y: pin.y };
+    default: return { x: pin.x, y: r.y - EXIT_DIST };
+  }
+}
+
+/** Whether a horizontal or vertical segment passes through a rect. Running along its edge doesn't count. */
+export function segCrossesRect(a: Point, b: Point, r: Rect): boolean {
+  return Math.max(a.x, b.x) > r.x && Math.min(a.x, b.x) < r.x + r.w
+    && Math.max(a.y, b.y) > r.y && Math.min(a.y, b.y) < r.y + r.h;
+}
+
+const same = (a: Point, b: Point) => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6;
+/** Heading of a horizontal or vertical segment. */
+const headingOf = (a: Point, b: Point) => (Math.abs(b.x - a.x) > Math.abs(b.y - a.y) ? (b.x > a.x ? 0 : 2) : (b.y > a.y ? 1 : 3));
+
+export interface WireEnd {
+  pin: Point;
+  /** The part the wire has to leave, or null on a breadboard or at the mouse. */
+  rect: Rect | null;
+}
+
+export interface Route {
+  points: Point[];
+  /** For each segment, how many bends come before it. */
+  bendsBefore: number[];
+}
+
+/**
+ * Route a wire in horizontal and vertical segments through its bends and
+ * around the parts. The obstacles include the parts at its own ends.
+ */
+export function routeWire(from: WireEnd, to: WireEnd, bends: Point[], obstacles: Rect[]): Route {
+  const out = from.rect ? exitHeading(from.pin, from.rect) : null;
+  const back = to.rect ? exitHeading(to.pin, to.rect) : null;
+  const first = from.rect && out !== null ? exitPoint(from.pin, from.rect, out) : from.pin;
+  const last = to.rect && back !== null ? exitPoint(to.pin, to.rect, back) : to.pin;
+  const padded = obstacles.map((r) => ({ x: r.x - WIRE_PAD, y: r.y - WIRE_PAD, w: r.w + WIRE_PAD * 2, h: r.h + WIRE_PAD * 2 }));
+  const between = (bends.length === 0 && directRoute(first, out, last, back, padded))
+    || searchRoute([first, ...bends, last], out, back, padded);
+  return tidy([from.pin, ...between, to.pin], bends);
+}
+
+/** The straight or L-shaped route with the fewest corners, if one is clear. */
+function directRoute(a: Point, out: number | null, b: Point, back: number | null, obstacles: Rect[]): Point[] | null {
+  let best: Point[] | null = null;
+  let fewest = Infinity;
+  for (const corner of [{ x: b.x, y: a.y }, { x: a.x, y: b.y }]) {
+    const points = [a, corner, b].filter((p, i, all) => i === 0 || !same(p, all[i - 1]));
+    const headings = points.slice(1).map((p, i) => headingOf(points[i], p));
+    if (headings.length > 0) {
+      if (out !== null && headings[0] === opposite(out)) continue;
+      if (back !== null && headings[headings.length - 1] === back) continue;
+    } else if (out !== null && back !== null && out === back) continue;
+    if (points.some((p, i) => i > 0 && obstacles.some((r) => segCrossesRect(points[i - 1], p, r)))) continue;
+    const turns = [...(out === null ? [] : [out]), ...headings, ...(back === null ? [] : [opposite(back)])];
+    const corners = turns.filter((h, i) => i > 0 && h !== turns[i - 1]).length;
+    if (corners < fewest) { best = points; fewest = corners; }
+  }
+  return best;
+}
+
+const sortedUnique = (values: number[]) => values.sort((a, b) => a - b).filter((v, i, all) => i === 0 || v - all[i - 1] > 1e-6);
+const indexOf = (values: number[], v: number) => values.findIndex((x) => Math.abs(x - v) <= 1e-6);
+
+/** A priority queue of numbers, lowest cost first. */
+class Queue {
+  private readonly items: number[] = [];
+  private readonly costs: number[] = [];
+  get size() { return this.items.length; }
+
+  push(item: number, cost: number): void {
+    let i = this.items.length;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.costs[parent] <= cost) break;
+      this.items[i] = this.items[parent];
+      this.costs[i] = this.costs[parent];
+      i = parent;
+    }
+    this.items[i] = item;
+    this.costs[i] = cost;
+  }
+
+  pop(): number {
+    const top = this.items[0];
+    const item = this.items.pop()!;
+    const cost = this.costs.pop()!;
+    const n = this.items.length;
+    if (n > 0) {
+      let i = 0;
+      for (;;) {
+        let child = 2 * i + 1;
+        if (child >= n) break;
+        if (child + 1 < n && this.costs[child + 1] < this.costs[child]) child++;
+        if (this.costs[child] >= cost) break;
+        this.items[i] = this.items[child];
+        this.costs[i] = this.costs[child];
+        i = child;
+      }
+      this.items[i] = item;
+      this.costs[i] = cost;
+    }
+    return top;
+  }
+}
+
+/**
+ * The cheapest route through the stops in order, by A* on a grid of the lines
+ * along the parts' edges and through the stops. A state is a grid point, the
+ * heading the wire arrived with and the number of stops behind it.
+ */
+function searchRoute(stops: Point[], out: number | null, back: number | null, obstacles: Rect[]): Point[] {
+  // The lines beside each stop leave room to turn around.
+  const xs = sortedUnique([...stops.flatMap((s) => [s.x - EXIT_DIST, s.x, s.x + EXIT_DIST]), ...obstacles.flatMap((r) => [r.x, r.x + r.w])]);
+  const ys = sortedUnique([...stops.flatMap((s) => [s.y - EXIT_DIST, s.y, s.y + EXIT_DIST]), ...obstacles.flatMap((r) => [r.y, r.y + r.h])]);
+  const nx = xs.length, nodes = nx * ys.length;
+
+  // Grid steps through a part, to the right of and below each point. Part edges are grid lines, so a step is all in or all out.
+  const partRight = new Uint8Array(nodes), partBelow = new Uint8Array(nodes);
+  for (const r of obstacles) {
+    const x0 = indexOf(xs, r.x), x1 = indexOf(xs, r.x + r.w), y0 = indexOf(ys, r.y), y1 = indexOf(ys, r.y + r.h);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (y > y0 && y < y1 && x < x1) partRight[y * nx + x] = 1;
+        if (x > x0 && x < x1 && y < y1) partBelow[y * nx + x] = 1;
+      }
+    }
+  }
+
+  const stopNodes = stops.map((s) => indexOf(ys, s.y) * nx + indexOf(xs, s.x));
+  /** Distance from each stop through the rest. */
+  const rest = stops.map(() => 0);
+  for (let i = stops.length - 2; i >= 0; i--) rest[i] = rest[i + 1] + Math.abs(stops[i].x - stops[i + 1].x) + Math.abs(stops[i].y - stops[i + 1].y);
+
+  const layer = nodes * 4;
+  const cost = new Float64Array(layer * stops.length).fill(Infinity);
+  const cameFrom = new Int32Array(layer * stops.length).fill(-1);
+  const queue = new Queue();
+  /** Moves past any further stops at the same point. */
+  const passed = (node: number, stop: number) => {
+    let next = stop;
+    while (next < stops.length && stopNodes[next] === node) next++;
+    return next;
+  };
+  const visit = (node: number, heading: number, stop: number, g: number, previous: number) => {
+    let next = passed(node, stop);
+    // The last stop only counts if the wire can go on into the pin.
+    if (next === stops.length && back !== null && heading === back) next--;
+    if (next === stops.length) {
+      const total = g + (back !== null && heading !== opposite(back) ? CORNER_COST : 0);
+      if (total < goal.cost) { goal.cost = total; goal.node = node; goal.previous = previous; }
+      queue.push(-1, total);
+      return;
+    }
+    const state = next * layer + node * 4 + heading;
+    if (g >= cost[state]) return;
+    cost[state] = g;
+    cameFrom[state] = previous;
+    const target = stops[next];
+    queue.push(state, g + Math.abs(xs[node % nx] - target.x) + Math.abs(ys[Math.floor(node / nx)] - target.y) + rest[next]);
+  };
+  const goal = { cost: Infinity, node: stopNodes[stops.length - 1], previous: -1 };
+
+  for (const h of out === null ? [0, 1, 2, 3] : [out]) visit(stopNodes[0], h, 0, 0, -1);
+  while (queue.size > 0) {
+    const state = queue.pop();
+    if (state === -1) break;
+    const stop = Math.floor(state / layer);
+    const heading = state % 4;
+    const node = (state % layer - heading) / 4;
+    const x = node % nx, y = Math.floor(node / nx);
+    for (let h = 0; h < 4; h++) {
+      if (h === opposite(heading)) continue;
+      const toX = x + HEADINGS[h].dx, toY = y + HEADINGS[h].dy;
+      if (toX < 0 || toY < 0 || toX >= nx || toY >= ys.length) continue;
+      const length = Math.abs(xs[toX] - xs[x]) + Math.abs(ys[toY] - ys[y]);
+      const corner = Math.min(y, toY) * nx + Math.min(x, toX);
+      const crosses = h % 2 === 0 ? partRight[corner] : partBelow[corner];
+      visit(toY * nx + toX, h, stop, cost[state] + length * (crosses ? CROSSING_COST : 1) + (h === heading ? 0 : CORNER_COST), state);
+    }
+  }
+
+  const pointAt = (node: number) => ({ x: xs[node % nx], y: ys[Math.floor(node / nx)] });
+  const points = [pointAt(goal.node)];
+  for (let state = goal.previous; state !== -1; state = cameFrom[state]) points.push(pointAt(Math.floor((state % layer) / 4)));
+  return points.reverse();
+}
+
+/** Drop repeated points and points along straight stretches, keeping the bends. */
+function tidy(raw: Point[], bends: Point[]): Route {
+  const points: Point[] = [];
+  const bendsBefore: number[] = [];
+  let passed = 0;
+  /** Whether the last point is a bend. */
+  let fixed = false;
+  for (const p of raw) {
+    const before = passed;
+    while (passed < bends.length && same(p, bends[passed])) passed++;
+    const last = points[points.length - 1];
+    if (last && same(last, p)) { fixed ||= passed > before; continue; }
+    const previous = points[points.length - 2];
+    if (previous && !fixed && headingOf(previous, last) === headingOf(last, p)) points[points.length - 1] = p;
+    else {
+      if (last) bendsBefore.push(before);
+      points.push(p);
+    }
+    fixed = passed > before;
+  }
+  return { points, bendsBefore };
+}
+
+/** The place on a route nearest to a point, and how many bends come before it. */
+export function nearestOnRoute({ points, bendsBefore }: Route, p: Point): { point: Point; index: number } {
+  let best = { point: points[0], index: 0 };
+  let distance = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const point = {
+      x: Math.min(Math.max(p.x, Math.min(a.x, b.x)), Math.max(a.x, b.x)),
+      y: Math.min(Math.max(p.y, Math.min(a.y, b.y)), Math.max(a.y, b.y)),
+    };
+    const d = Math.hypot(point.x - p.x, point.y - p.y);
+    if (d < distance) { distance = d; best = { point, index: bendsBefore[i - 1] }; }
+  }
+  return best;
 }
 
 /** SVG path through the points, with rounded corners. */
-export function buildPath(pts: Pt[]): string {
+export function buildPath(pts: Point[]): string {
   if (pts.length < 2) return '';
   let d = `M ${pts[0].x} ${pts[0].y}`;
   for (let i = 1; i < pts.length; i++) {
@@ -44,60 +273,4 @@ export function buildPath(pts: Pt[]): string {
     d += ` L ${c.x} ${c.y}`;
   }
   return d;
-}
-
-const pathLength = (pts: Pt[]) =>
-  pts.slice(1).reduce((len, p, i) => len + Math.abs(p.x - pts[i].x) + Math.abs(p.y - pts[i].y), 0);
-
-/**
- * Route a wire that leaves each pin perpendicular to its part's edge, then
- * goes between the escape points around the other parts.
- */
-export function routeWire(
-  x1: number, y1: number, x2: number, y2: number,
-  rect1: Rect | null, rect2: Rect | null, others: Rect[]
-): string {
-  let e1 = { x: x1, y: y1 };
-  let e2 = { x: x2, y: y2 };
-  if (rect1) {
-    const d = escapeDir(x1, y1, rect1);
-    e1 = { x: x1 + d.dx * ESCAPE_DIST, y: y1 + d.dy * ESCAPE_DIST };
-  }
-  if (rect2) {
-    const d = escapeDir(x2, y2, rect2);
-    e2 = { x: x2 + d.dx * ESCAPE_DIST, y: y2 + d.dy * ESCAPE_DIST };
-  }
-  const start = { x: x1, y: y1 };
-  const end = { x: x2, y: y2 };
-  const allRects = [rect1, rect2, ...others].filter((r): r is Rect => Boolean(r));
-  const obs = allRects.map((r) => ({ x: r.x - WIRE_PAD, y: r.y - WIRE_PAD, w: r.w + WIRE_PAD * 2, h: r.h + WIRE_PAD * 2 }));
-
-  if (Math.abs(e1.x - e2.x) < 2 || Math.abs(e1.y - e2.y) < 2) return buildPath([start, e1, e2, end]);
-
-  const hvMid = { x: e2.x, y: e1.y };
-  const hvBlocked = obs.some((r) => segCrossesRect(e1.x, e1.y, hvMid.x, hvMid.y, r) || segCrossesRect(hvMid.x, hvMid.y, e2.x, e2.y, r));
-  if (!hvBlocked) return buildPath([start, e1, hvMid, e2, end]);
-
-  const vhMid = { x: e1.x, y: e2.y };
-  const vhBlocked = obs.some((r) => segCrossesRect(e1.x, e1.y, vhMid.x, vhMid.y, r) || segCrossesRect(vhMid.x, vhMid.y, e2.x, e2.y, r));
-  if (!vhBlocked) return buildPath([start, e1, vhMid, e2, end]);
-
-  const blocker =
-    obs.find((r) => segCrossesRect(e1.x, e1.y, e2.x, e1.y, r) || segCrossesRect(e2.x, e1.y, e2.x, e2.y, r)) ||
-    obs.find((r) => segCrossesRect(e1.x, e1.y, e1.x, e2.y, r) || segCrossesRect(e1.x, e2.y, e2.x, e2.y, r));
-  if (blocker) {
-    const detours: Pt[][] = [
-      [{ x: e1.x, y: blocker.y - 2 }, { x: e2.x, y: blocker.y - 2 }],
-      [{ x: e1.x, y: blocker.y + blocker.h + 2 }, { x: e2.x, y: blocker.y + blocker.h + 2 }],
-      [{ x: blocker.x - 2, y: e1.y }, { x: blocker.x - 2, y: e2.y }],
-      [{ x: blocker.x + blocker.w + 2, y: e1.y }, { x: blocker.x + blocker.w + 2, y: e2.y }],
-    ];
-    let best: Pt[] | null = null;
-    for (const [a, b] of detours) {
-      const pts = [start, e1, a, b, e2, end];
-      if (!best || pathLength(pts) < pathLength(best)) best = pts;
-    }
-    if (best) return buildPath(best);
-  }
-  return buildPath([start, e1, hvMid, e2, end]);
 }

@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectStore } from '../../project/projectStore';
-import type { Part } from '../../project/types';
+import type { Part, Point } from '../../project/types';
+import { shiftBends } from '../../project/wires';
 import { PartView } from './PartView';
 import { drawerSide, PartInspector } from './PartInspector';
-import { CanvasPin, findNearestPin, partPins, pinPosition, recordTypePins, rotatedPartBounds, wireColorFor } from './pins';
-import { Rect, routeWire } from './wireRouting';
+import { CanvasPin, drawnPartBounds, findNearestPin, partPins, pinPosition, recordTypePins, rotatedPartBounds, wireColorFor } from './pins';
+import { buildPath, nearestOnRoute, Rect, routeWire, type WireEnd } from './wireRouting';
+import { BendHandles, WireHits, WireLayer, wirePath, type WirePath } from './WireLayer';
+import { WireBar } from './WireBar';
+import { findWireColor, WIRE_COLORS } from './wireColors';
+import { snapBend, useBendDrag } from './useBendDrag';
+import { BREADBOARD_SIZES } from './partVisuals';
 import { partsInRect, rectBetween } from './arrange';
 import { SelectionBar } from './SelectionBar';
 import { FaultOverlay, SimOverlay } from './SimOverlay';
@@ -76,6 +82,12 @@ function partRect(p: Part, dx = 0, dy = 0): Rect {
   return rotatedPartBounds(p, dx, dy);
 }
 
+/** Breadboards lie under everything, and wires run across them. */
+const isBreadboard = (p: Part) => p.type in BREADBOARD_SIZES;
+
+/** What a wire at this pin has to leave. */
+const wireEnd = (part: Part, pin: Point): WireEnd => ({ pin, rect: isBreadboard(part) ? null : drawnPartBounds(part) });
+
 export function CircuitCanvas({
   activeTool, zoom, placeType, showGrid, snapToGrid, darkMode,
   onZoomChange, onStatusChange, onCoordinatesChange, onPlaced, inspectorOpen, onInspectorOpenChange, onAction,
@@ -83,6 +95,7 @@ export function CircuitCanvas({
   const parts = useProjectStore((s) => s.parts);
   const wires = useProjectStore((s) => s.wires);
   const selectedIds = useProjectStore((s) => s.selectedIds);
+  const selectedWireId = useProjectStore((s) => s.selectedWireId);
   const actions = useProjectStore.getState;
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -92,11 +105,17 @@ export function CircuitCanvas({
   const [drag, setDrag] = useState<DragState | null>(null);
   const [marquee, setMarquee] = useState<Marquee | null>(null);
   const [wireStart, setWireStart] = useState<CanvasPin | null>(null);
-  const [wirePreview, setWirePreview] = useState<{ x: number; y: number } | null>(null);
+  const [wirePreview, setWirePreview] = useState<Point | null>(null);
+  /** Bends placed so far in the wire being drawn. */
+  const [wireBends, setWireBends] = useState<Point[]>([]);
+  /** Colour picked for the wire being drawn, or null to go by its pins. */
+  const [wireColor, setWireColor] = useState<string | null>(null);
   const [hoveredPin, setHoveredPin] = useState<CanvasPin | null>(null);
   const [redProbe, setRedProbe] = useState<ProbeTarget | null>(null);
   const [blackProbe, setBlackProbe] = useState<ProbeTarget | null>(null);
   const [nextProbe, setNextProbe] = useState<'red' | 'black'>('red');
+  /** Set when a drag ends, so that the click that follows is ignored. */
+  const justDragged = useRef(false);
   const inspectorRef = useRef<HTMLElement>(null);
   const [containerSize, setContainerSize] = useState({ width: 800, height: 600 });
   const scrollDrag = useRef<{ axis: 'h' | 'v'; startMouse: number; startPan: number } | null>(null);
@@ -200,6 +219,8 @@ export function CircuitCanvas({
   const cancelWire = useCallback((msg?: string) => {
     setWireStart(null);
     setWirePreview(null);
+    setWireBends([]);
+    setWireColor(null);
     setHoveredPin(null);
     if (msg) onStatusChange(msg);
   }, [onStatusChange]);
@@ -210,10 +231,11 @@ export function CircuitCanvas({
     const wire = actions().addWire(
       { partId: wireStart.partId, pin: wireStart.pin },
       { partId: end.partId, pin: end.pin },
-      wireColorFor(wireStart.pin, end.pin)
+      wireColor ?? wireColorFor(wireStart.pin, end.pin),
+      wireBends
     );
     cancelWire(wire ? `Wire: ${wireStart.pin} → ${end.pin}` : 'Those pins are already connected');
-  }, [wireStart, actions, cancelWire]);
+  }, [wireStart, wireColor, wireBends, actions, cancelWire]);
 
   const clearProbes = useCallback(() => {
     setRedProbe(null);
@@ -240,6 +262,46 @@ export function CircuitCanvas({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [wireStart, cancelWire, redProbe, blackProbe, clearProbes, onStatusChange]);
+
+  // ── Editing the selected wire ─────────────────────────────────────────────
+  const setBends = useCallback((id: string, bends: Point[], message: string) => {
+    actions().editWire(id, { bends });
+    onStatusChange(message);
+  }, [actions, onStatusChange]);
+  const { bendDrag, isBending, startBend } = useBendDrag(toCanvas, step, useCallback((id, bends) => {
+    // Letting go isn't a click on the canvas.
+    justDragged.current = true;
+    if (bends) setBends(id, bends, 'Wire bent');
+  }, [setBends]));
+
+  const colorWire = useCallback((value: string) => {
+    const name = findWireColor(value)?.name ?? value;
+    if (activeTool === 'wire' && wireStart) {
+      setWireColor(value);
+      onStatusChange(`Drawing a ${name.toLowerCase()} wire`);
+    } else if (selectedWireId) {
+      actions().editWire(selectedWireId, { color: value });
+      onStatusChange(`Wire colour: ${name}`);
+    }
+  }, [activeTool, wireStart, selectedWireId, actions, onStatusChange]);
+
+  // Other tools don't show the selection, so Delete must not act on it.
+  useEffect(() => {
+    if (activeTool !== 'select' && activeTool !== 'pan' && selectedWireId) actions().selectWire(null);
+  }, [activeTool, selectedWireId, actions]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && selectedWireId && !isBending) { actions().selectWire(null); return; }
+      const el = e.target;
+      const typing = el instanceof HTMLElement && (el.isContentEditable || el.matches('input:not([type=range]), textarea, select'));
+      if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+      const color = WIRE_COLORS.find((c) => c.key === e.key);
+      if (color) colorWire(color.value);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedWireId, isBending, actions, colorWire]);
 
   // ── Mouse handlers ────────────────────────────────────────────────────────
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
@@ -284,7 +346,6 @@ export function CircuitCanvas({
     setIsPanning(false);
   }, [drag, actions, onStatusChange]);
 
-  const justDragged = useRef(false);
   const handleMouseUp = useCallback(() => {
     if (drag?.moved) justDragged.current = true;
     endDrag();
@@ -356,7 +417,14 @@ export function CircuitCanvas({
     }
     if (activeTool === 'wire') {
       const nearest = findNearestPin(toCanvas(e.clientX, e.clientY), allPins());
-      if (!nearest) return;
+      if (!nearest) {
+        if (!wireStart) return;
+        const last = wireBends[wireBends.length - 1];
+        const bend = snapBend(toCanvas(e.clientX, e.clientY), [last ?? wireStart], step);
+        // The second click of a double-click lands on the same spot.
+        if (last?.x !== bend.x || last.y !== bend.y) setWireBends([...wireBends, bend]);
+        return;
+      }
       if (!wireStart) {
         setWireStart(nearest);
         setWirePreview({ x: nearest.x, y: nearest.y });
@@ -374,7 +442,7 @@ export function CircuitCanvas({
       return;
     }
     if (activeTool === 'select' && !addsToSelection(e)) actions().clearSelection();
-  }, [activeTool, toCanvas, allPins, wireStart, finishWire, onStatusChange, placeType, actions, onPlaced, nextProbe]);
+  }, [activeTool, toCanvas, allPins, wireStart, finishWire, onStatusChange, placeType, actions, onPlaced, nextProbe, wireBends, step]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -440,8 +508,25 @@ export function CircuitCanvas({
     if (activeTool === 'delete') {
       actions().removeWires([wireId]);
       onStatusChange('Wire deleted');
+      return;
     }
+    if (justDragged.current) { justDragged.current = false; return; }
+    actions().selectWire(wireId);
+    onStatusChange('Wire selected · Drag a handle to bend it');
   }, [activeTool, actions, onStatusChange]);
+
+  const addBend = useCallback((id: string, index: number, point: Point) => {
+    const bends = [...(actions().wires.find((w) => w.id === id)?.bends ?? [])];
+    bends.splice(index, 0, point);
+    setBends(id, bends, 'Bend added');
+  }, [actions, setBends]);
+
+  const handleWireDoubleClick = useCallback((path: WirePath, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (activeTool !== 'select') return;
+    const { point, index } = nearestOnRoute(path.route, toCanvas(e.clientX, e.clientY));
+    addBend(path.wire.id, index, point);
+  }, [activeTool, toCanvas, addBend]);
 
   const handleWheel = useCallback((e: React.WheelEvent) => {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -481,7 +566,8 @@ export function CircuitCanvas({
       };
       const ps = useProjectStore.getState().parts;
       if (ps.length === 0) { position(40, 40, 100); return; }
-      const rects = ps.map((p) => partRect(p));
+      const bends = useProjectStore.getState().wires.flatMap((w) => w.bends ?? []);
+      const rects = [...ps.map((p) => partRect(p)), ...bends.map((b) => ({ ...b, w: 0, h: 0 }))];
       const minX = Math.min(...rects.map((r) => r.x)), minY = Math.min(...rects.map((r) => r.y));
       const maxX = Math.max(...rects.map((r) => r.x + r.w)), maxY = Math.max(...rects.map((r) => r.y + r.h));
       const vw = containerSize.width - SCROLLBAR_SIZE, vh = containerSize.height - SCROLLBAR_SIZE;
@@ -501,21 +587,27 @@ export function CircuitCanvas({
   // ── Derived drawing data ──────────────────────────────────────────────────
   const partById = useMemo(() => new Map(parts.map((p) => [p.id, p])), [parts]);
 
-  const wirePaths = useMemo(() => wires.map((w) => {
+  /** What wires go around, where it is while being dragged. */
+  const obstacles = useMemo(() => parts.filter((p) => !isBreadboard(p)).map((p) => {
+    const o = offsetOf(p.id);
+    return drawnPartBounds({ ...p, x: p.x + o.dx, y: p.y + o.dy });
+  }), [parts, offsetOf]);
+
+  const wirePaths = useMemo(() => wires.flatMap((w) => {
     const a = partById.get(w.from.partId);
     const b = partById.get(w.to.partId);
-    if (!a || !b) return null;
+    if (!a || !b) return [];
     const oa = offsetOf(a.id), ob = offsetOf(b.id);
     const from = pinPosition(a, w.from.pin, oa);
     const to = pinPosition(b, w.to.pin, ob);
-    if (!from || !to) return null;
-    const others = parts.filter((p) => p.id !== a.id && p.id !== b.id).map((p) => {
-      const o = offsetOf(p.id);
-      return partRect(p, o.dx, o.dy);
-    });
-    return { wire: w, from, to, d: routeWire(from.x, from.y, to.x, to.y, partRect(a, oa.dx, oa.dy), partRect(b, ob.dx, ob.dy), others) };
+    if (!from || !to) return [];
+    const bends = bendDrag?.wireId === w.id ? bendDrag.bends : shiftBends(w, oa, ob).bends ?? [];
+    const at = (p: Part, o: { dx: number; dy: number }) => ({ ...p, x: p.x + o.dx, y: p.y + o.dy });
+    return [wirePath({ ...w, bends }, from, to, routeWire(wireEnd(at(a, oa), from), wireEnd(at(b, ob), to), bends, obstacles))];
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [wires, partById, parts, offsetOf, pinsVersion]);
+  }), [wires, partById, obstacles, offsetOf, bendDrag, pinsVersion]);
+  const selectedWire = (activeTool === 'select' || activeTool === 'pan') && !marquee?.drawn ? wires.find((w) => w.id === selectedWireId) : undefined;
+  const selectedPath = selectedWire && wirePaths.find((p) => p.wire.id === selectedWire.id);
 
   // On a first press the drawer waits for the button to be let go, or it could open under the mouse and take the click.
   const inspectedPart = inspectorOpen && (activeTool === 'select' || activeTool === 'pan') && selectedIds.length === 1
@@ -539,8 +631,28 @@ export function CircuitCanvas({
 
   const hint =
     activeTool === 'place' && placeType ? { bg: '#0078d7', text: 'Click to place · Esc to cancel' }
-      : activeTool === 'wire' ? { bg: '#1565c0', text: wireStart ? 'Click a pin to connect · Esc to cancel' : 'Click a pin to start drawing a wire' }
+      : activeTool === 'wire' ? { bg: '#1565c0', text: wireStart ? 'Click a pin to connect, or empty space to add a bend · Esc to cancel' : 'Click a pin to start drawing a wire' }
         : activeTool === 'delete' ? { bg: '#c62828', text: 'Click a part or wire to delete it' } : null;
+
+  const partView = (p: Part) => {
+    const o = offsetOf(p.id);
+    return (
+      <PartView
+        key={p.id}
+        part={p}
+        selected={selected.has(p.id)}
+        dx={o.dx}
+        dy={o.dy}
+        passThrough={activeTool === 'wire' || activeTool === 'probe'}
+        onClick={handlePartClick}
+        onMouseDown={handlePartMouseDown}
+        onContextMenu={handlePartContextMenu}
+        registerElement={registerElement}
+      />
+    );
+  };
+
+  const wireHits = <WireHits paths={wirePaths} onClick={handleWireClick} onDoubleClick={handleWireDoubleClick} />;
 
   const isHovered = (p: CanvasPin) => hoveredPin?.partId === p.partId && hoveredPin?.pin === p.pin;
 
@@ -559,6 +671,15 @@ export function CircuitCanvas({
       )}
       {activeTool === 'select' && selectedIds.length > 1 && !marquee?.drawn && !drag?.moved && (
         <SelectionBar count={selectedIds.length} darkMode={darkMode} onAction={onAction} />
+      )}
+      {selectedWire && !bendDrag && (
+        <WireBar
+          wire={selectedWire}
+          darkMode={darkMode}
+          onColor={colorWire}
+          onReset={() => setBends(selectedWire.id, [], 'Wire back to auto-route')}
+          onDelete={() => onAction('Delete')}
+        />
       )}
       {inspectedPart && inspectedRect && (
         <PartInspector
@@ -607,49 +728,35 @@ export function CircuitCanvas({
           {showGrid && <rect width="100%" height="100%" fill="url(#smallGrid)" />}
 
           <g transform={`translate(${pan.x}, ${pan.y}) scale(${scale})`}>
-            {parts.map((p) => {
-              const o = offsetOf(p.id);
-              return (
-                <PartView
-                  key={p.id}
-                  part={p}
-                  selected={selected.has(p.id)}
-                  dx={o.dx}
-                  dy={o.dy}
-                  passThrough={activeTool === 'wire' || activeTool === 'probe'}
-                  onClick={handlePartClick}
-                  onMouseDown={handlePartMouseDown}
-                  onContextMenu={handlePartContextMenu}
-                  registerElement={registerElement}
-                />
-              );
-            })}
+            {parts.filter(isBreadboard).map(partView)}
+            {/* Under the parts, so that wires don't cover switches and knobs. */}
+            {activeTool === 'select' && wireHits}
+            {parts.filter((p) => !isBreadboard(p)).map(partView)}
 
             <SimOverlay parts={parts} offsetOf={offsetOf} />
 
-            {wirePaths.map((wp) => wp && (
-              // Wires only take clicks from the delete tool, so they don't cover switches and knobs.
-              <g key={wp.wire.id} style={{ pointerEvents: activeTool === 'delete' ? undefined : 'none' }}>
-                <path d={wp.d} fill="none" stroke={activeTool === 'delete' ? '#c62828' : wp.wire.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-                <path
-                  d={wp.d} fill="none" stroke="transparent" strokeWidth={12} strokeLinecap="round" strokeLinejoin="round"
-                  style={{ cursor: 'pointer' }}
-                  onClick={(ev) => handleWireClick(wp.wire.id, ev)}
-                />
-                <circle cx={wp.from.x} cy={wp.from.y} r={3} fill={wp.wire.color} stroke="white" strokeWidth={0.5} />
-                <circle cx={wp.to.x} cy={wp.to.y} r={3} fill={wp.wire.color} stroke="white" strokeWidth={0.5} />
-              </g>
-            ))}
+            <WireLayer paths={wirePaths} selectedId={selectedWire?.id ?? null} deleting={activeTool === 'delete'} darkMode={darkMode} />
+            {activeTool === 'delete' && wireHits}
+            {selectedPath && (
+              <BendHandles
+                path={selectedPath}
+                scale={scale}
+                onPress={(e, index, added) => startBend(e, selectedPath.wire, [selectedPath.from, selectedPath.to], index, added)}
+                onAdd={(index, point) => addBend(selectedPath.wire.id, index, point)}
+                onRemove={(index) => setBends(selectedPath.wire.id, (selectedPath.wire.bends ?? []).filter((_, i) => i !== index), 'Bend removed')}
+              />
+            )}
 
             <FaultOverlay parts={parts} wires={wires} offsetOf={offsetOf} />
 
             {wireStart && wirePreview && (() => {
               const start = partById.get(wireStart.partId);
-              const others = parts.filter((p) => p.id !== wireStart.partId).map((p) => partRect(p));
+              if (!start) return null;
+              const { points } = routeWire(wireEnd(start, wireStart), { pin: wirePreview, rect: null }, wireBends, obstacles);
               return (
                 <path
-                  d={routeWire(wireStart.x, wireStart.y, wirePreview.x, wirePreview.y, start ? partRect(start) : null, null, others)}
-                  fill="none" stroke="#1b9e1b" strokeWidth={2} strokeDasharray="6 3" strokeLinecap="round" opacity={0.7}
+                  d={buildPath(points)}
+                  fill="none" stroke={wireColor ?? '#1b9e1b'} strokeWidth={2} strokeDasharray="6 3" strokeLinecap="round" opacity={0.7}
                 />
               );
             })()}

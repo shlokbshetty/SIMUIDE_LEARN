@@ -27,7 +27,7 @@ Express Backend (port 3000, proxied via Vite /api)
 
 - `src/app/App.tsx`: Root shell coordinating views, toolbar, bottom panel, settings, autosave, and cloud dialog.
 - `src/app/actions/`: `useBuildActions.ts` (verify, upload, simulate), `useMenuActions.ts` (menu commands and global keyboard shortcuts), `useProjectFiles.ts` (autosave, open/save `.simuide.json`, ZIP/SVG/BOM export, optional cloud save), `browserFiles.ts`.
-- `src/app/canvas/`: `PartView.tsx` (Wokwi elements, breadboards, rotation, upright labels), `Breadboard.tsx`, `pins.ts` (pin cache, rotation math, rotated bounds, snap), `wireRouting.ts` (orthogonal routing), `SimOverlay.tsx` (LED glow, buzzer rings), `useSimBinding.ts` (inputs, LEDs, servos, buzzers, onboard Uno LEDs, Web Audio), `partIo.ts` (what each part's element sends to and shows from the simulation), `PartInspector.tsx` (property drawer for the selected part), `partProperties.ts` (editable values, units, limits and sensor readings), `partVisuals.ts`.
+- `src/app/canvas/`: `PartView.tsx` (Wokwi elements, breadboards, rotation, upright labels), `Breadboard.tsx`, `pins.ts` (pin cache, rotation math, rotated bounds, snap), `wireRouting.ts` (routes wires at right angles through their bends and around parts), `WireLayer.tsx` (wires, click areas and bend handles), `useBendDrag.ts` (dragging and snapping bends), `WireBar.tsx` and `wireColors.ts` (colours of the selected wire), `SimOverlay.tsx` (LED glow, buzzer rings), `useSimBinding.ts` (inputs, LEDs, servos, buzzers, onboard Uno LEDs, Web Audio), `partIo.ts` (what each part's element sends to and shows from the simulation), `PartInspector.tsx` (property drawer for the selected part), `partProperties.ts` (editable values, units, limits and sensor readings), `partVisuals.ts`.
 - `src/app/components/`: `CircuitCanvas.tsx`, `ComponentPanel.tsx` (35 supported parts shown via `isSupportedPart`), `MainToolbar.tsx`, `MenuBar.tsx`, `StatusBar.tsx`, `AIPanel.tsx` (switched off).
 - `src/app/components/arduino-ide/`: `Sidebar.tsx` (Explorer), `Editor.tsx`, `BottomPanel.tsx` (`Problems`, `Output`, `Serial Monitor`), `syntaxHighlighter.tsx`, `arduinoData.ts` (`FileNode`, `OpenTab` types).
 - `src/components/`: `arduino/ArduinoToolbar.tsx`, `layout/LoadDialog.tsx`.
@@ -94,12 +94,14 @@ src/
 
 Selecting one part opens its properties (`PartInspector.tsx`): label, rotation, and its value, LED colour or what a sensor senses. Changes apply straight away, also while simulating. Once closed, the drawer stays closed until a part is right-clicked. Capacitance is saved and exported but does not affect the simulation. Clicking the PIR while simulating triggers it.
 
+Click a wire to select it, then pick a colour or drag a handle to bend it. Double-click a wire to add a bend and a bend to remove it. While drawing a wire, click empty space to add a bend. Wires without bends are routed automatically each time they are drawn; bends are saved with the project. Wires may overlap, and breadboards are always drawn under the other parts.
+
 Other entries listed in `ComponentPanel.tsx` are hidden from the palette until modeled in `src/sim/parts.ts`; if loaded from a file, they render as a grey *"not supported yet"* box and are excluded from simulation.
 
 ## Keyboard Shortcuts
 
 - **Global:** `Ctrl+S` (Save), `Ctrl+Shift+S` (Save As), `Ctrl+O` (Open), `Ctrl+N` (New Project), `Ctrl+R` (Verify/Compile), `Ctrl+U` (Upload), `Ctrl+,` (Preferences), `Ctrl+Shift+M` (Serial Monitor), `Ctrl+G` (Toggle Grid), `F5` (Simulate), `F6` (Stop Simulation).
-- **Canvas view:** `Escape` (Select / cancel), `W` (Wire tool), `R` (Rotate selection 90°), `Space` (Pan tool), `Del`/`Backspace` (Delete), `Ctrl+Z` / `Ctrl+Y` (Undo/Redo), `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+A` (Clipboard/Select All), `Ctrl++` / `Ctrl+-` (Zoom), `Ctrl+Shift+H` (Fit to Window).
+- **Canvas view:** `Escape` (Select / cancel), `W` (Wire tool), `R` (Rotate selection 90°), `Space` (Pan tool), `Del`/`Backspace` (Delete the selected parts or wire), `0` `2` `3` `4` `5` `6` `7` `9` (Wire colour: black, red, orange, yellow, green, blue, purple, white), `Ctrl+Z` / `Ctrl+Y` (Undo/Redo), `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+A` (Clipboard/Select All), `Ctrl++` / `Ctrl+-` (Zoom), `Ctrl+Shift+H` (Fit to Window).
 
 **`src/app/App.tsx`** — The main application component. Manages:
 

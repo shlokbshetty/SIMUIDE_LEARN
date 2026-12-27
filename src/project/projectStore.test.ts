@@ -185,6 +185,75 @@ describe('project store', () => {
     expect(store().duplicateSelection()).toBe(0);
   });
 
+  describe('wires', () => {
+    const wired = (bends?: { x: number; y: number }[]) => {
+      const a = store().addPart('resistor', 0, 0);
+      const b = store().addPart('led', 200, 0);
+      const w = store().addWire({ partId: a.id, pin: '2' }, { partId: b.id, pin: 'A' }, '#000000', bends)!;
+      return { a, b, w, wire: () => store().wires[0] };
+    };
+
+    it('undoes and redoes colours and bends', () => {
+      const { w, wire } = wired();
+      expect(wire()).not.toHaveProperty('bends');
+      store().editWire(w.id, { color: '#ff0000' });
+      store().editWire(w.id, { bends: [{ x: 5, y: 6 }] });
+      store().undo();
+      expect(wire()).toEqual({ ...w, color: '#ff0000' });
+      store().undo();
+      expect(wire().color).toBe('#000000');
+      store().redo();
+      store().redo();
+      expect(wire()).toEqual({ ...w, color: '#ff0000', bends: [{ x: 5, y: 6 }] });
+      store().editWire(w.id, { bends: [] });
+      expect(wire()).not.toHaveProperty('bends');
+    });
+
+    it('adds no undo step when nothing changes', () => {
+      const { w } = wired([{ x: 1, y: 1 }]);
+      const { past } = store();
+      store().editWire(w.id, { color: '#000000', bends: [{ x: 1, y: 1 }] });
+      store().removeWires(['missing']);
+      expect(store().past).toBe(past);
+    });
+
+    it('moves bends with both ends, but not with one', () => {
+      const { a, b, wire } = wired([{ x: 100, y: 50 }]);
+      store().moveParts([a.id, b.id], 20, 40);
+      expect(wire().bends).toEqual([{ x: 120, y: 90 }]);
+      store().moveParts([a.id], 20, 0);
+      expect(wire().bends).toEqual([{ x: 120, y: 90 }]);
+      store().placeParts(new Map([a, b].map(({ id }) => {
+        const p = store().parts.find((x) => x.id === id)!;
+        return [id, { x: p.x - 20, y: p.y }];
+      })));
+      expect(wire().bends).toEqual([{ x: 100, y: 90 }]);
+      store().undo();
+      expect(wire().bends).toEqual([{ x: 120, y: 90 }]);
+    });
+
+    it('copies bends along with the parts', () => {
+      const { a, b } = wired([{ x: 100, y: 50 }]);
+      store().select([a.id, b.id]);
+      store().duplicateSelection();
+      expect(store().wires[1].bends).toEqual([{ x: 140, y: 90 }]);
+      expect(store().wires[0].bends).toEqual([{ x: 100, y: 50 }]);
+    });
+
+    it('never selects a wire and parts together', () => {
+      const { a, w } = wired();
+      store().selectWire(w.id);
+      expect(store().selectedIds).toEqual([]);
+      store().toggleSelect(a.id);
+      expect(store().selectedWireId).toBeNull();
+      store().selectWire(w.id);
+      store().editWire(w.id, { color: '#ffffff' });
+      expect(store().selectedWireId).toBe(w.id);
+      store().removeParts([a.id]);
+      expect(store().selectedWireId).toBeNull();
+    });
+  });
+
   it('toggles parts in and out of the selection', () => {
     store().select(['a']);
     store().toggleSelect('b');
