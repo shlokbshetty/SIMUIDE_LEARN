@@ -82,6 +82,7 @@ export default function App() {
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<AuthUserSummary | null>(null);
+  const [authResolved, setAuthResolved] = useState(false);
   const [guestStatus, setGuestStatus] = useState<GuestStatus>(() => computeGuestStatus(readGuestRecord()));
   const [cloudSaveEnabled, setCloudSaveEnabled] = useState(false);
   useEffect(() => {
@@ -91,13 +92,18 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (mounted && typeof d?.cloudSave === 'boolean') setCloudSaveEnabled(d.cloudSave); })
       .catch(() => {});
-    void fetchCurrentUser().then((u) => { if (mounted) setAuthUser(u); });
-    void subscribeFirebaseAuth((u) => { if (mounted) setFirebaseUser(u); }).then((fn) => { unsubFb = fn; });
+    Promise.all([
+      fetchCurrentUser().then((u) => { if (mounted) setAuthUser(u); }),
+      subscribeFirebaseAuth((u) => { if (mounted) setFirebaseUser(u); }).then((fn) => { unsubFb = fn; }),
+    ]).finally(() => {
+      if (mounted) setAuthResolved(true);
+    });
     const timer = setInterval(() => {
       if (mounted) setGuestStatus(computeGuestStatus(readGuestRecord()));
     }, 15_000);
     return () => { mounted = false; unsubFb(); clearInterval(timer); };
   }, []);
+  const sandboxAuthLocked = authResolved && !firebaseUser && !authUser && !guestStatus.active;
   useEffect(() => {
     if (firebaseUser) {
       void saveUserPreferencesToFirestore(firebaseUser.uid, { theme: darkMode ? 'dark' : 'light' });
@@ -483,7 +489,8 @@ export default function App() {
       />
 
       <AuthDialog
-        open={authDialogOpen}
+        open={authDialogOpen || sandboxAuthLocked}
+        locked={sandboxAuthLocked}
         user={authUser}
         firebaseUser={firebaseUser}
         darkMode={darkMode}

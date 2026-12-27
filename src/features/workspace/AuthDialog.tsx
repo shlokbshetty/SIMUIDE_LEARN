@@ -6,6 +6,7 @@ import { computeGuestStatus, formatRemaining, readGuestRecord, startGuestSession
 
 interface AuthDialogProps {
   open: boolean;
+  locked?: boolean;
   user: AuthUser | null;
   firebaseUser?: AuthUserSummary | null;
   darkMode: boolean;
@@ -14,7 +15,7 @@ interface AuthDialogProps {
   onGuestChange?: (status: GuestStatus) => void;
 }
 
-export function AuthDialog({ open, user, firebaseUser = null, darkMode, onClose, onAuthChange, onGuestChange }: AuthDialogProps) {
+export function AuthDialog({ open, locked = false, user, firebaseUser = null, darkMode, onClose, onAuthChange, onGuestChange }: AuthDialogProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -57,7 +58,7 @@ export function AuthDialog({ open, user, firebaseUser = null, darkMode, onClose,
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 backdrop-blur-sm" onClick={() => { if (!locked) onClose(); }}>
       <div
         role="dialog"
         aria-label="Account"
@@ -69,11 +70,13 @@ export function AuthDialog({ open, user, firebaseUser = null, darkMode, onClose,
         <div className={`flex items-center justify-between px-4 py-3 border-b ${dm ? 'border-white/10' : 'border-[#e1e3e2]'}`}>
           <span className="text-[13.5px] font-bold flex items-center gap-2" style={{ fontFamily: "'Manrope', 'DM Sans', sans-serif" }}>
             <User size={15} className="text-[#c84b14]" />
-            {user ? 'SimuIDE Account' : mode === 'login' ? 'Sign In' : 'Create Account'}
+            {user || firebaseUser ? 'SimuIDE Account' : locked ? 'Sign In Required · Sandbox' : mode === 'login' ? 'Sign In' : 'Create Account'}
           </span>
-          <button onClick={onClose} title="Close" className="opacity-60 hover:opacity-100 p-1 rounded">
-            <X size={16} />
-          </button>
+          {!locked && (
+            <button onClick={onClose} title="Close" className="opacity-60 hover:opacity-100 p-1 rounded">
+              <X size={16} />
+            </button>
+          )}
         </div>
 
         <div className="p-4">
@@ -236,6 +239,11 @@ export function AuthDialog({ open, user, firebaseUser = null, darkMode, onClose,
                       ? `Guest cooldown (${formatRemaining(guestStatus.cooldownRemainingMs)} left)`
                       : 'Continue as Guest (1 hour / 24h)'}
                 </button>
+                {locked && (
+                  <a href="/" className="block text-center text-[11.5px] opacity-75 underline pt-1">
+                    Back to Home
+                  </a>
+                )}
               </div>
             </form>
           )}
