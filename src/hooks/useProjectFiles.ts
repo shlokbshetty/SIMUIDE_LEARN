@@ -3,9 +3,12 @@ import JSZip from 'jszip';
 import { useProjectStore, type CloudLink } from '../project/projectStore';
 import { fromJSON, parseProject, PROJECT_FILE_EXTENSION, stringifyProject, toJSON, type LoadResult } from '../project/serialize';
 import { exportSpiceNetlist } from '../project/netlistExport';
+import { createShareLink } from '../project/shareLink';
+import { fromWokwi, isWokwiDiagram, toWokwi } from '../project/wokwi';
+import { readWokwiZip } from '../project/wokwiZip';
 import { describeValue } from '../features/canvas/partProperties';
 import { loadCircuit, loadSharedCircuit, saveCircuit, shareCircuit } from '../api/circuits';
-import { downloadBlob, downloadText, fileNameFor, pickTextFile } from '../lib/browserFiles';
+import { downloadBlob, downloadText, fileNameFor, pickFile } from '../lib/browserFiles';
 
 const AUTOSAVE_KEY = 'simuide-project';
 const CLOUD_LINK_KEY = 'simuide-cloud-link';
@@ -66,6 +69,19 @@ export async function saveProjectToCloud(name: string): Promise<'updated' | 'cre
   return id === existing?.id ? 'updated' : 'created';
 }
 
+/** The canvas listens for this. It waits a moment so that the new parts are there to fit. */
+const fitView = () => setTimeout(() => window.dispatchEvent(new CustomEvent('simuide-reset-view')), 0);
+
+/** A Wokwi diagram, or null for anything else, which the project reader then explains. */
+function parseDiagram(text: string): unknown {
+  try {
+    const raw: unknown = JSON.parse(text);
+    return isWokwiDiagram(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Save, open and export actions. All of them go through serialize.ts. */
 export function useProjectFiles(report: (msg: string) => void) {
   const apply = useCallback((result: LoadResult, from: string) => {
@@ -85,15 +101,55 @@ export function useProjectFiles(report: (msg: string) => void) {
     report('Project saved');
   }, [report]);
 
-  const open = useCallback(async () => {
-    const picked = await pickTextFile('.json,application/json');
-    if (!picked) return;
+  /** Open a project file, a Wokwi diagram.json (the circuit only) or a Wokwi ZIP. */
+  const openFile = useCallback(async (accept: string) => {
+    const file = await pickFile(accept);
+    if (!file) return;
     try {
-      apply(parseProject(picked.text), picked.name);
+      if (/\.zip$/i.test(file.name)) {
+        const result = await readWokwiZip(await file.arrayBuffer(), file.name.replace(/\.zip$/i, ''));
+        // Undo can't bring the old project back, so ask first.
+        if (!window.confirm(`Open ${file.name}? This replaces the current circuit and sketch.`)) return;
+        apply(result, file.name);
+        fitView();
+        return;
+      }
+      const text = await file.text();
+      const diagram = parseDiagram(text);
+      if (!diagram) { apply(parseProject(text), file.name); return; }
+      const { parts, wires, warnings } = fromWokwi(diagram);
+      useProjectStore.getState().applyCircuitSnapshot(parts, wires);
+      fitView();
+      report([`Imported the circuit from ${file.name}. Your sketch is unchanged`, ...warnings].join(' · '));
     } catch (err) {
-      report(`Could not open ${picked.name}: ${err instanceof Error ? err.message : String(err)}`);
+      report(`Could not open ${file.name}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }, [apply, report]);
+  const open = useCallback(() => openFile('.json,application/json'), [openFile]);
+  const importWokwi = useCallback(() => openFile('.json,.zip,application/json,application/zip'), [openFile]);
+
+  const exportWokwi = useCallback(() => {
+    const project = useProjectStore.getState().getProject();
+    if (project.parts.length === 0) { report('No parts to export'); return; }
+    const { diagram, warnings } = toWokwi(project);
+    downloadText(JSON.stringify(diagram, null, 2), 'diagram.json');
+    report(['Exported diagram.json. Copy your sketch to Wokwi separately, or export a ZIP', ...warnings].join(' · '));
+  }, [report]);
+
+  /** A link that holds the whole project, or null (and a message) if it is too large. */
+  const makeShareLink = useCallback(async (): Promise<string | null> => {
+    try {
+      return await createShareLink(useProjectStore.getState().getProject(), window.location.origin);
+    } catch (err) {
+      report(`Could not make a share link: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
+    }
+  }, [report]);
+
+  const openShared = useCallback((result: LoadResult) => {
+    apply(result, `shared "${result.project.name}"`);
+    fitView();
+  }, [apply]);
 
   const exportZip = useCallback(async () => {
     const project = useProjectStore.getState().getProject();
@@ -101,9 +157,11 @@ export function useProjectFiles(report: (msg: string) => void) {
     const base = fileNameFor(project.name);
     const folder = zip.folder(base) ?? zip;
     project.files.forEach((f) => folder.file(f.name, f.content));
+    const { diagram, warnings } = toWokwi(project);
+    folder.file('diagram.json', JSON.stringify(diagram, null, 2));
     zip.file(`project${PROJECT_FILE_EXTENSION}`, stringifyProject(project));
     downloadBlob(await zip.generateAsync({ type: 'blob' }), `${base}.zip`);
-    report('Project exported as ZIP');
+    report(['Project exported as ZIP', ...warnings].join(' · '));
   }, [report]);
 
   const exportSvg = useCallback(() => {
@@ -161,7 +219,7 @@ export function useProjectFiles(report: (msg: string) => void) {
       }
       if (!cloudId) return;
       const { shareId } = await shareCircuit(cloudId);
-      const url = `${window.location.origin}/?share=${encodeURIComponent(shareId)}`;
+      const url = `${window.location.origin}/sandbox?share=${encodeURIComponent(shareId)}`;
       try { await navigator.clipboard?.writeText(url); } catch { /* clipboard may be blocked */ }
       report(`Share link ready: ${url}`);
       window.prompt('Copy this shareable circuit link:', url);
@@ -181,5 +239,5 @@ export function useProjectFiles(report: (msg: string) => void) {
     }
   }, [apply, report]);
 
-  return { save, open, exportZip, exportSvg, exportBom, exportNetlist, saveToCloud, openFromCloud, shareCloudLink, openSharedCircuit };
+  return { save, open, importWokwi, exportWokwi, makeShareLink, openShared, exportZip, exportSvg, exportBom, exportNetlist, saveToCloud, openFromCloud, shareCloudLink, openSharedCircuit };
 }

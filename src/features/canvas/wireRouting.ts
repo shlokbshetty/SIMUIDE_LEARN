@@ -22,7 +22,14 @@ export function exitHeading(pin: Point, r: Rect): number {
   return [3, 1, 2, 0].reduce((best, h) => (distances[h] < distances[best] ? h : best));
 }
 
-function exitPoint(pin: Point, r: Rect, heading: number): Point {
+function exitPoint(pin: Point, r: Rect, heading: number, next?: Point): Point {
+  // A bend straight ahead, before the usual exit, is where the wire turns.
+  const { dx, dy } = HEADINGS[heading];
+  if (next) {
+    const ahead = (next.x - pin.x) * dx + (next.y - pin.y) * dy, aside = (next.x - pin.x) * dy + (next.y - pin.y) * dx;
+    const exit = exitPoint(pin, r, heading);
+    if (Math.abs(aside) < 1e-6 && ahead > 0 && ahead < (exit.x - pin.x) * dx + (exit.y - pin.y) * dy) return pin;
+  }
   switch (heading) {
     case 0: return { x: r.x + r.w + EXIT_DIST, y: pin.y };
     case 1: return { x: pin.x, y: r.y + r.h + EXIT_DIST };
@@ -60,8 +67,8 @@ export interface Route {
 export function routeWire(from: WireEnd, to: WireEnd, bends: Point[], obstacles: Rect[]): Route {
   const out = from.rect ? exitHeading(from.pin, from.rect) : null;
   const back = to.rect ? exitHeading(to.pin, to.rect) : null;
-  const first = from.rect && out !== null ? exitPoint(from.pin, from.rect, out) : from.pin;
-  const last = to.rect && back !== null ? exitPoint(to.pin, to.rect, back) : to.pin;
+  const first = from.rect && out !== null ? exitPoint(from.pin, from.rect, out, bends[0]) : from.pin;
+  const last = to.rect && back !== null ? exitPoint(to.pin, to.rect, back, bends[bends.length - 1]) : to.pin;
   const padded = obstacles.map((r) => ({ x: r.x - WIRE_PAD, y: r.y - WIRE_PAD, w: r.w + WIRE_PAD * 2, h: r.h + WIRE_PAD * 2 }));
   const between = (bends.length === 0 && directRoute(first, out, last, back, padded))
     || searchRoute([first, ...bends, last], out, back, padded);

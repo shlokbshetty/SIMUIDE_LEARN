@@ -31,7 +31,7 @@ Express Backend (port 3000, proxied via Vite /api)
 - `src/app/components/`: `CircuitCanvas.tsx`, `ComponentPanel.tsx` (35 supported parts shown via `isSupportedPart`), `MainToolbar.tsx`, `MenuBar.tsx`, `StatusBar.tsx`, `AIPanel.tsx` (switched off).
 - `src/app/components/arduino-ide/`: `Sidebar.tsx` (Explorer), `Editor.tsx`, `BottomPanel.tsx` (`Problems`, `Output`, `Serial Monitor`), `syntaxHighlighter.tsx`, `arduinoData.ts` (`FileNode`, `OpenTab` types).
 - `src/components/`: `arduino/ArduinoToolbar.tsx`, `layout/LoadDialog.tsx`.
-- `src/project/`: `types.ts`, `projectStore.ts`, `serialize.ts`, `starter.ts`, `labels.ts`, `ids.ts`.
+- `src/project/`: `wokwi.ts` and `wokwiZip.ts` (Wokwi `diagram.json` and ZIP), `shareLink.ts` (projects in a URL), `types.ts`, `projectStore.ts`, `serialize.ts`, `starter.ts`, `labels.ts`, `ids.ts`.
 - `src/sim/`: `parts.ts`, `netlist.ts`, `solver.ts`, `avr.ts`, `engine.ts`, `peripherals.ts`, `devices.ts`, `__fixtures__/`.
 - `src/store/`: `arduinoStore.ts`, `simulationStore.ts`.
 - `src/api/`: `arduino.ts`, `circuits.ts`.
@@ -95,6 +95,10 @@ src/
 Selecting one part opens its properties (`PartInspector.tsx`): label, rotation, and its value, LED colour or what a sensor senses. Changes apply straight away, also while simulating. Once closed, the drawer stays closed until a part is right-clicked. Capacitance is saved and exported but does not affect the simulation. Clicking the PIR while simulating triggers it.
 
 Click a wire to select it, then pick a colour or drag a handle to bend it. Double-click a wire to add a bend and a bend to remove it. While drawing a wire, click empty space to add a bend. Wires without bends are routed automatically each time they are drawn; bends are saved with the project. Wires may overlap, and breadboards are always drawn under the other parts.
+
+**Wokwi:** *File > Import from Wokwi* takes a `diagram.json` (the circuit only, can be undone) or a project ZIP (circuit and code). *Export Wokwi diagram.json* and *Export Project as ZIP* write one. Wokwi has no battery or capacitor, and unsupported Wokwi parts are kept as grey boxes.
+
+**Share links:** *File > Copy Share Link* puts the whole project, compressed, after the `#` of `/sandbox#circuit=…`, so no server is needed and none sees it. The reader is asked before it replaces their project. While they sign in, it waits in the tab's session storage. Settings of parts come from other people's files, so only the names in `elementAttrs` (`partVisuals.ts`) reach the page.
 
 Other entries listed in `ComponentPanel.tsx` are hidden from the palette until modeled in `src/sim/parts.ts`; if loaded from a file, they render as a grey *"not supported yet"* box and are excluded from simulation.
 

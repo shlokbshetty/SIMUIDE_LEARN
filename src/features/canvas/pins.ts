@@ -1,5 +1,5 @@
 import type { Part } from '../../project/types';
-import { drawnSize, partSize } from './partVisuals';
+import { drawnSize, partSize, WOKWI_MAP } from './partVisuals';
 
 /** A pin position relative to its part's top-left corner. */
 export interface LocalPin {
@@ -91,6 +91,13 @@ export function recordTypePins(type: string, pinInfo: unknown): boolean {
     pinInfo.map((p: { name: string; x: number; y: number }) => ({ name: String(p.name), x: Number(p.x), y: Number(p.y) }))
   );
   return true;
+}
+
+/** Make sure a type's pin positions are known, by asking a fresh element for them. */
+export function ensureTypePins(type: string): void {
+  const tag = WOKWI_MAP[type]?.tag;
+  if (!tag || pinCache.has(type) || typeof document === 'undefined') return;
+  recordTypePins(type, (document.createElement(tag) as HTMLElement & { pinInfo?: unknown }).pinInfo);
 }
 
 /** Rotate a local point around a part's center (w/2, h/2). */
