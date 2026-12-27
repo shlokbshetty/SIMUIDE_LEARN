@@ -730,7 +730,7 @@ export function CircuitCanvas({
         selected={selected.has(p.id)}
         dx={o.dx}
         dy={o.dy}
-        passThrough={activeTool === 'wire' || activeTool === 'probe'}
+        passThrough={activeTool === 'wire' || activeTool === 'probe' || activeTool === 'place'}
         onFocus={handlePartFocus}
         onClick={handlePartClick}
         onMouseDown={handlePartMouseDown}
