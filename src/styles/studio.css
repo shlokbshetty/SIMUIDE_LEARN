@@ -67,9 +67,10 @@
 .project-dropdown button[aria-pressed=true],.studio-tool[aria-pressed=true],.parts-tabs button[aria-pressed=true],.part-choice[data-selected=true] {color:var(--accent);background:var(--tint)}
 .project-dropdown hr {margin:5px 8px;border-color:var(--line)}
 .studio-pico {height:37px;margin-left:8px;border:1px solid var(--line);padding:0 12px 0 8px;color:var(--ink);font-weight:650}
-.studio-tv {display:block;position:relative;width:26px;height:26px;background:url(/curriculum/preview/assets/pico.png) center/contain no-repeat}
-.studio-tv:after {content:"";position:absolute;left:27%;top:44%;width:2px;height:4px;background:#82ffea;border-radius:2px;box-shadow:6px 0 #82ffea}
-.studio-tv:before {content:"";position:absolute;left:34%;top:55%;width:5px;height:4px;border-bottom:1.5px solid #82ffea;border-radius:50%}
+.studio-tv {display:block;position:relative;width:26px;height:26px;isolation:isolate}
+.tv-shell {position:absolute;inset:0;background:url(/curriculum/preview/assets/pico.png) center/contain no-repeat}
+.tv-shell:after {content:"";position:absolute;left:27%;top:44%;width:2px;height:4px;background:#82ffea;border-radius:2px;box-shadow:6px 0 #82ffea}
+.tv-shell:before {content:"";position:absolute;left:34%;top:55%;width:5px;height:4px;border-bottom:1.5px solid #82ffea;border-radius:50%}
 .studio-toolbar {height:54px;gap:12px}
 .panel-toggle {color:var(--ink);padding:0 8px;gap:9px}
 .tool-scroll {overflow:auto;scrollbar-width:thin;min-width:0;gap:8px}

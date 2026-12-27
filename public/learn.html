@@ -133,23 +133,42 @@
   </main>
   <footer class="wrap"><a class="wordmark" href="/sandbox"><img src="curriculum/preview/assets/mark.svg" alt=""><span>SimuIDE <b>Learn</b></span></a><span><a href="curriculum/preview/vendor/WOKWI-ELEMENTS-LICENSE.txt">Wokwi Elements license</a></span></footer>
   <dialog id="meet" aria-labelledby="meetTitle">
-    <button id="closeMeet" aria-label="Close introduction">×</button>
-    <div class="companion"><span class="pico"></span></div>
-    <h2 id="meetTitle">Meet Pico</h2>
-    <p>I’ll point out each pin and explain why you need it. Try asking me about a simple LED circuit.</p>
-    <div id="sampleQuestions">
-      <button>Which leg of the LED is positive?</button>
-      <button>Why a resistor?</button>
-      <button>What is GND?</button>
+    <button id="closeMeet" aria-label="Close introduction"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    <div class="meet-intro">
+      <div class="companion"><span class="pico"></span></div>
+      <div>
+        <h2 id="meetTitle">Meet Pico</h2>
+        <p>I’ll show you which pins to connect and why.</p>
+      </div>
     </div>
-    <p id="sampleAnswer" aria-live="polite" hidden></p>
-    <a class="btn primary" href="curriculum/preview/index.html?lesson=m1-l1-blink-external-led&guide=1" data-guide>Wire an LED <svg class="icon"><use href="#arrow"/></svg></a>
-    <small>Pico can guide you locally. Connect Gemini for open-ended questions.</small>
+    <div id="sampleQuestions">
+      <details name="pico-question">
+        <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 14h6m9 0h7M7 8v12l9-6zM16 8v12m-6-14 4-4m-3 0h3v3m3 2 4-4m-3 0h3v3"/></svg>Which LED leg is positive?</summary>
+      </details>
+      <details name="pico-question">
+        <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12h4l2-5 3 10 4-10 3 10 2-5h4"/></svg>Why do I need a resistor?</summary>
+      </details>
+      <details name="pico-question">
+        <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M2 12h20M6 16h12m-8 4h4"/></svg>What does GND mean?</summary>
+      </details>
+      <div id="sampleAnswer" hidden>
+        <p aria-live="polite"></p>
+        <button id="hearAnswer" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 5q7 7 0 14"/></svg>
+          <span>Listen</span>
+        </button>
+      </div>
+    </div>
+    <div class="meet-action">
+      <a class="btn dark" href="curriculum/preview/index.html?lesson=m1-l1-blink-external-led&guide=1" data-guide>Wire an LED <svg class="icon"><use href="#arrow"/></svg></a>
+      <small>These answers are built in. Ask your own questions with Gemini.</small>
+    </div>
   </dialog>
   <script src="curriculum/preview/lessons-bundle.js"></script>
   <script src="curriculum/preview/pico.js"></script>
   <script src="curriculum/preview/tutor.js"></script>
   <script type="module" src="curriculum/preview/practice.js"></script>
+  <script src="curriculum/preview/pico-coach.js"></script>
   <script src="curriculum/preview/home.js"></script>
   <script src="curriculum/preview/theme.js"></script>
 
@@ -341,6 +360,7 @@
       if (!isInternal) return;
       if (!isAuthed()) {
         e.preventDefault();
+        link.closest('dialog')?.close();
         openModal(link.href);
       }
     });

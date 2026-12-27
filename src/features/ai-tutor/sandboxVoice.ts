@@ -2,6 +2,8 @@ export type VoiceState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'pause
 
 export interface VoiceSnapshot {
   state: VoiceState;
+  // A speaking turn also includes audio preparation and the gap before mic resume.
+  playing: boolean;
   active: boolean;
   muted: boolean;
   paused: boolean;
@@ -32,6 +34,7 @@ export interface SpeechRecognitionLike {
 }
 
 export interface SpeechUtteranceLike {
+  onstart?: (() => void) | null;
   text: string;
   lang: string;
   onend: (() => void) | null;
@@ -44,6 +47,7 @@ export interface SpeechSynthesisLike {
 }
 
 export interface AudioLike {
+  onplaying?: (() => void) | null;
   onended: (() => void) | null;
   onerror: (() => void) | null;
   play(): Promise<void> | void;
@@ -135,6 +139,7 @@ export function createSandboxVoiceSession(opts: SandboxVoiceOptions): SandboxVoi
   const useCloudTts = opts.useCloudTts ?? true;
 
   let state: VoiceState = 'idle';
+  let playing = false;
   let active = false;
   let muted = false;
   let paused = false;
@@ -149,7 +154,7 @@ export function createSandboxVoiceSession(opts: SandboxVoiceOptions): SandboxVoi
   let silenceTimer: ReturnType<typeof setTimeout> | null = null;
   let resumeTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const getSnapshot = (): VoiceSnapshot => ({ state, active, muted, paused, interim, lastError });
+  const getSnapshot = (): VoiceSnapshot => ({ state, playing, active, muted, paused, interim, lastError });
   const emit = () => opts.onStateChange?.(getSnapshot());
   const setState = (next: VoiceState) => {
     state = next;
@@ -161,8 +166,16 @@ export function createSandboxVoiceSession(opts: SandboxVoiceOptions): SandboxVoi
     if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; }
   };
 
+  const markPlaying = (seq: number) => {
+    if (seq !== turnSeq || !active || paused || muted || playing) return;
+    playing = true;
+    emit();
+  };
+
   const stopAudio = () => {
+    playing = false;
     if (activeAudio) {
+      activeAudio.onplaying = null;
       activeAudio.onended = null;
       activeAudio.onerror = null;
       try { activeAudio.pause(); } catch { /* ignore */ }
@@ -202,8 +215,11 @@ export function createSandboxVoiceSession(opts: SandboxVoiceOptions): SandboxVoi
     try {
       const utter = new UtteranceCtor(text);
       utter.lang = lang;
-      utter.onend = () => resolve();
-      utter.onerror = () => resolve();
+      utter.onstart = () => markPlaying(seq);
+      utter.onend = utter.onerror = () => {
+        utter.onstart = null;
+        resolve();
+      };
       speechSynthesis.speak(utter);
     } catch {
       resolve();
@@ -236,6 +252,7 @@ export function createSandboxVoiceSession(opts: SandboxVoiceOptions): SandboxVoi
               if (activeAudio === audio) stopAudio();
               resolve();
             };
+            audio.onplaying = () => markPlaying(seq);
             audio.onended = done;
             audio.onerror = done;
             Promise.resolve(audio.play()).catch(done);
@@ -275,6 +292,8 @@ export function createSandboxVoiceSession(opts: SandboxVoiceOptions): SandboxVoi
     }
 
     if (seq === turnSeq && active && !paused) {
+      playing = false;
+      emit();
       scheduleResume();
     }
   };

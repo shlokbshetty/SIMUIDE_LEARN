@@ -67,6 +67,7 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
   const sendPromptRef = useRef<(overrideText?: string, opts?: { voiceMode?: boolean }) => Promise<string | null>>(async () => null);
   const [voiceSnap, setVoiceSnap] = useState<VoiceSnapshot>({
     state: 'idle',
+    playing: false,
     active: false,
     muted: false,
     paused: false,
@@ -359,11 +360,12 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
 
   return (
     <div
+      data-speaking={voiceSnap.playing || undefined}
       className={`studio-chat w-[330px] shrink-0 flex flex-col overflow-hidden border-l ${dm ? 'bg-[#1f232a] border-white/10 text-[#e2e8f0]' : 'bg-[#fcfcfa] border-[#e1e3e2] text-[#191e25]'}`}
     >
       <div className={`flex items-center justify-between h-[48px] px-3.5 shrink-0 border-b ${dm ? 'border-white/10 bg-[#181b20]' : 'border-[#e1e3e2] bg-white'}`}>
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="studio-tv" aria-hidden="true" />
+          <span className="studio-tv" aria-hidden="true"><span className="tv-shell" /></span>
           <div className="flex flex-col min-w-0">
             <span className="text-[13px] font-bold tracking-tight" style={{ fontFamily: "'Manrope', 'DM Sans', sans-serif" }}>Pico Sandbox</span>
             <span className={`text-[10px] font-mono truncate ${dm ? 'text-[#94a3b8]' : 'text-[#64748b]'}`}>

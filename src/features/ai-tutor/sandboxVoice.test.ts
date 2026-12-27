@@ -107,9 +107,10 @@ describe('createSandboxVoiceSession', () => {
   it('supports barge-in interrupt, mute, pause, stop command, and missing browser support', async () => {
     FakeRecognition.instances = [];
     let releaseSpeech: (() => void) | null = null;
+    const queue: SpeechUtteranceLike[] = [];
     const synth: SpeechSynthesisLike = {
       cancel: vi.fn(() => { releaseSpeech?.(); releaseSpeech = null; }),
-      speak: (u) => { releaseSpeech = () => u.onend?.(); },
+      speak: (u) => { queue.push(u); releaseSpeech = () => u.onend?.(); },
     };
     class FakeUtterance implements SpeechUtteranceLike {
       text: string;
@@ -134,8 +135,15 @@ describe('createSandboxVoiceSession', () => {
     await new Promise((r) => setTimeout(r, 40));
     expect(session.getSnapshot().state).toBe('speaking');
 
+    expect(session.getSnapshot().playing).toBe(false);
+    const startPlayback = queue[0].onstart;
+    startPlayback?.();
+    expect(session.getSnapshot().playing).toBe(true);
+
     // Barge-in interrupts speaking and resumes listening immediately
     session.interrupt();
+    startPlayback?.(); // A late event from the old turn must not restart the glow.
+    expect(session.getSnapshot().playing).toBe(false);
     expect(synth.cancel).toHaveBeenCalled();
     expect(session.getSnapshot().state).toBe('listening');
 

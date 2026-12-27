@@ -420,7 +420,7 @@ export default function App() {
             <Settings />
           </button>
           <button className="studio-tool studio-pico" aria-expanded={!aiPanelCollapsed} title="Toggle Pico assistant" onClick={() => setAiPanelCollapsed((c) => !c)}>
-            <span className="studio-tv" aria-hidden="true" /> Ask Pico
+            <span className="studio-tv" aria-hidden="true"><span className="tv-shell" /></span> Ask Pico
           </button>
           {settingsOpen && (
             <div className={`absolute right-0 top-full mt-1 w-[200px] rounded-xl shadow-xl z-[100] py-1.5 ${dm ? 'bg-[#1f232a] border border-white/15' : 'bg-white border border-[#e1e3e2]'}`}>

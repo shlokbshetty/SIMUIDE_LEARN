@@ -117,7 +117,7 @@
   const meet = $('meet');
   document.querySelectorAll('[data-meet]').forEach(b => b.onclick = () => {
     meet.showModal();
-    Pico.react(meet.querySelector('.pico'),'pass');
+    meet.scrollTop = 0;
   });
   $('closeMeet').onclick = () => meet.close();
   for (const dialog of document.querySelectorAll('dialog')) {
@@ -129,16 +129,63 @@
   }
   if (!led) {
     $('sampleQuestions').hidden = true;
-    meet.querySelector('p').textContent = 'I’ll point out each pin and explain why you need it.';
+    meet.querySelector('small').hidden = true;
     return;
+  }
+  if (lesson.id === 'm1-l1-blink-external-led') {
+    meet.querySelector('.meet-intro p').textContent = 'We’ll start at pin D8 on the Arduino Uno, then add a resistor and an LED.';
   }
   const demo = {lesson, stepIndex:0, wires:[], wireIndex:0, pending:null, hintLevel:0, guiding:false,
     faultPlanted:false, wiringSteps:lesson.rightPane.canvas.wiringSteps};
-  $('sampleQuestions').onclick = e => {
-    if(!e.target.matches('button')) return;
-    for(const b of $('sampleQuestions').children) b.setAttribute('aria-pressed', String(b === e.target));
-    $('sampleAnswer').textContent = SimuTutor.reply(e.target.textContent, demo).text;
-    $('sampleAnswer').hidden = false;
-    Pico.react(meet.querySelector('.pico'));
+  const answer = $('sampleAnswer');
+  const text = answer.querySelector('p');
+  const hear = $('hearAnswer');
+  const label = hear.querySelector('span');
+  const synth = window.speechSynthesis;
+  let line = null;
+
+  // Preview is opt-in and independent of the learner's lab mute setting.
+  hear.hidden = !synth || !window.SpeechSynthesisUtterance;
+  function resetPreview() {
+    line = null;
+    meet.classList.remove('speaking');
+    label.textContent = 'Listen';
+  }
+  function stopPreview() {
+    if (!line) return;
+    resetPreview();
+    synth.cancel();
+  }
+  hear.onclick = () => {
+    if (line) return stopPreview();
+    const speech = new SpeechSynthesisUtterance(PicoCoach.pronounce(text.textContent));
+    line = speech;
+    speech.lang = 'en-US';
+    speech.pitch = 1.09;
+    label.textContent = 'Stop';
+    speech.onstart = () => {
+      if (line === speech) meet.classList.add('speaking');
+    };
+    speech.onend = speech.onerror = event => {
+      if (line !== speech) return;
+      resetPreview();
+      if (event.type === 'error') label.textContent = 'Retry audio';
+    };
+    try { synth.speak(speech); } catch { resetPreview(); hear.hidden = true; }
   };
+  meet.addEventListener('close', stopPreview);
+  window.addEventListener('pagehide', stopPreview);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopPreview(); });
+
+  for (const item of $('sampleQuestions').querySelectorAll('details')) {
+    item.ontoggle = () => {
+      if (!item.open && !item.contains(answer)) return;
+      stopPreview();
+      if (!item.open) return;
+      label.textContent = 'Listen';
+      text.textContent = SimuTutor.reply(item.querySelector('summary').textContent, demo).text;
+      item.append(answer);
+      answer.hidden = false;
+    };
+  }
 })();

@@ -174,6 +174,7 @@
           audio.onplaying = started;
           audio.onended = done;
           await audio.play();
+          if (current()) audio.onerror = blocked;
         } catch {
           if (!current()) return;
           retryAfter = Date.now()+60000;

@@ -234,6 +234,7 @@
         const finish = () => {
           if (settled) return;
           settled = true;
+          if (ticket !== speechSeq) { resolve(); return; }
           if (ttsTimer) { clearTimeout(ttsTimer); ttsTimer = null; }
           if (activeObjectUrl && typeof URL !== "undefined" && URL.revokeObjectURL) {
             try { URL.revokeObjectURL(activeObjectUrl); } catch {}
@@ -264,7 +265,7 @@
           utt.rate = 1;
           utt.pitch = 1.06;
           utt.onstart = () => {
-            if (!isCurrent()) return;
+            if (settled || !isCurrent()) return;
             onSpeakingChange(true);
             setState("speaking");
           };
@@ -272,7 +273,6 @@
           utt.onerror = finish;
           activeUtterance = utt;
           setState("speaking");
-          onSpeakingChange(true);
           ttsTimer = setTimeout(finish, ttsWatchdogMs);
           try {
             speechSynthesis.speak(utt);
@@ -305,12 +305,15 @@
             const audio = createAudio(objUrl);
             activeAudio = audio;
             audio.onplaying = () => {
-              if (!isCurrent()) return;
+              if (settled || !isCurrent()) return;
               onSpeakingChange(true);
               setState("speaking");
             };
             audio.onended = finish;
             audio.onerror = () => {
+              if (settled || !isCurrent()) return;
+              onSpeakingChange(false);
+              clearTimeout(ttsTimer);
               cloudRetryAfter = Date.now() + 60000;
               activeAudio = null;
               if (activeObjectUrl) { try { URL.revokeObjectURL(activeObjectUrl); } catch {} activeObjectUrl = null; }

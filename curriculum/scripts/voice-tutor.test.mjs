@@ -90,6 +90,7 @@ test('createVoiceSession runs continuous listen -> think -> speak -> resume loop
   const synth = createMockSynth();
   const states = [];
   const asks = [];
+  const playback = [];
 
   const session = createVoiceSession({
     SpeechRecognitionCtor: MockRecognition,
@@ -104,6 +105,7 @@ test('createVoiceSession runs continuous listen -> think -> speak -> resume loop
       return { text: 'Connect the resistor to pin D8.' };
     },
     onStateChange: (s) => states.push(s.state),
+    onSpeakingChange: (value) => playback.push(value),
   });
 
   assert.equal(session.start(), true);
@@ -121,7 +123,9 @@ test('createVoiceSession runs continuous listen -> think -> speak -> resume loop
   assert.equal(session.getState().state, 'speaking');
   assert.equal(synth.spoken.length, 1);
 
+  assert.deepEqual(playback, [true]);
   synth.spoken[0].onend?.();
+  assert.deepEqual(playback, [true, false]);
   await wait(50);
   assert.equal(session.getState().state, 'listening');
   assert.ok(MockRecognition.instances.length >= 2);
