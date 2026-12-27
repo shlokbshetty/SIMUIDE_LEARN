@@ -22,24 +22,8 @@
 <h1>⚡ SimuIDE Learn</h1>
 
 <p>
-  <a href="#overview">📖 Overview</a> ·
-  <a href="#features">✨ Features</a> ·
-  <a href="#first-circuit">💡 First circuit</a> ·
-  <a href="#screenshots">📸 Screenshots</a> ·
-  <a href="#tech-stack">🧰 Tech Stack</a> ·
-  <a href="#architecture">🏗️ Architecture</a> ·
-  <a href="#how-it-works">⚙️ How It Works</a> ·
-  <a href="#quick-start">🚀 Quick Start</a> ·
-  <a href="#configuration">🔧 Configuration</a>
-  <br />
-  <a href="#usage">🧭 Usage</a> ·
-  <a href="#project-structure">📁 Project Structure</a> ·
-  <a href="#api-reference">🔌 API Reference</a> ·
-  <a href="#testing">🧪 Testing</a> ·
-  <a href="#deployment">🐳 Deployment</a> ·
-  <a href="#troubleshooting">🩺 Troubleshooting</a> ·
-  <a href="#contributing">🤝 Contributing</a> ·
-  <a href="#license">📄 License</a>
+  <strong>Demo Video:</strong>
+  <a href="https://drive.google.com/file/d/1rU3k8sWnMgyrbmi8a-kSot6YwN2jvXfy/view?usp=sharing">Watch 3-minute demo on Google Drive</a>
 </p>
 
 </div>
