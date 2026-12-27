@@ -1,5 +1,5 @@
 import {
-  Save, MousePointer2, Cable, Hand, Plus, Minus, Undo2, Redo2,
+  Save, MousePointer2, Cable, Hand, Gauge, Plus, Minus, Undo2, Redo2,
   Trash2, Play, Square, Maximize2, RotateCw, PanelLeft, Cpu,
 } from 'lucide-react';
 
@@ -26,6 +26,7 @@ const tools = [
   { id: 'select', label: 'Select', help: 'Select / Move (Esc)', Icon: MousePointer2 },
   { id: 'wire', label: 'Wire', help: 'Draw Wire (W)', Icon: Cable },
   { id: 'pan', label: 'Pan', help: 'Pan Canvas (Space)', Icon: Hand },
+  { id: 'probe', label: 'Probe', help: 'Multimeter Probe', Icon: Gauge },
   { id: 'delete', label: '', help: 'Delete Component (Del)', Icon: Trash2 },
 ];
 

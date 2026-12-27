@@ -7,6 +7,7 @@ import { ReadingEditor, READINGS } from './ReadingEditor';
 import { CanvasPin, findNearestPin, partPins, pinPosition, recordTypePins, rotatedPartBounds, wireColorFor } from './pins';
 import { Rect, routeWire } from './wireRouting';
 import { SimOverlay } from './SimOverlay';
+import { evaluateMultimeter, type ProbeTarget } from './multimeter';
 import { useSimBinding } from './useSimBinding';
 import { useSimulationStore } from '../../store/simulationStore';
 import { PART_DEFS } from '../../sim/parts';
@@ -67,6 +68,9 @@ export function CircuitCanvas({
   const [wireStart, setWireStart] = useState<CanvasPin | null>(null);
   const [wirePreview, setWirePreview] = useState<{ x: number; y: number } | null>(null);
   const [hoveredPin, setHoveredPin] = useState<CanvasPin | null>(null);
+  const [redProbe, setRedProbe] = useState<ProbeTarget | null>(null);
+  const [blackProbe, setBlackProbe] = useState<ProbeTarget | null>(null);
+  const [nextProbe, setNextProbe] = useState<'red' | 'black'>('red');
   const [editing, setEditing] = useState<{ id: string; x: number; y: number } | null>(null);
   const [containerSize, setContainerSize] = useState({ width: 800, height: 600 });
   const scrollDrag = useRef<{ axis: 'h' | 'v'; startMouse: number; startPan: number } | null>(null);
@@ -108,6 +112,7 @@ export function CircuitCanvas({
 
   const [soundOn, setSoundOn] = useState(false);
   const isSimulating = useSimulationStore((s) => s.isRunning);
+  const simView = useSimulationStore((s) => s.view);
   useSimBinding(elements, parts, soundOn);
 
   const allPins = useCallback((): CanvasPin[] => parts.flatMap((p) => partPins(p, offsetOf(p.id))),
@@ -178,24 +183,35 @@ export function CircuitCanvas({
 
   useEffect(() => {
     if (activeTool !== 'wire' && wireStart) cancelWire();
-  }, [activeTool, wireStart, cancelWire]);
+    if (activeTool !== 'probe' && (redProbe || blackProbe)) {
+      setRedProbe(null);
+      setBlackProbe(null);
+      setNextProbe('red');
+    }
+  }, [activeTool, wireStart, cancelWire, redProbe, blackProbe]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && wireStart) cancelWire('Wire drawing cancelled');
+      if (e.key === 'Escape' && (redProbe || blackProbe)) {
+        setRedProbe(null);
+        setBlackProbe(null);
+        setNextProbe('red');
+        onStatusChange('Multimeter probes cleared');
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [wireStart, cancelWire]);
+  }, [wireStart, cancelWire, redProbe, blackProbe, onStatusChange]);
 
   // ── Mouse handlers ────────────────────────────────────────────────────────
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
     onCoordinatesChange(toCanvas(e.clientX, e.clientY, true));
-    if (activeTool === 'wire') {
+    if (activeTool === 'wire' || activeTool === 'probe') {
       const raw = toCanvas(e.clientX, e.clientY);
       const nearest = findNearestPin(raw, allPins());
       setHoveredPin(nearest);
-      if (wireStart) setWirePreview(nearest ? { x: nearest.x, y: nearest.y } : raw);
+      if (activeTool === 'wire' && wireStart) setWirePreview(nearest ? { x: nearest.x, y: nearest.y } : raw);
     } else if (hoveredPin) {
       setHoveredPin(null);
     }
@@ -239,6 +255,26 @@ export function CircuitCanvas({
   const handleCanvasClick = useCallback((e: React.MouseEvent) => {
     if (editing) { setEditing(null); return; }
     if (justDragged.current) { justDragged.current = false; return; }
+    if (activeTool === 'probe') {
+      const nearest = findNearestPin(toCanvas(e.clientX, e.clientY), allPins());
+      if (!nearest) return;
+      const owner = actions().parts.find((p) => p.id === nearest.partId);
+      const target: ProbeTarget = {
+        partId: nearest.partId,
+        pin: nearest.pin,
+        label: `${owner?.label ?? nearest.partId}.${nearest.pin}`,
+      };
+      if (nextProbe === 'red') {
+        setRedProbe(target);
+        setNextProbe('black');
+        onStatusChange(`Red probe on ${target.label} — click another pin for Black (COM) probe`);
+      } else {
+        setBlackProbe(target);
+        setNextProbe('red');
+        onStatusChange(`Black (COM) probe on ${target.label}`);
+      }
+      return;
+    }
     if (activeTool === 'wire') {
       const nearest = findNearestPin(toCanvas(e.clientX, e.clientY), allPins());
       if (!nearest) return;
@@ -469,7 +505,7 @@ export function CircuitCanvas({
                   selected={selected.has(p.id)}
                   dx={o.dx}
                   dy={o.dy}
-                  passThrough={activeTool === 'wire'}
+                  passThrough={activeTool === 'wire' || activeTool === 'probe'}
                   onClick={handlePartClick}
                   onMouseDown={handlePartMouseDown}
                   onContextMenu={handlePartContextMenu}
@@ -505,21 +541,39 @@ export function CircuitCanvas({
               );
             })()}
 
-            {activeTool === 'wire' && allPins().map((pin) => (
+            {(activeTool === 'wire' || activeTool === 'probe') && allPins().map((pin) => (
               <circle
                 key={`pin-${pin.partId}-${pin.pin}`}
                 cx={pin.x} cy={pin.y} r={isHovered(pin) ? 6 : 3.5}
-                fill={isHovered(pin) ? '#ff4081' : '#4caf50'} stroke="white" strokeWidth="1" opacity="0.85"
+                fill={isHovered(pin) ? (activeTool === 'probe' ? '#dc2626' : '#ff4081') : (activeTool === 'probe' ? '#2563eb' : '#4caf50')}
+                stroke="white" strokeWidth="1" opacity="0.85"
                 style={{ pointerEvents: 'none' }}
               />
             ))}
 
-            {hoveredPin && activeTool === 'wire' && (
+            {hoveredPin && (activeTool === 'wire' || activeTool === 'probe') && (
               <g style={{ pointerEvents: 'none' }}>
                 <rect x={hoveredPin.x + 10} y={hoveredPin.y - 22} width={Math.max(hoveredPin.pin.length * 7 + 12, 32)} height={18} rx="4" fill="rgba(0,0,0,0.85)" />
                 <text x={hoveredPin.x + 16} y={hoveredPin.y - 9} fontSize="10" fill="white" fontFamily="monospace">{hoveredPin.pin}</text>
               </g>
             )}
+
+            {activeTool === 'probe' && [
+              { probe: redProbe, color: '#dc2626', tag: 'V+' },
+              { probe: blackProbe, color: '#1e293b', tag: 'COM' },
+            ].map(({ probe, color, tag }) => {
+              if (!probe) return null;
+              const owner = partById.get(probe.partId);
+              if (!owner) return null;
+              const pos = pinPosition(owner, probe.pin, offsetOf(owner.id));
+              if (!pos) return null;
+              return (
+                <g key={tag} style={{ pointerEvents: 'none' }}>
+                  <circle cx={pos.x} cy={pos.y} r={7} fill={color} stroke="#ffffff" strokeWidth={2} />
+                  <text x={pos.x} y={pos.y - 10} textAnchor="middle" fontSize="9" fontWeight="700" fill={color} fontFamily="monospace">{tag}</text>
+                </g>
+              );
+            })}
 
             <g opacity="0.2">
               <line x1="0" y1="-20" x2="0" y2="20" stroke="#888" strokeWidth="1" />
@@ -533,6 +587,49 @@ export function CircuitCanvas({
             {hint.text}
           </div>
         )}
+
+        {activeTool === 'probe' && (() => {
+          void simView;
+          const probeFn = useSimulationStore.getState().probePin;
+          const redReading = isSimulating && redProbe ? probeFn(redProbe.partId, redProbe.pin) : null;
+          const blackReading = isSimulating && blackProbe ? probeFn(blackProbe.partId, blackProbe.pin) : null;
+          const meter = evaluateMultimeter(redReading, blackReading);
+          return (
+            <div
+              role="status"
+              className={`absolute top-3 right-4 z-20 w-[228px] rounded-xl border p-3 shadow-lg text-[11.5px] ${
+                darkMode ? 'bg-[#1f232a]/95 border-white/15 text-[#e2e8f0]' : 'bg-white/95 border-[#d0d5d3] text-[#191e25]'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="font-bold tracking-tight">Multimeter</span>
+                <button
+                  type="button"
+                  onClick={() => { setRedProbe(null); setBlackProbe(null); setNextProbe('red'); }}
+                  className="text-[10.5px] opacity-70 hover:opacity-100"
+                >
+                  Clear
+                </button>
+              </div>
+              <div className={`font-mono text-[20px] font-bold mb-1.5 ${meter.deltaText === 'FLOAT' ? 'text-[#d97706]' : 'text-[#c84b14]'}`}>
+                {isSimulating ? meter.deltaText : 'Stopped'}
+              </div>
+              <div className="space-y-0.5 font-mono text-[10.5px]">
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#dc2626] font-semibold">V+ {redProbe?.label ?? '—'}</span>
+                  <span>{meter.redText}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="opacity-80 font-semibold">COM {blackProbe?.label ?? '—'}</span>
+                  <span>{meter.blackText}</span>
+                </div>
+              </div>
+              <p className="mt-1.5 text-[10.5px] opacity-75">
+                {isSimulating ? meter.status : 'Start simulation to read live voltage.'}
+              </p>
+            </div>
+          );
+        })()}
 
         {editing && editingPart && READINGS[editingPart.type] && (
           <ReadingEditor

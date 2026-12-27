@@ -22,6 +22,7 @@ interface SimulationState {
   start: (hex: string) => void;
   stop: () => void;
   setInput: (partId: string, value: number, channel?: string) => void;
+  probePin: (partId: string, pin: string) => { voltage: number; floating: boolean } | null;
   setMonitorBaud: (baud: number) => void;
   sendSerial: (text: string, lineEnding: string) => void;
   clearSerial: () => void;
@@ -101,6 +102,8 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   },
 
   setInput: (partId, value, channel) => engine?.setInput(partId, value, channel),
+
+  probePin: (partId, pin) => engine?.probeNetVoltage(partId, pin) ?? null,
 
   setMonitorBaud: (baud) => {
     set({ monitorBaud: baud });
