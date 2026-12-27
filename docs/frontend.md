@@ -57,7 +57,10 @@ src/
 │           ├── Sidebar.tsx            # File tree, search, libraries, boards
 │           ├── StatusBar.tsx          # Editor status bar
 │           ├── CodeEditor.tsx         # Monaco editor for one file (lazy-loaded)
-│           ├── monaco.ts              # Bundled Monaco: features, Arduino language, themes
+│           ├── monaco.ts              # Bundled Monaco: features, Arduino language, themes, error underlines
+│           ├── arduinoApi.ts          # Arduino functions, constants, members and snippets
+│           ├── completions.ts         # What autocomplete suggests at the cursor
+│           ├── formatCode.ts          # clang-format style and loader
 │           ├── arduinoData.ts         # Arduino library/board data
 │           └── data.ts               # Static data for Arduino IDE panels
 ├── api/
@@ -102,9 +105,17 @@ Click a wire to select it, then pick a colour or drag a handle to bend it. Doubl
 
 Other entries listed in `ComponentPanel.tsx` are hidden from the palette until modeled in `src/sim/parts.ts`; if loaded from a file, they render as a grey *"not supported yet"* box and are excluded from simulation.
 
+## Code Editor
+
+**Errors:** each build stores the errors it can place in the sketch as `diagnostics` in `useArduinoStore` (parsed by `src/store/diagnostics.ts`), and `monaco.ts` underlines them. The next finished build replaces them. The underline is where the compiler reports the error, which for a missing `;` is the start of the next line; the hover says so. Errors inside libraries appear only in Output.
+
+**Autocomplete:** the names, descriptions and snippets are in `arduinoApi.ts`, which also decides which names are coloured. After a dot, suggestions depend on the class the variable was declared with. To support another library, add its class to `MEMBERS`.
+
+**Format Code** (*Tools* menu) uses clang-format compiled to WebAssembly. It is 2.7 MB, so it loads on first use. The style is in `formatCode.ts`.
+
 ## Keyboard Shortcuts
 
-- **Global:** `Ctrl+S` (Save), `Ctrl+Shift+S` (Save As), `Ctrl+O` (Open), `Ctrl+N` (New Project), `Ctrl+R` (Verify/Compile), `Ctrl+U` (Upload), `Ctrl+,` (Preferences), `Ctrl+Shift+M` (Serial Monitor), `Ctrl+G` (Toggle Grid), `F5` (Simulate), `F6` (Stop Simulation).
+- **Global:** `Ctrl+S` (Save), `Ctrl+Shift+S` (Save As), `Ctrl+O` (Open), `Ctrl+N` (New Project), `Ctrl+R` (Verify/Compile), `Ctrl+U` (Upload), `Ctrl+,` (Preferences), `Ctrl+Shift+M` (Serial Monitor), `Shift+Alt+F` (Format Code, in the Code view), `Ctrl+G` (Toggle Grid), `F5` (Simulate), `F6` (Stop Simulation).
 - **Canvas view:** `Escape` (Select / cancel), `W` (Wire tool), `R` (Rotate selection 90°), `Space` (Pan tool), `Del`/`Backspace` (Delete the selected parts or wire), `0` `2` `3` `4` `5` `6` `7` `9` (Wire colour: black, red, orange, yellow, green, blue, purple, white), `Ctrl+Z` / `Ctrl+Y` (Undo/Redo), `Ctrl+C` / `Ctrl+X` / `Ctrl+V` / `Ctrl+A` (Clipboard/Select All), `Ctrl++` / `Ctrl+-` (Zoom), `Ctrl+Shift+H` (Fit to Window).
 
 **`src/app/App.tsx`** — The main application component. Manages:
@@ -408,6 +419,7 @@ Defines **40+ electronic components** organized by category:
 | `@xyflow/react` | 12.4.4 | Diagram canvas (nodes/edges) |
 | `@monaco-editor/react` | 4.7.0 | React wrapper for the Monaco code editor |
 | `monaco-editor` | 0.58.0 | Code editor, bundled so it works offline |
+| `@wasm-fmt/clang-format` | 23.1.8 | Formats sketches (WebAssembly, loaded on first use) |
 | `lucide-react` | 0.577.0 | Icon library |
 | `@wokwi/elements` | 1.9.2 | Arduino circuit component web elements |
 | `avr8js` | 0.21.0 | AVR CPU simulator |

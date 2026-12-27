@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import MonacoEditor, { type OnMount } from "@monaco-editor/react";
 import type { OpenTab } from "./types";
 import { modelPath } from "./monaco";
+import { loadFormatter } from "./formatCode";
+import { FORMAT_CODE_EVENT, type FormatCodeRequest } from "./formatEvent";
 
 const LANGUAGES: Record<string, { id: string; label: string }> = {
   ino: { id: "arduino", label: "C++/Arduino" },
@@ -33,8 +35,26 @@ interface CodeEditorProps {
 export default function CodeEditor({ tab, onContentChange, darkMode }: CodeEditorProps) {
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const language = LANGUAGES[tab.extension] ?? PLAIN_TEXT;
+  const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
+
+  useEffect(() => {
+    const onFormat = (e: Event) => {
+      const action = editorRef.current?.getAction("editor.action.formatDocument");
+      if (!action?.isSupported()) return;
+      e.preventDefault();
+      const { report } = (e as CustomEvent<FormatCodeRequest>).detail;
+      editorRef.current?.focus();
+      loadFormatter().then(() => action.run()).then(
+        () => report(`Formatted ${tab.name}`),
+        () => report("Could not load the formatter. Check your connection and try again"),
+      );
+    };
+    window.addEventListener(FORMAT_CODE_EVENT, onFormat);
+    return () => window.removeEventListener(FORMAT_CODE_EVENT, onFormat);
+  }, [tab.name]);
 
   const handleMount: OnMount = (editor) => {
+    editorRef.current = editor;
     // The model outlives this component, so the file may have changed since it was last shown.
     if (editor.getValue() !== tab.content) editor.setValue(tab.content);
     const showCursor = () => {

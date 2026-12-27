@@ -2,6 +2,10 @@ import { create } from "zustand";
 import type { ArduinoPort, ArduinoBoard, BuildStatus, OutputLine } from "../types/arduino";
 import { ensureArduinoServerReachable, fetchPorts, compileSketch, uploadSketch, KNOWN_BOARDS } from "../api/arduino";
 import { classifyStderr } from "./buildLog";
+import { parseDiagnostics, type SketchDiagnostic } from "./diagnostics";
+
+const builtFiles = (files: string | { name: string; content: string }[]) =>
+    typeof files === "string" ? [{ name: "sketch.ino", content: files }] : files;
 
 let lineIdCounter = 0;
 function makeLines(text: string, type: OutputLine["type"]): OutputLine[] {
@@ -30,6 +34,8 @@ interface ArduinoStore {
 
     // Output log
     outputLog: OutputLine[];
+    /** Compiler errors and warnings of the last build, located in the sketch files. */
+    diagnostics: SketchDiagnostic[];
     /** Whether the bottom panel is showing. */
     consoleOpen: boolean;
 
@@ -59,6 +65,7 @@ export const useArduinoStore = create<ArduinoStore>((set, get) => ({
     uploadStatus: "idle",
     portsLoading: false,
     outputLog: [],
+    diagnostics: [],
     consoleOpen: false,
 
     lastCompiledHex: null,
@@ -124,6 +131,7 @@ export const useArduinoStore = create<ArduinoStore>((set, get) => ({
             if (res.output) addLines(res.output, "stdout");
             const errorEntries = classifyStderr(res.error ?? "", res.success);
             errorEntries.forEach((e) => addLines(e.text, e.type));
+            set({ diagnostics: parseDiagnostics(res.error ?? "", builtFiles(files)) });
 
             if (res.success) {
                 addLines("✓ Compiled successfully.", "success");
@@ -166,6 +174,7 @@ export const useArduinoStore = create<ArduinoStore>((set, get) => ({
             if (res.output) addLines(res.output, "stdout");
             const errorEntries = classifyStderr(res.error ?? "", res.success);
             errorEntries.forEach((e) => addLines(e.text, e.type));
+            set({ diagnostics: parseDiagnostics(res.error ?? "", builtFiles(files)) });
 
             if (res.success) {
                 addLines("✓ Upload complete! Your sketch is running.", "success");

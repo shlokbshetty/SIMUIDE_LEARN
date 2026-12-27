@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import type React from 'react';
 import { useProjectStore } from '../project/projectStore';
 import { ALIGN_ACTIONS, alignParts, DISTRIBUTE_ACTIONS, distributeParts } from '../features/canvas/arrange';
+import { requestFormat } from '../features/editor/formatEvent';
 
 export type ActiveView = 'simulation' | 'code-editor';
 
@@ -162,6 +163,9 @@ export function useMenuActions(d: MenuDeps) {
       case 'Run Simulation': d.build.simulate(); break;
       case 'Stop Simulation': d.build.stopSimulation(); break;
       case 'Verify / Compile': d.build.verify(); break;
+      case 'Format Code':
+        if (!requestFormat(report)) report('Open a sketch file in the Code view to format it');
+        break;
       case 'Upload to Board': d.build.upload(); break;
       case 'Dark Mode':
       case 'Light Mode': d.toggleDarkMode(); break;
@@ -207,6 +211,8 @@ export function useMenuActions(d: MenuDeps) {
       else if (key === 'a') { e.preventDefault(); selectAll(); }
       return;
     }
+    // By position: with Alt held, a Mac types another character.
+    if (e.shiftKey && e.altKey && e.code === 'KeyF') { e.preventDefault(); handleMenuAction('Format Code'); return; }
     if (e.key === 'F5') { e.preventDefault(); d.build.simulate(); return; }
     if (e.key === 'F6') { e.preventDefault(); d.build.stopSimulation(); return; }
     if (!onCanvas) return;
