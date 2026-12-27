@@ -67,6 +67,15 @@ export default function App() {
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
+  const [cloudSaveEnabled, setCloudSaveEnabled] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    fetch('/api/health')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (mounted && typeof d?.cloudSave === 'boolean') setCloudSaveEnabled(d.cloudSave); })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, []);
   const [bottomTab, setBottomTab] = useState<BottomTab>('output');
   const [simError, setSimError] = useState<string | null>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -201,10 +210,11 @@ export default function App() {
     toggleDarkMode,
     openSettings: () => setSettingsOpen(true),
     openCloudDialog: () => setLoadDialogOpen(true),
+    cloudSaveEnabled,
     showSerial: () => { setBottomVisible(true); setBottomTab('serial'); },
     files: projectFiles,
     build,
-  }), [report, activeView, cancelPlacing, setBottomVisible, projectFiles, build, toggleDarkMode]);
+  }), [report, activeView, cancelPlacing, setBottomVisible, projectFiles, build, toggleDarkMode, cloudSaveEnabled]);
   const { handleMenuAction, undo, redo, rotateSelection } = useMenuActions(menuDeps);
 
   const loadExample = useCallback((example: ExampleSketch) => {
@@ -266,7 +276,7 @@ export default function App() {
             <img src="/curriculum/preview/assets/mark.svg" alt="" />
             <span>SimuIDE <b>Sandbox</b></span>
           </a>
-          <MenuBar projectName={projectName} checkedItems={{ 'Show Grid': showGrid, 'Snap to Grid': snapToGrid, 'Component Panel': partsPanelOpen }} onMenuAction={handleMenuAction} />
+          <MenuBar projectName={projectName} cloudSaveEnabled={cloudSaveEnabled} checkedItems={{ 'Show Grid': showGrid, 'Snap to Grid': snapToGrid, 'Component Panel': partsPanelOpen }} onMenuAction={handleMenuAction} />
         </div>
         <nav className="studio-switch" aria-label="Workspace">
           <button aria-pressed={activeView === 'simulation'} onClick={() => setActiveView('simulation')}><CircuitBoard /> Circuit</button>

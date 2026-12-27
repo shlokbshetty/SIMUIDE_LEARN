@@ -15,7 +15,8 @@ function createApp({ env = process.env } = {}) {
 
     app.use(express.json({ limit: "2mb" }));
 
-    const health = (_req, res) => res.json({ ok: true });
+    const cloudSave = env.ENABLE_CLOUD_SAVE === "true";
+    const health = (_req, res) => res.json({ ok: true, cloudSave });
     app.get("/api/health", health);
     app.get("/health", health); // Docker HEALTHCHECK
 
@@ -23,7 +24,7 @@ function createApp({ env = process.env } = {}) {
     app.use("/api/arduino", arduinoRoutes({ allowHardware: !isProduction }));
 
     // No accounts yet, so saved projects stay off unless explicitly enabled.
-    if (env.ENABLE_CLOUD_SAVE === "true") {
+    if (cloudSave) {
         app.use("/api/circuits", circuitRoutes);
     }
 

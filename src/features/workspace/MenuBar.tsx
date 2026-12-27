@@ -6,19 +6,31 @@ interface MenuBarProps {
   onMenuAction?: (action: string) => void;
   /** On/off menu items by label, and whether each is on. */
   checkedItems?: Record<string, boolean>;
+  /** Hide cloud save actions when the backend disables `/api/circuits`. */
+  cloudSaveEnabled?: boolean;
 }
 
-type MenuItem =
+export type MenuItem =
   | { label: string; shortcut?: string }
   | { type: 'separator' };
 
-interface MenuGroup {
+export interface MenuGroup {
   label: string;
   items: MenuItem[];
 }
 
+export const CLOUD_MENU_LABELS = new Set(['Save to Cloud...', 'Open from Cloud...']);
+
+export function filterMenuGroups(groups: MenuGroup[], cloudSaveEnabled: boolean): MenuGroup[] {
+  if (cloudSaveEnabled) return groups;
+  return groups.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => 'type' in item || !CLOUD_MENU_LABELS.has(item.label)),
+  }));
+}
+
 /** Only list actions that useMenuActions handles. */
-const menuData: MenuGroup[] = [
+export const menuData: MenuGroup[] = [
   {
     label: 'File',
     items: [
@@ -104,7 +116,8 @@ const menuData: MenuGroup[] = [
   },
 ];
 
-export function MenuBar({ projectName, onMenuAction, checkedItems = {} }: MenuBarProps) {
+export function MenuBar({ projectName, onMenuAction, checkedItems = {}, cloudSaveEnabled = false }: MenuBarProps) {
+  const visibleGroups = filterMenuGroups(menuData, cloudSaveEnabled);
   const [group, setGroup] = useState<MenuGroup | null>(null);
   const bar = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -122,13 +135,13 @@ export function MenuBar({ projectName, onMenuAction, checkedItems = {} }: MenuBa
       onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setGroup(null); }}
       onKeyDown={e => { if (e.key === 'Escape') { setGroup(null); trigger.current?.focus(); } }}>
       <button ref={trigger} className="studio-tool" title="Project menu" aria-expanded={!!group}
-        onClick={() => setGroup(group ? null : menuData[0])}>
+        onClick={() => setGroup(group ? null : visibleGroups[0])}>
         <Menu /><span>{projectName}</span><ChevronDown />
       </button>
       {group && (
         <div className="project-dropdown">
           <div>
-            {menuData.map(menu => (
+            {visibleGroups.map(menu => (
               <button key={menu.label} aria-pressed={group === menu} onClick={() => setGroup(menu)}>
                 {menu.label}<ChevronRight size={13} />
               </button>

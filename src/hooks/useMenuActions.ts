@@ -20,6 +20,7 @@ interface MenuDeps {
   toggleDarkMode: () => void;
   openSettings: () => void;
   openCloudDialog: () => void;
+  cloudSaveEnabled?: boolean;
   showSerial: () => void;
   files: {
     save: (askName?: boolean) => void;
@@ -89,8 +90,14 @@ export function useMenuActions(d: MenuDeps) {
       case 'Open...': d.files.open(); break;
       case 'Save': d.files.save(); break;
       case 'Save As...': d.files.save(true); break;
-      case 'Save to Cloud...': d.files.saveToCloud(); break;
-      case 'Open from Cloud...': d.openCloudDialog(); break;
+      case 'Save to Cloud...':
+        if (!d.cloudSaveEnabled) { report('Cloud save is disabled on this server'); break; }
+        d.files.saveToCloud();
+        break;
+      case 'Open from Cloud...':
+        if (!d.cloudSaveEnabled) { report('Cloud save is disabled on this server'); break; }
+        d.openCloudDialog();
+        break;
       case 'Export Project as ZIP...': d.files.exportZip(); break;
       case 'Export Circuit (SVG)...': d.files.exportSvg(); break;
       case 'Generate BOM...': d.files.exportBom(); break;
