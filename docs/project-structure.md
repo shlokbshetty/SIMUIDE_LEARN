@@ -43,13 +43,13 @@ learnhardware/
 │   ├── features/
 │   │   ├── ai-tutor/              # AIPanel, aiCircuit (build/edit validator & tests)
 │   │   ├── canvas/                # CircuitCanvas, ComponentPanel, PartView, Breadboard, pins, partIo, partVisuals, wireRouting, wireColors, WireLayer, WireBar, useBendDrag, projectRoute, SimOverlay, useSimBinding, PartInspector, partProperties
-│   │   ├── editor/                # Editor, CodeEditor (Monaco), Sidebar (Explorer), BottomPanel, ArduinoToolbar, monaco, types
+│   │   ├── editor/                # Editor, CodeEditor (Monaco), Sidebar (Explorer), BottomPanel, ArduinoToolbar, monaco, arduinoApi, completions, formatCode, formatEvent, types
 │   │   └── workspace/             # MenuBar, MainToolbar, StatusBar, HelpDialogs, LoadDialog
 │   ├── hooks/                     # useBuildActions, useMenuActions, useProjectFiles (+ tests)
 │   ├── lib/                       # browserFiles (file picker / download helpers)
 │   ├── project/                   # Project model, projectStore, serialize, wokwi, wokwiZip, shareLink, wires, starter, examples, fileNames, labels, ids
 │   ├── sim/                       # Pure-TS ATmega328P engine: parts (35), netlist, solver, avr, devices, peripherals, serial, engine
-│   ├── store/                     # arduinoStore, simulationStore, buildLog, serialLog
+│   ├── store/                     # arduinoStore, simulationStore, buildLog, diagnostics, serialLog
 │   ├── api/                       # arduino.ts, circuits.ts
 │   ├── styles/                    # index.css, studio.css
 │   └── types/                     # arduino.ts

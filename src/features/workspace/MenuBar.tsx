@@ -109,6 +109,7 @@ export const menuData: MenuGroup[] = [
     items: [
       { label: 'Verify / Compile', shortcut: 'Ctrl+R' },
       { label: 'Upload to Board', shortcut: 'Ctrl+U' },
+      { label: 'Format Code', shortcut: 'Shift+Alt+F' },
       { type: 'separator' },
       { label: 'Generate BOM...' },
       { label: 'Check Circuit' },
