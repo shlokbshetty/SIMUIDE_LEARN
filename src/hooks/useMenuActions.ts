@@ -75,7 +75,12 @@ export function useMenuActions(d: MenuDeps) {
     report(`${action}: ${plural(selected.length, 'part')}`);
   }, [store, report]);
   const deleteSelection = useCallback(() => {
-    const ids = store().selectedIds;
+    const { selectedIds: ids, selectedWireId } = store();
+    if (selectedWireId) {
+      store().removeWires([selectedWireId]);
+      report('Wire deleted');
+      return;
+    }
     if (ids.length === 0) return;
     store().removeParts(ids);
     report(`Deleted ${plural(ids.length, 'part')}`);

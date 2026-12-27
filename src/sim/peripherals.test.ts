@@ -91,6 +91,17 @@ describe('pulse sensors', () => {
     expect(sim.serial.trim()).not.toBe('50.0 24.0');
   });
 
+  it('keeps a DHT22 reading intact while a wire is being recoloured', () => {
+    const dht = part('dht22', { temperature: '24', humidity: '50' });
+    const wires = [...power(dht), ...connect(dht, { SDA: '7' })];
+    const sim = start([uno, dht], wires, dhtHex);
+    for (let i = 0; i < 48; i++) {
+      sim.engine.setCircuit([uno, dht], wires.map((w) => ({ ...w, color: String(i), bends: [{ x: i, y: 0 }] })));
+      sim.run(1 / 60);
+    }
+    expect(sim.serial.trim()).toBe('50.0 24.0');
+  });
+
   it('times an echo to the distance, and follows changes', () => {
     const sonar = part('hcsr04', { distance: '20' });
     const wires = [...power(sonar), ...connect(sonar, { TRIG: '9', ECHO: '10' })];

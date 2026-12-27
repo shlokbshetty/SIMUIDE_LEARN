@@ -19,6 +19,19 @@ describe('serialize', () => {
     expect(warnings[0]).toMatch(/1 wire/);
   });
 
+  it('keeps wire colours and bends, and drops malformed bends', () => {
+    const p = starterProject();
+    p.wires[0] = { ...p.wires[0], color: '#9333ea', bends: [{ x: 10, y: 20.5 }, { x: 30, y: 40 }] };
+    expect(parseProject(stringifyProject(p)).project).toEqual(p);
+
+    const raw = JSON.parse(stringifyProject(p));
+    raw.wires[0].bends = [{ x: 1, y: 2 }, { x: '3', y: 4 }, null, { x: 5 }];
+    raw.wires[1].bends = 'none';
+    const { project } = fromJSON(raw);
+    expect(project.wires[0].bends).toEqual([{ x: 1, y: 2 }]);
+    expect(project.wires[1]).not.toHaveProperty('bends');
+  });
+
   it('rejects files from a newer version and non-projects', () => {
     expect(() => fromJSON({ format: 'simuide-project', version: 2 })).toThrow(/newer version/);
     expect(() => fromJSON({ hello: 1 })).toThrow(ProjectFormatError);

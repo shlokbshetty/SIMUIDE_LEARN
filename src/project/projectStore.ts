@@ -1,7 +1,8 @@
 import { create } from 'zustand';
-import type { CircuitSnapshot, Part, PinRef, Project, SketchFile, Wire } from './types';
+import type { CircuitSnapshot, Part, PinRef, Point, Project, SketchFile, Wire } from './types';
 import { newId } from './ids';
 import { nextLabel } from './labels';
+import { shiftBends, withBends, type Shift } from './wires';
 import { emptyProject, starterProject } from './starter';
 
 const MAX_HISTORY = 100;
@@ -33,6 +34,8 @@ export interface ProjectState extends Project {
   cloud: CloudLink | null;
   /** Selected part ids. UI state: not saved and not part of undo history. */
   selectedIds: string[];
+  /** The selected wire. Parts and a wire are never selected together. */
+  selectedWireId: string | null;
   past: CircuitSnapshot[];
   future: CircuitSnapshot[];
   clipboard: Clipboard | null;
@@ -47,13 +50,15 @@ export interface ProjectState extends Project {
   rotatePart: (id: string, degrees?: number) => void;
   rotateParts: (ids: string[], degrees?: number) => void;
   removeParts: (ids: string[]) => void;
-  addWire: (from: PinRef, to: PinRef, color: string) => Wire | null;
+  addWire: (from: PinRef, to: PinRef, color: string, bends?: Point[]) => Wire | null;
+  editWire: (id: string, edit: { color?: string; bends?: Point[] }) => void;
   removeWires: (ids: string[]) => void;
   applyCircuitSnapshot: (parts: Part[], wires: Wire[]) => void;
   clearCircuit: () => void;
 
   // Selection and clipboard
   select: (ids: string[]) => void;
+  selectWire: (id: string | null) => void;
   /** Add a part to the selection, or take it out. */
   toggleSelect: (id: string) => void;
   selectAll: () => void;
@@ -91,11 +96,24 @@ function projectFields(p: Project) {
 }
 
 export const useProjectStore = create<ProjectState>((set, get) => {
+  /** The selected wire's id while the wire exists. */
+  const keepWire = (id: string | null, wires: Wire[]) => (wires.some((w) => w.id === id) ? id : null);
+
+  /** The wires after parts moved, by part id. */
+  const wiresAfterMove = (moved: ReadonlyMap<string, Shift>): Wire[] => {
+    const still = { dx: 0, dy: 0 };
+    const { wires } = get();
+    const next = wires.map((w) => shiftBends(w, moved.get(w.from.partId) ?? still, moved.get(w.to.partId) ?? still));
+    return next.some((w, i) => w !== wires[i]) ? next : wires;
+  };
+
   /** Apply a circuit change as one undo step. */
   const commit = (next: Partial<CircuitSnapshot>, extra: Partial<ProjectState> = {}) => {
     const s = get();
     set({
       ...next,
+      selectedWireId: keepWire(s.selectedWireId, next.wires ?? s.wires),
+      ...(extra.selectedIds?.length ? { selectedWireId: null } : {}),
       ...extra,
       past: [...s.past, snapshot(s)].slice(-MAX_HISTORY),
       future: [],
@@ -117,8 +135,9 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       placed.push(part);
       return part;
     });
+    const shift = { dx: offset, dy: offset };
     const newWires = wires.map((w) => ({
-      ...w,
+      ...shiftBends(w, shift, shift),
       id: newId(),
       from: { ...w.from, partId: idMap.get(w.from.partId)! },
       to: { ...w.to, partId: idMap.get(w.to.partId)! },
@@ -143,6 +162,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     ...projectFields(starterProject()),
     cloud: null,
     selectedIds: [],
+    selectedWireId: null,
     past: [],
     future: [],
     clipboard: null,
@@ -158,18 +178,21 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (ids.length === 0 || (dx === 0 && dy === 0)) return;
       const move = new Set(ids);
       const s = get();
-      commit({ parts: s.parts.map((p) => (move.has(p.id) ? { ...p, x: p.x + dx, y: p.y + dy } : p)) });
+      commit({
+        parts: s.parts.map((p) => (move.has(p.id) ? { ...p, x: p.x + dx, y: p.y + dy } : p)),
+        wires: wiresAfterMove(new Map(ids.map((id) => [id, { dx, dy }]))),
+      });
     },
 
     placeParts: (positions) => {
-      let moved = false;
+      const moved = new Map<string, Shift>();
       const parts = get().parts.map((p) => {
         const to = positions.get(p.id);
         if (!to || (Math.abs(to.x - p.x) < SAME_POSITION && Math.abs(to.y - p.y) < SAME_POSITION)) return p;
-        moved = true;
+        moved.set(p.id, { dx: to.x - p.x, dy: to.y - p.y });
         return { ...p, x: to.x, y: to.y };
       });
-      if (moved) commit({ parts });
+      if (moved.size > 0) commit({ parts, wires: wiresAfterMove(moved) });
     },
 
     editPart: (id, { label, rotation, attrs = {} }, gesture) => {
@@ -222,18 +245,27 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       );
     },
 
-    addWire: (from, to, color) => {
+    addWire: (from, to, color, bends = []) => {
       const s = get();
       if (sameEnd(from, to)) return null;
       const exists = s.wires.some((w) => (sameEnd(w.from, from) && sameEnd(w.to, to)) || (sameEnd(w.from, to) && sameEnd(w.to, from)));
       if (exists) return null;
-      const wire: Wire = { id: newId(), from, to, color };
+      const wire = withBends({ id: newId(), from, to, color }, bends);
       commit({ wires: [...s.wires, wire] });
       return wire;
     },
 
+    editWire: (id, { color, bends }) => {
+      const { wires } = get();
+      const wire = wires.find((w) => w.id === id);
+      if (!wire) return;
+      const next = withBends({ ...wire, color: color ?? wire.color }, bends ?? wire.bends ?? []);
+      if (next.color === wire.color && JSON.stringify(next.bends) === JSON.stringify(wire.bends)) return;
+      commit({ wires: wires.map((w) => (w === wire ? next : w)) });
+    },
+
     removeWires: (ids) => {
-      if (ids.length === 0) return;
+      if (!get().wires.some((w) => ids.includes(w.id))) return;
       const gone = new Set(ids);
       commit({ wires: get().wires.filter((w) => !gone.has(w.id)) });
     },
@@ -242,13 +274,14 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     clearCircuit: () => commit({ parts: [], wires: [] }, { selectedIds: [] }),
 
-    select: (ids) => set({ selectedIds: ids }),
+    select: (ids) => set({ selectedIds: ids, selectedWireId: null }),
+    selectWire: (id) => set({ selectedWireId: id, selectedIds: [] }),
     toggleSelect: (id) => {
       const sel = get().selectedIds;
-      set({ selectedIds: sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id] });
+      set({ selectedIds: sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id], selectedWireId: null });
     },
-    selectAll: () => set({ selectedIds: get().parts.map((p) => p.id) }),
-    clearSelection: () => set({ selectedIds: [] }),
+    selectAll: () => set({ selectedIds: get().parts.map((p) => p.id), selectedWireId: null }),
+    clearSelection: () => set({ selectedIds: [], selectedWireId: null }),
 
     copySelection: () => {
       const copied = selection();
@@ -305,6 +338,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         ...prev,
         past: s.past.slice(0, -1),
         future: [snapshot(s), ...s.future],
+        selectedWireId: keepWire(s.selectedWireId, prev.wires),
         selectedIds: s.selectedIds.filter((id) => ids.has(id)),
       });
       return true;
@@ -319,12 +353,13 @@ export const useProjectStore = create<ProjectState>((set, get) => {
         ...next,
         past: [...s.past, snapshot(s)],
         future: s.future.slice(1),
+        selectedWireId: keepWire(s.selectedWireId, next.wires),
         selectedIds: s.selectedIds.filter((id) => ids.has(id)),
       });
       return true;
     },
 
-    loadProject: (project) => set({ ...projectFields(project), cloud: null, selectedIds: [], past: [], future: [] }),
+    loadProject: (project) => set({ ...projectFields(project), cloud: null, selectedIds: [], selectedWireId: null, past: [], future: [] }),
     newProject: () => get().loadProject(emptyProject()),
     setName: (name) => set({ name }),
     setCloud: (cloud) => set({ cloud }),
