@@ -1,0 +1,71 @@
+{
+  "courseId": "simuide-iot-zero-to-hero",
+  "version": "1.0.0",
+  "title": "IoT Hardware & Firmware: Zero to Hero",
+  "uiContract": {
+    "leftPane": "Fixed lesson prompt, terminal anatomy cards, 7-step lab flow, 4-level hints, and embedded AI Tutor",
+    "rightPane": "Single toggle between Simulation Canvas and Multi-Language Code Window"
+  },
+  "waves": [
+    {
+      "wave": 1,
+      "title": "Hackathon MVP Core (Arduino Uno / avr8js)",
+      "boards": ["wokwi-arduino-uno"],
+      "coreParts": [
+        "wokwi-arduino-uno",
+        "wokwi-breadboard-half",
+        "wokwi-resistor",
+        "wokwi-led",
+        "wokwi-pushbutton",
+        "wokwi-potentiometer",
+        "wokwi-buzzer",
+        "wokwi-servo"
+      ],
+      "optionalWave15Parts": ["wokwi-photoresistor-sensor", "wokwi-rgb-led", "wokwi-slide-switch"]
+    },
+    {
+      "wave": 2,
+      "title": "Full Uno Engineering IoT Sensors, Displays & Buses",
+      "boards": ["wokwi-arduino-uno"],
+      "coreParts": ["wokwi-hc-sr04", "wokwi-dht22", "wokwi-relay-module", "wokwi-ssd1306", "wokwi-lcd1602", "wokwi-gas-sensor", "wokwi-pir-motion-sensor", "wokwi-membrane-keypad"]
+    },
+    {
+      "wave": 3,
+      "title": "ESP32 Wireless IoT, Multi-Language Firmware & Cloud Capstones",
+      "boards": ["wokwi-esp32-devkit-v1"],
+      "coreParts": ["wokwi-esp32-devkit-v1", "wokwi-dht22", "wokwi-relay-module", "wokwi-ssd1306"]
+    }
+  ],
+  "lessons": [
+    { "id": "m0-l1-breadboard", "file": "m0-l1-breadboard.json", "wave": 1, "module": 0, "order": 1, "title": "Breadboard Rows, Gap & Power Rails" },
+    { "id": "m0-l2-complete-circuit", "file": "m0-l2-complete-circuit.json", "wave": 1, "module": 0, "order": 2, "title": "Complete Circuit, Polarity & Switch" },
+    { "id": "m0-l3-ohm-series-parallel", "file": "m0-l3-ohm-series-parallel.json", "wave": 1, "module": 0, "order": 3, "title": "Ohm's Law, Series & Parallel" },
+    { "id": "m1-l1-blink-external-led", "file": "m1-l1-blink-external-led.json", "wave": 1, "module": 1, "order": 1, "title": "Blink an External LED on D8" },
+    { "id": "m1-l2-traffic-light", "file": "m1-l2-traffic-light.json", "wave": 1, "module": 1, "order": 2, "title": "Traffic Light Controller" },
+    { "id": "m1-l3-led-chaser", "file": "m1-l3-led-chaser.json", "wave": 1, "module": 1, "order": 3, "title": "5-LED Chaser & Arrays" },
+    { "id": "m2-l1-button-pullup", "file": "m2-l1-button-pullup.json", "wave": 1, "module": 2, "order": 1, "title": "Pushbutton & INPUT_PULLUP" },
+    { "id": "m2-l2-debounced-toggle", "file": "m2-l2-debounced-toggle.json", "wave": 1, "module": 2, "order": 2, "title": "Edge Detection & Switch Debounce" },
+    { "id": "m2-l3-pedestrian-crossing", "file": "m2-l3-pedestrian-crossing.json", "wave": 1, "module": 2, "order": 3, "title": "Pedestrian Crossing & Serial Monitor" },
+    { "id": "m3-l1-potentiometer", "file": "m3-l1-potentiometer.json", "wave": 1, "module": 3, "order": 1, "title": "Potentiometer & 10-Bit ADC" },
+    { "id": "m3-l2-fade-and-rgb", "file": "m3-l2-fade-and-rgb.json", "wave": 1, "module": 3, "order": 2, "title": "PWM Fade & Common-Cathode RGB LED" },
+    { "id": "m3-l3-night-light", "file": "m3-l3-night-light.json", "wave": 1, "module": 3, "order": 3, "title": "LDR Night Light & Hysteresis" },
+    { "id": "m4-l1-melody-buzzer", "file": "m4-l1-melody-buzzer.json", "wave": 1, "module": 4, "order": 1, "title": "Passive Buzzer & Melody tone()" },
+    { "id": "m4-l2-servo-dial", "file": "m4-l2-servo-dial.json", "wave": 1, "module": 4, "order": 2, "title": "Servo Angle & Pulse Width Control" },
+    { "id": "m4-l3-parking-sensor", "file": "m4-l3-parking-sensor.json", "wave": 2, "module": 4, "order": 3, "title": "HC-SR04 Ultrasonic Parking Sensor" },
+    { "id": "m5-l1-dht22", "file": "m5-l1-dht22.json", "wave": 2, "module": 5, "order": 1, "title": "DHT22 Digital Temp & Humidity Sensor" },
+    { "id": "m5-l2-lcd-i2c", "file": "m5-l2-lcd-i2c.json", "wave": 2, "module": 5, "order": 2, "title": "LCD1602 over I2C Bus (0x27)" },
+    { "id": "m5-l3-oled-weather", "file": "m5-l3-oled-weather.json", "wave": 2, "module": 5, "order": 3, "title": "SSD1306 OLED Weather Station" },
+    { "id": "m6-l1-intruder-alarm", "file": "m6-l1-intruder-alarm.json", "wave": 2, "module": 6, "order": 1, "title": "PIR Motion Sensor Intruder Alarm" },
+    { "id": "m6-l2-keypad-door-lock", "file": "m6-l2-keypad-door-lock.json", "wave": 2, "module": 6, "order": 2, "title": "Matrix Keypad Door Lock" },
+    { "id": "m6-l3-gas-alarm-relay", "file": "m6-l3-gas-alarm-relay.json", "wave": 2, "module": 6, "order": 3, "title": "Gas Alarm & Relay Isolation" },
+    { "id": "m7-l1-port-registers", "file": "m7-l1-port-registers.json", "wave": 2, "module": 7, "order": 1, "title": "Port Registers: DDRB, PORTB & PINB" },
+    { "id": "m7-l2-timers-interrupts", "file": "m7-l2-timers-interrupts.json", "wave": 2, "module": 7, "order": 2, "title": "Hardware Timers (CTC) & External Interrupts" },
+    { "id": "m7-l3-inline-assembly", "file": "m7-l3-inline-assembly.json", "wave": 2, "module": 7, "order": 3, "title": "AVR Inline Assembly: sbi & cbi Instructions" },
+    { "id": "m8-l1-esp32-pins-blink", "file": "m8-l1-esp32-pins-blink.json", "wave": 3, "module": 8, "order": 1, "title": "ESP32 Pins & 3.3V Logic Blink" },
+    { "id": "m8-l2-esp32-voltage-divider", "file": "m8-l2-esp32-voltage-divider.json", "wave": 3, "module": 8, "order": 2, "title": "Level Shifting: 5V Sensor to 3.3V ESP32" },
+    { "id": "m8-l3-esp32-adc-pwm", "file": "m8-l3-esp32-adc-pwm.json", "wave": 3, "module": 8, "order": 3, "title": "ESP32 12-Bit ADC & LEDC PWM Dimming" },
+    { "id": "m9-l1-wifi-web-led", "file": "m9-l1-wifi-web-led.json", "wave": 3, "module": 9, "order": 1, "title": "Wi-Fi Access Point & Web Server LED" },
+    { "id": "m9-l2-camera-doorbell", "file": "m9-l2-camera-doorbell.json", "wave": 3, "module": 9, "order": 2, "title": "Camera Smart Doorbell & Frame Memory" },
+    { "id": "m9-l3-mqtt-capstone", "file": "m9-l3-mqtt-capstone.json", "wave": 3, "module": 9, "order": 3, "title": "MQTT Telemetry Dashboard Capstone" }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "name": "simulide-web",
+  "name": "simuide-web",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -9,12 +9,17 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "validate:lessons": "node curriculum/scripts/validate-lessons.mjs",
+    "build:lessons": "node curriculum/scripts/build-preview-data.mjs",
+    "test:learn": "node --test --test-concurrency=1 curriculum/scripts/*.test.mjs public/src/sim/phase*.test.mjs",
+    "setup:arduino": "node scripts/setup-arduino.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
     "@wokwi/elements": "^1.9.2",
     "avr8js": "^0.21.0",
+    "firebase": "^13.5.1",
     "jszip": "^3.10.1",
     "lucide-react": "^0.577.0",
     "monaco-editor": "^0.58.0",

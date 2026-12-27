@@ -16,13 +16,18 @@ async function withServer(env, fn) {
 const post = (url, body) =>
     fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-test("GET /api/health and /health return ok", async () => {
+test("GET /api/health and /health return ok and cloudSave capability", async () => {
     await withServer({}, async (base) => {
         for (const p of ["/api/health", "/health"]) {
             const res = await fetch(base + p);
             assert.equal(res.status, 200);
-            assert.deepEqual(await res.json(), { ok: true });
+            assert.deepEqual(await res.json(), { ok: true, cloudSave: false });
         }
+    });
+    await withServer({ ENABLE_CLOUD_SAVE: "true" }, async (base) => {
+        const res = await fetch(`${base}/api/health`);
+        assert.equal(res.status, 200);
+        assert.deepEqual(await res.json(), { ok: true, cloudSave: true });
     });
 });
 
@@ -51,5 +56,51 @@ test("cloud save is off unless ENABLE_CLOUD_SAVE=true", async () => {
         const res = await fetch(`${base}/api/circuits`);
         assert.equal(res.status, 404);
         assert.equal((await res.json()).error, "API route not found");
+    });
+});
+
+test("learn health reports gemini state and /api/tutor returns 503 without key", async () => {
+    const prev = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+        await withServer({}, async (base) => {
+            const health = await fetch(`${base}/api/learn/health`);
+            assert.equal(health.status, 200);
+            const hJson = await health.json();
+            assert.equal(hJson.ok, true);
+            assert.equal(hJson.gemini.configured, false);
+
+            const tutor = await post(`${base}/api/tutor`, { question: "Build blink circuit", lessonId: "sandbox" });
+            assert.equal(tutor.status, 503);
+            assert.equal((await tutor.json()).configured, false);
+        });
+    } finally {
+        if (prev !== undefined) process.env.GEMINI_API_KEY = prev;
+    }
+});
+
+test("Firebase config endpoint and 1h/24h Guest Login server enforcement", async () => {
+    await withServer({
+        SESSION_SECRET: "guest-test-secret",
+        VITE_FIREBASE_API_KEY: "demo-key",
+        VITE_FIREBASE_AUTH_DOMAIN: "demo.firebaseapp.com",
+        VITE_FIREBASE_PROJECT_ID: "demo-proj",
+        VITE_FIREBASE_APP_ID: "1:123:web:abc",
+    }, async (base) => {
+        const cfg = await fetch(`${base}/api/auth/firebase-config`).then((r) => r.json());
+        assert.equal(cfg.configured, true);
+        assert.equal(cfg.config.projectId, "demo-proj");
+
+        // Start 1h guest session
+        const start = await post(`${base}/api/auth/guest`, { deviceId: "dev-test-1" });
+        assert.equal(start.status, 200);
+        const startJson = await start.json();
+        assert.equal(startJson.ok, true);
+        assert.equal(startJson.active, true);
+
+        // Status reflects active session
+        const st = await fetch(`${base}/api/auth/guest?deviceId=dev-test-1`).then((r) => r.json());
+        assert.equal(st.active, true);
+        assert.ok(st.remainingMs > 0);
     });
 });

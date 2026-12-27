@@ -147,3 +147,15 @@ vite.config.ts.timestamp-*
 
 # Tools downloaded by run.sh
 .tools/
+
+# Local-only planning docs, graphify output, and curriculum markdown drafts
+curriculum/**/*.md
+SimuIDE code review keep or rebuild.md
+STATUS-REPORT.md
+FEATURE-SURVEY-OLD-VS-NEW.md
+graphify-out/
+message-1.txt
+.vscode/
+.agent/
+.agents/
+

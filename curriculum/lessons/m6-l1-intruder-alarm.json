@@ -1,0 +1,199 @@
+{
+  "id": "m6-l1-intruder-alarm",
+  "wave": 2,
+  "module": 6,
+  "order": 1,
+  "title": "PIR Motion Sensor Intruder Alarm",
+  "level": "intermediate",
+  "estimatedMinutes": 20,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Interface an active-HIGH Passive Infrared (PIR) sensor `OUT` pin (`D2`) safely as an `INPUT`.",
+    "Never tie an active sensor output to a microcontroller `OUTPUT` pin (prevents driver conflict).",
+    "Drive a warning LED (D8 + 220 Ω) and 1200 Hz alarm buzzer (D9) during motion events."
+  ],
+  "prerequisites": ["m5-l3-oled-weather"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "pir1", "type": "wokwi-pir-motion-sensor", "label": "PIR Motion Sensor" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "Alarm Red LED", "attrs": { "color": "red" } },
+    { "id": "bz1", "type": "wokwi-buzzer", "label": "Alarm Siren Buzzer" }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "pir1", "type": "wokwi-pir-motion-sensor", "top": 20, "left": 300, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 150, "left": 300, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 135, "left": 415, "attrs": { "color": "red" } },
+      { "id": "bz1", "type": "wokwi-buzzer", "top": 185, "left": 420, "attrs": {} }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "A PIR module monitors sudden changes in infrared heat. Whenever movement triggers it, `OUT` switches HIGH (5 V) for 3 seconds, then returns LOW. Because the sensor module itself drives `OUT`, Arduino pin D2 MUST be set as `INPUT` — setting `pinMode(2, OUTPUT)` shorts the Uno driver against the sensor.",
+    "formula": "Beeps = trigger_duration_s × beeps_per_second = 3 × 2 = 6 beeps",
+    "terms": [
+      { "term": "Active-HIGH Sensor Output", "definition": "Sensor pushes HIGH voltage when triggered; host pin reads as INPUT." },
+      { "term": "Driver Contention", "definition": "Connecting two outputs together causes shorts and missed readings." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Why must Arduino pin D2 connected to PIR `OUT` be configured with `pinMode(2, INPUT)` rather than `OUTPUT`?",
+    "choices": [
+      "Sensors drive signals into the microcontroller, so D2 must listen as an input",
+      "`OUTPUT` turns off the LED on D8 automatically",
+      "PIR `OUT` only sends analog voltage"
+    ],
+    "correctIndex": 0,
+    "explanation": "If D2 is set to `OUTPUT`, it overrides or fights the PIR output driver instead of reading motion."
+  },
+  "calculate": {
+    "question": "If the PIR holds OUT high for 3 seconds and the alarm beeps twice per second (250 ms ON + 250 ms OFF), how many beeps sound?",
+    "answer": 6,
+    "unit": "beeps",
+    "tolerance": 0,
+    "working": "3 seconds × 2 beeps/second = 6 beeps (one beep cycle every 500 ms)."
+  },
+  "wiringSteps": [
+    { "from": "pir1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click PIR VCC", "toPrompt": "Click Uno 5V", "why": "Powers the PIR sensor module." },
+    { "from": "pir1:OUT", "to": "uno:2", "color": "blue", "fromPrompt": "Click PIR OUT", "toPrompt": "Click Uno D2", "why": "Reads active-HIGH 3 s motion trigger on D2." },
+    { "from": "pir1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click PIR GND", "toPrompt": "Click Uno GND.1", "why": "Grounds PIR module." },
+    { "from": "uno:8", "to": "r1:1", "color": "green", "fromPrompt": "Click Uno D8", "toPrompt": "Click r1:1", "why": "Drives alarm LED indicator." },
+    { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (+)", "why": "Limits current for alarm LED." },
+    { "from": "led1:C", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click LED Cathode (−)", "toPrompt": "Click Uno GND.2", "why": "Returns LED to GND." },
+    { "from": "uno:9", "to": "bz1:1", "color": "orange", "fromPrompt": "Click Uno D9", "toPrompt": "Click Buzzer pin 1", "why": "Drives 1200 Hz alarm tone." },
+    { "from": "bz1:2", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click Buzzer pin 2", "toPrompt": "Click Uno GND.2", "why": "Completes buzzer ground path." }
+  ],
+  "starterCode": "void setup() {\n  // TODO: configure D2 as INPUT and D8 as OUTPUT\n}\n\nvoid loop() {\n  // TODO: while D2 reads HIGH, flash D8 and sound tone(9, 1200) for 250ms on / 250ms off\n}\n",
+  "solutionCode": "void setup() {\n  pinMode(2, INPUT);\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  if (digitalRead(2) == HIGH) {\n    digitalWrite(8, HIGH); tone(9, 1200); delay(250);\n    digitalWrite(8, LOW); noTone(9); delay(250);\n  }\n}\n",
+  "faultCode": "void setup() {\n  pinMode(2, OUTPUT);\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  if (digitalRead(2) == HIGH) {\n    digitalWrite(8, HIGH); tone(9, 1200); delay(250);\n    digitalWrite(8, LOW); noTone(9); delay(250);\n  }\n}\n",
+  "measure": {
+    "probePoints": ["pir1:OUT", "uno:8", "uno:9"],
+    "expectedReadings": [{ "metric": "trigger_hold_s", "min": 2.9, "max": 3.1 }],
+    "prompt": "Click Trigger motion on the canvas: alarm flashes and beeps 6 times over 3 s, then returns silent."
+  },
+  "explain": {
+    "prompt": "Why does configuring D2 as `OUTPUT` disable the PIR alarm even when motion triggers?",
+    "keyConcepts": ["D2 defaults LOW as OUTPUT and shorts against PIR", "inputs read external drivers"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "pir1", "type": "wokwi-pir-motion-sensor", "top": 20, "left": 300, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 150, "left": 300, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 135, "left": 415, "attrs": { "color": "red" } },
+      { "id": "bz1", "type": "wokwi-buzzer", "top": 185, "left": 420, "attrs": {} }
+    ],
+    "connections": [
+      ["pir1:VCC", "uno:5V", "red", []], ["pir1:OUT", "uno:2", "blue", []], ["pir1:GND", "uno:GND.1", "black", []],
+      ["uno:8", "r1:1", "green", []], ["r1:2", "led1:A", "green", []], ["led1:C", "uno:GND.2", "black", []],
+      ["uno:9", "bz1:1", "orange", []], ["bz1:2", "uno:GND.2", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Add an arm/disarm pushbutton so the alarm sounds ONLY when the system is armed.",
+    "acceptanceRules": ["Disarmed ignores PIR triggers; armed sounds alarm normally"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Check D2's mode inside `setup()`.",
+    "Sensors drive voltages into microcontroller pins, so Arduino must configure D2 as an `INPUT`.",
+    "Change `pinMode(2, OUTPUT)` back to `pinMode(2, INPUT)`. Practice: add a toggle button for armed state."
+  ],
+  "commonMistakes": ["Configuring sensor pin D2 as OUTPUT", "Forgetting buzzer noTone(9)"],
+  "leftPane": {
+    "questionPrompt": "Build a PIR intruder alarm (OUT->D2, LED->D8, buzzer->D9) that flashes and beeps during 3 s motion triggers.",
+    "terminalCards": [
+      { "partType": "wokwi-pir-motion-sensor", "title": "PIR Motion Sensor", "physicalRule": "VCC->5V, OUT->D2 (INPUT!), GND->GND. Trigger holds OUT HIGH for 3 s.", "pins": ["VCC", "OUT", "GND"] }
+    ],
+    "steps": {
+      "theory": { "summary": "PIR drives OUT HIGH for 3 s on movement; D2 must be INPUT.", "formula": "3 s × 2 Hz = 6 beeps" },
+      "calculate": { "prompt": "Total beeps during a 3 s trigger at 2 beeps/s?", "expectedValue": 6, "unit": "beeps", "tolerance": 0 },
+      "build": { "instructions": ["Wire PIR to 5V/D2/GND.1, LED to D8, buzzer to D9.", "Keep D2 as INPUT and flash/beep on HIGH."] },
+      "measure": { "probePoints": ["pir1:OUT", "uno:8"], "expectedReadings": [{ "metric": "trigger_hold_s", "min": 2.9, "max": 3.1 }] },
+      "explain": { "prompt": "Why does setting D2 as OUTPUT break motion detection?", "keyConcepts": ["driver contention against sensor"] },
+      "fixFault": { "faultDescription": "setup() mistakenly configures pin D2 as OUTPUT instead of INPUT.", "expectedDiagnosis": "Change pinMode(2, OUTPUT) to pinMode(2, INPUT)." },
+      "challenge": { "prompt": "Add an arm/disarm button.", "acceptanceRules": ["Armed state gates alarm"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Check D2's mode inside `setup()`.",
+      "Sensors drive voltages into microcontroller pins, so Arduino must configure D2 as an `INPUT`.",
+      "Change `pinMode(2, OUTPUT)` back to `pinMode(2, INPUT)`. Practice: add a toggle button for armed state."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["D2 configured as OUTPUT"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-pir-motion-sensor", "wokwi-resistor", "wokwi-led", "wokwi-buzzer"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "pir1", "type": "wokwi-pir-motion-sensor", "top": 20, "left": 300, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 150, "left": 300, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 135, "left": 415, "attrs": { "color": "red" } },
+          { "id": "bz1", "type": "wokwi-buzzer", "top": 185, "left": 420, "attrs": {} }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["pir1:VCC", "uno:5V", "red", []], ["pir1:OUT", "uno:2", "blue", []], ["pir1:GND", "uno:GND.1", "black", []],
+        ["uno:8", "r1:1", "green", []], ["r1:2", "led1:A", "green", []], ["led1:C", "uno:GND.2", "black", []],
+        ["uno:9", "bz1:1", "orange", []], ["bz1:2", "uno:GND.2", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "pir1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click PIR VCC", "toPrompt": "Click Uno 5V", "why": "Powers the PIR sensor module." },
+        { "from": "pir1:OUT", "to": "uno:2", "color": "blue", "fromPrompt": "Click PIR OUT", "toPrompt": "Click Uno D2", "why": "Reads active-HIGH 3 s motion trigger on D2." },
+        { "from": "pir1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click PIR GND", "toPrompt": "Click Uno GND.1", "why": "Grounds PIR module." },
+        { "from": "uno:8", "to": "r1:1", "color": "green", "fromPrompt": "Click Uno D8", "toPrompt": "Click r1:1", "why": "Drives alarm LED indicator." },
+        { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (+)", "why": "Limits current for alarm LED." },
+        { "from": "led1:C", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click LED Cathode (−)", "toPrompt": "Click Uno GND.2", "why": "Returns LED to GND." },
+        { "from": "uno:9", "to": "bz1:1", "color": "orange", "fromPrompt": "Click Uno D9", "toPrompt": "Click Buzzer pin 1", "why": "Drives 1200 Hz alarm tone." },
+        { "from": "bz1:2", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click Buzzer pin 2", "toPrompt": "Click Uno GND.2", "why": "Completes buzzer ground path." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "pir1", "type": "wokwi-pir-motion-sensor", "top": 20, "left": 300, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 150, "left": 300, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 135, "left": 415, "attrs": { "color": "red" } },
+          { "id": "bz1", "type": "wokwi-buzzer", "top": 185, "left": 420, "attrs": {} }
+        ],
+        "connections": [
+          ["pir1:VCC", "uno:5V", "red", []], ["pir1:OUT", "uno:2", "blue", []], ["pir1:GND", "uno:GND.1", "black", []],
+          ["uno:8", "r1:1", "green", []], ["r1:2", "led1:A", "green", []], ["led1:C", "uno:GND.2", "black", []],
+          ["uno:9", "bz1:1", "orange", []], ["bz1:2", "uno:GND.2", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "void setup() {\n  // TODO: configure D2 as INPUT and D8 as OUTPUT\n}\n\nvoid loop() {\n  // TODO: while D2 reads HIGH, flash D8 and sound tone(9, 1200) for 250ms on / 250ms off\n}\n",
+          "solutionCode": "void setup() {\n  pinMode(2, INPUT);\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  if (digitalRead(2) == HIGH) {\n    digitalWrite(8, HIGH); tone(9, 1200); delay(250);\n    digitalWrite(8, LOW); noTone(9); delay(250);\n  }\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "uno", "pin": "2", "state": "INPUT" }, { "partId": "uno", "pin": "8", "state": "OUTPUT" }, { "partId": "uno", "pin": "9", "state": "OUTPUT" }]
+  }
+}

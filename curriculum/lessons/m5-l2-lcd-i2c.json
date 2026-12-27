@@ -1,0 +1,179 @@
+{
+  "id": "m5-l2-lcd-i2c",
+  "wave": 2,
+  "module": 5,
+  "order": 2,
+  "title": "LCD1602 over I2C Bus (0x27)",
+  "level": "intermediate",
+  "estimatedMinutes": 20,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Connect a PCF8574 I2C backpack LCD1602 using only SDA (A4) and SCL (A5) plus power.",
+    "Configure the matching 7-bit I2C device address (`0x27`) and enable `lcd.backlight()`.",
+    "Render \"Hello\" on line 0 and an updating uptime second counter (`millis() / 1000`) on line 1."
+  ],
+  "prerequisites": ["m5-l1-dht22"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "lcd1", "type": "wokwi-lcd1602", "label": "LCD1602 I2C (0x27)", "attrs": { "pins": "i2c" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "lcd1", "type": "wokwi-lcd1602", "top": 40, "left": 300, "attrs": { "pins": "i2c" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "A bare HD44780 LCD needs 6–10 GPIO wires, but adding a PCF8574 I2C expander lets Uno talk over two shared wires (`A4 = SDA` data, `A5 = SCL` clock). Every I2C peripheral only listens to packets addressed to its unique 7-bit address (`0x27`).",
+    "formula": "Characters = 16 columns × 2 rows = 32 cells",
+    "terms": [
+      { "term": "I2C Address (0x27)", "definition": "7-bit ID header placed at start of every `Wire` transaction; wrong address gets NACK." },
+      { "term": "SDA (A4) & SCL (A5)", "definition": "Bidirectional data and clock lines on Arduino Uno." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "If `LiquidCrystal_I2C lcd(0x3F, 16, 2);` runs against an LCD wired at hardware address `0x27`, why does the screen stay blank?",
+    "choices": [
+      "I2C devices ignore packets sent to an address other than their own",
+      "0x3F swaps A4 and A5 pins automatically",
+      "LCD1602 supports only 16 characters at 0x3F"
+    ],
+    "correctIndex": 0,
+    "explanation": "When the I2C master transmits address 0x3F, the 0x27 PCF8574 chip does not acknowledge (NACK)."
+  },
+  "calculate": {
+    "question": "How many total character cells fit on a 16×2 character LCD?",
+    "answer": 32,
+    "unit": "chars",
+    "tolerance": 0,
+    "working": "Multiply columns by rows: 16 columns × 2 rows = 32 characters visible at once."
+  },
+  "wiringSteps": [
+    { "from": "lcd1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LCD GND", "toPrompt": "Click Uno GND.1", "why": "Establishes shared ground reference." },
+    { "from": "lcd1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click LCD VCC", "toPrompt": "Click Uno 5V", "why": "Powers backlight and HD44780 controller." },
+    { "from": "lcd1:SDA", "to": "uno:A4", "color": "blue", "fromPrompt": "Click LCD SDA", "toPrompt": "Click Uno A4 (SDA)", "why": "Connects I2C data line." },
+    { "from": "lcd1:SCL", "to": "uno:A5", "color": "yellow", "fromPrompt": "Click LCD SCL", "toPrompt": "Click Uno A5 (SCL)", "why": "Connects I2C clock line." }
+  ],
+  "starterCode": "#include <Wire.h>\n#include <LiquidCrystal_I2C.h>\n// TODO: construct LiquidCrystal_I2C lcd(0x27, 16, 2);\n\nvoid setup() {\n  // TODO: init(), backlight(), and print \"Hello\" on line 0\n}\n\nvoid loop() {\n  // TODO: setCursor(0, 1) and print millis() / 1000 every 200 ms\n}\n",
+  "solutionCode": "#include <Wire.h>\n#include <LiquidCrystal_I2C.h>\nLiquidCrystal_I2C lcd(0x27, 16, 2);\n\nvoid setup() {\n  lcd.init();\n  lcd.backlight();\n  lcd.print(\"Hello\");\n}\n\nvoid loop() {\n  lcd.setCursor(0, 1);\n  lcd.print(millis() / 1000);\n  delay(200);\n}\n",
+  "faultCode": "#include <Wire.h>\n#include <LiquidCrystal_I2C.h>\nLiquidCrystal_I2C lcd(0x3F, 16, 2);\n\nvoid setup() {\n  lcd.init();\n  lcd.backlight();\n  lcd.print(\"Hello\");\n}\n\nvoid loop() {\n  lcd.setCursor(0, 1);\n  lcd.print(millis() / 1000);\n  delay(200);\n}\n",
+  "measure": {
+    "probePoints": ["lcd1:SDA", "lcd1:SCL", "uno:GND.1"],
+    "expectedReadings": [{ "metric": "i2c_address_hex", "min": 39, "max": 39 }],
+    "prompt": "Confirm line 1 shows \"Hello\" and line 2 increments seconds cleanly."
+  },
+  "explain": {
+    "prompt": "Why does changing constructor address from `0x3F` to `0x27` instantly make characters appear?",
+    "keyConcepts": ["7-bit address match on I2C bus", "PCF8574 acknowledges 0x27 only"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "lcd1", "type": "wokwi-lcd1602", "top": 40, "left": 300, "attrs": { "pins": "i2c" } }
+    ],
+    "connections": [
+      ["lcd1:GND", "uno:GND.1", "black", []],
+      ["lcd1:VCC", "uno:5V", "red", []],
+      ["lcd1:SDA", "uno:A4", "blue", []],
+      ["lcd1:SCL", "uno:A5", "yellow", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Print your name on the LCD and call `lcd.scrollDisplayLeft()` every 400 ms so it scrolls across the 16-column window.",
+    "acceptanceRules": ["Displays text on LCD 0x27 with active scrolling"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Inspect the constructor arguments in `LiquidCrystal_I2C lcd(...)`.",
+    "I2C devices ignore messages sent to the wrong 7-bit address.",
+    "Change `0x3F` to `0x27`. Practice: print text in setup() and call `lcd.scrollDisplayLeft(); delay(400);` in loop()."
+  ],
+  "commonMistakes": ["Wrong address 0x3F vs 0x27", "Swapping A4 SDA and A5 SCL"],
+  "leftPane": {
+    "questionPrompt": "Drive a 16×2 LCD over I2C (address 0x27 on A4/A5) showing \"Hello\" and a live seconds counter.",
+    "terminalCards": [
+      { "partType": "wokwi-lcd1602", "title": "LCD1602 I2C (0x27)", "physicalRule": "GND->GND.1, VCC->5V, SDA->A4, SCL->A5. Uses address 0x27.", "pins": ["GND", "VCC", "SDA", "SCL"] }
+    ],
+    "steps": {
+      "theory": { "summary": "I2C sends 4-bit HD44780 nibbles over 2 wires (A4 SDA, A5 SCL) addressed to 0x27.", "formula": "16 × 2 = 32 chars" },
+      "calculate": { "prompt": "Total characters on a 16×2 LCD?", "expectedValue": 32, "unit": "chars", "tolerance": 0 },
+      "build": { "instructions": ["Wire GND->GND.1, VCC->5V, SDA->A4, SCL->A5.", "Construct lcd(0x27, 16, 2), print Hello and uptime seconds."] },
+      "measure": { "probePoints": ["lcd1:SDA", "lcd1:SCL"], "expectedReadings": [{ "metric": "i2c_address_hex", "min": 39, "max": 39 }] },
+      "explain": { "prompt": "Why does 0x3F stay blank?", "keyConcepts": ["address NACK on bus"] },
+      "fixFault": { "faultDescription": "Constructor sets I2C address 0x3F instead of 0x27, so the LCD never acknowledges.", "expectedDiagnosis": "Update address to 0x27." },
+      "challenge": { "prompt": "Scroll your name smoothly across the LCD display.", "acceptanceRules": ["Active text + scrollDisplayLeft()"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Inspect the constructor arguments in `LiquidCrystal_I2C lcd(...)`.",
+      "I2C devices ignore messages sent to the wrong 7-bit address.",
+      "Change `0x3F` to `0x27`. Practice: print text in setup() and call `lcd.scrollDisplayLeft(); delay(400);` in loop()."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Wrong address 0x3F"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-lcd1602"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "lcd1", "type": "wokwi-lcd1602", "top": 40, "left": 300, "attrs": { "pins": "i2c" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["lcd1:GND", "uno:GND.1", "black", []],
+        ["lcd1:VCC", "uno:5V", "red", []],
+        ["lcd1:SDA", "uno:A4", "blue", []],
+        ["lcd1:SCL", "uno:A5", "yellow", []]
+      ],
+      "wiringSteps": [
+        { "from": "lcd1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LCD GND", "toPrompt": "Click Uno GND.1", "why": "Establishes shared ground reference." },
+        { "from": "lcd1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click LCD VCC", "toPrompt": "Click Uno 5V", "why": "Powers backlight and HD44780 controller." },
+        { "from": "lcd1:SDA", "to": "uno:A4", "color": "blue", "fromPrompt": "Click LCD SDA", "toPrompt": "Click Uno A4 (SDA)", "why": "Connects I2C data line." },
+        { "from": "lcd1:SCL", "to": "uno:A5", "color": "yellow", "fromPrompt": "Click LCD SCL", "toPrompt": "Click Uno A5 (SCL)", "why": "Connects I2C clock line." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "lcd1", "type": "wokwi-lcd1602", "top": 40, "left": 300, "attrs": { "pins": "i2c" } }
+        ],
+        "connections": [
+          ["lcd1:GND", "uno:GND.1", "black", []],
+          ["lcd1:VCC", "uno:5V", "red", []],
+          ["lcd1:SDA", "uno:A4", "blue", []],
+          ["lcd1:SCL", "uno:A5", "yellow", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "#include <Wire.h>\n#include <LiquidCrystal_I2C.h>\n// TODO: construct LiquidCrystal_I2C lcd(0x27, 16, 2);\n\nvoid setup() {\n  // TODO: init(), backlight(), and print \"Hello\" on line 0\n}\n\nvoid loop() {\n  // TODO: setCursor(0, 1) and print millis() / 1000 every 200 ms\n}\n",
+          "solutionCode": "#include <Wire.h>\n#include <LiquidCrystal_I2C.h>\nLiquidCrystal_I2C lcd(0x27, 16, 2);\n\nvoid setup() {\n  lcd.init();\n  lcd.backlight();\n  lcd.print(\"Hello\");\n}\n\nvoid loop() {\n  lcd.setCursor(0, 1);\n  lcd.print(millis() / 1000);\n  delay(200);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "uno", "pin": "A4", "state": "I2C" }, { "partId": "uno", "pin": "A5", "state": "I2C" }]
+  }
+}

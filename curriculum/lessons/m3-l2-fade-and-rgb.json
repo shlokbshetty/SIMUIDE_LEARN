@@ -1,0 +1,218 @@
+{
+  "id": "m3-l2-fade-and-rgb",
+  "wave": 1,
+  "module": 3,
+  "order": 2,
+  "title": "PWM Fade & Common-Cathode RGB LED",
+  "level": "beginner",
+  "estimatedMinutes": 25,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Control average LED power smoothly using hardware PWM (`analogWrite(pin, 0..255)`) on Uno `~` pins (D9, D10, D11).",
+    "Wire a common-cathode RGB LED (`COM` to GND, dedicated 220 Ω resistors on `R`, `G`, `B`).",
+    "Fade Red up and Blue down inversely as the potentiometer rotates."
+  ],
+  "prerequisites": ["m3-l1-potentiometer"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "pot1", "type": "wokwi-potentiometer", "label": "Color Mix Knob" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "Red R1 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "r2", "type": "wokwi-resistor", "label": "Green R2 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "r3", "type": "wokwi-resistor", "label": "Blue R3 (220Ω)", "attrs": { "value": "220" } },
+    { "id": "rgb1", "type": "wokwi-rgb-led", "label": "Common-Cathode RGB LED", "attrs": { "common": "cathode" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "pot1", "type": "wokwi-potentiometer", "top": 180, "left": 300, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 20, "left": 300, "attrs": { "value": "220" } },
+      { "id": "r2", "top": 64, "left": 300, "type": "wokwi-resistor", "attrs": { "value": "220" } },
+      { "id": "r3", "type": "wokwi-resistor", "top": 108, "left": 300, "attrs": { "value": "220" } },
+      { "id": "rgb1", "type": "wokwi-rgb-led", "top": 40, "left": 450, "attrs": { "common": "cathode" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "Uno pins marked with `~` (3, 5, 6, 9, 10, 11) switch rapidly between 5 V and 0 V using Pulse Width Modulation (PWM). `analogWrite(9, level)` accepts 0 (0% on) to 255 (100% on). Non-PWM pins like D8 simply snap LOW below 128 and HIGH above 127 without smooth dimming.",
+    "formula": "Duty (%) = (analogWrite_value / 255) × 100%",
+    "terms": [
+      { "term": "PWM (~ pin)", "definition": "Fast digital switching whose HIGH time fraction sets average brightness." },
+      { "term": "Common cathode (COM)", "definition": "Shared negative leg wired to GND while R, G, and B are driven through separate resistors." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "What happens if you call `analogWrite(8, 64)` on Uno pin D8 (which has no `~` PWM hardware)?",
+    "choices": [
+      "It stays purely LOW (0%) because non-PWM pins snap digitally at 128 instead of pulsing",
+      "It dims smoothly to 25% brightness",
+      "It outputs an analog 1.25 V DC voltage"
+    ],
+    "correctIndex": 0,
+    "explanation": "On ATmega328P, non-timer pins lack PWM comparators; Arduino's core treats values < 128 as digital LOW and >= 128 as HIGH."
+  },
+  "calculate": {
+    "question": "Approximately what PWM duty cycle percentage does `analogWrite(9, 64)` produce?",
+    "answer": 25,
+    "unit": "%",
+    "tolerance": 1.25,
+    "working": "Duty cycle = (64 / 255) × 100% = 25.1%, rounded to ~25% average on-time."
+  },
+  "wiringSteps": [
+    { "from": "uno:9", "to": "r1:1", "color": "red", "fromPrompt": "Click Uno ~9 (PWM)", "toPrompt": "Click r1:1", "why": "PWM channel for Red anode." },
+    { "from": "r1:2", "to": "rgb1:R", "color": "red", "fromPrompt": "Click r1:2", "toPrompt": "Click RGB LED R leg", "why": "Limits Red LED current." },
+    { "from": "uno:10", "to": "r2:1", "color": "green", "fromPrompt": "Click Uno ~10 (PWM)", "toPrompt": "Click r2:1", "why": "PWM channel for Green anode." },
+    { "from": "r2:2", "to": "rgb1:G", "color": "green", "fromPrompt": "Click r2:2", "toPrompt": "Click RGB LED G leg", "why": "Limits Green LED current." },
+    { "from": "uno:11", "to": "r3:1", "color": "blue", "fromPrompt": "Click Uno ~11 (PWM)", "toPrompt": "Click r3:1", "why": "PWM channel for Blue anode." },
+    { "from": "r3:2", "to": "rgb1:B", "color": "blue", "fromPrompt": "Click r3:2", "toPrompt": "Click RGB LED B leg", "why": "Limits Blue LED current." },
+    { "from": "rgb1:COM", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click RGB COM cathode", "toPrompt": "Click Uno GND.1", "why": "Grounds common cathode for all 3 colors." },
+    { "from": "pot1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click Pot VCC", "toPrompt": "Click Uno 5V", "why": "Powers mixing knob." },
+    { "from": "pot1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Pot GND", "toPrompt": "Click Uno GND.1", "why": "Grounds mixing knob." },
+    { "from": "pot1:SIG", "to": "uno:A0", "color": "orange", "fromPrompt": "Click Pot SIG", "toPrompt": "Click Uno A0", "why": "Reads knob position to mix Red/Blue." }
+  ],
+  "starterCode": "void setup() {\n  // TODO: configure D9, D10, D11 as OUTPUT\n}\n\nvoid loop() {\n  // TODO: read A0/4 (0..255), write level to Red (9), 0 to Green (10), 255-level to Blue (11)\n}\n",
+  "solutionCode": "void setup() {\n  pinMode(9, OUTPUT);\n  pinMode(10, OUTPUT);\n  pinMode(11, OUTPUT);\n}\n\nvoid loop() {\n  int level = analogRead(A0) / 4;\n  analogWrite(9, level);\n  analogWrite(10, 0);\n  analogWrite(11, 255 - level);\n}\n",
+  "measure": {
+    "probePoints": ["uno:9", "uno:11", "uno:GND.1"],
+    "expectedReadings": [{ "metric": "mid_duty_pct", "min": 45, "max": 55 }],
+    "prompt": "Turn the knob from 0% to 100% and watch RGB Red rise smoothly as Blue fades out."
+  },
+  "explain": {
+    "prompt": "Why can't Uno pins D7 or D8 produce 25% brightness with `analogWrite()`?",
+    "keyConcepts": ["no hardware timer PWM channel on D8", "threshold fallback below 128 -> 0V", "~ markings identify PWM pins"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "pot1", "type": "wokwi-potentiometer", "top": 180, "left": 300, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 20, "left": 300, "attrs": { "value": "220" } },
+      { "id": "r2", "type": "wokwi-resistor", "top": 64, "left": 300, "attrs": { "value": "220" } },
+      { "id": "r3", "type": "wokwi-resistor", "top": 108, "left": 300, "attrs": { "value": "220" } },
+      { "id": "rgb1", "type": "wokwi-rgb-led", "top": 40, "left": 450, "attrs": { "common": "cathode" } }
+    ],
+    "connections": [
+      ["uno:8", "r1:1", "red", []], ["r1:2", "rgb1:R", "red", []],
+      ["uno:10", "r2:1", "green", []], ["r2:2", "rgb1:G", "green", []],
+      ["uno:11", "r3:1", "blue", []], ["r3:2", "rgb1:B", "blue", []],
+      ["rgb1:COM", "uno:GND.1", "black", []],
+      ["pot1:VCC", "uno:5V", "red", []], ["pot1:GND", "uno:GND.1", "black", []], ["pot1:SIG", "uno:A0", "orange", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Crossfade smoothly across all three primary colors (Red -> Green -> Blue) using D9, D10, D11 as you turn the knob from 0% to 100%.",
+    "acceptanceRules": ["First half mixes Red->Green, second half mixes Green->Blue", "Uses PWM duty variation across D9, D10, D11"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Look for the `~` symbol beside Arduino Uno digital pins (~3, ~5, ~6, ~9, ~10, ~11).",
+    "PWM rapidly switches HIGH/LOW to vary average power; non-PWM pin D8 cannot modulate intermediate duties.",
+    "Move Red resistor r1:1 from non-PWM D8 back onto PWM pin `uno:9`. Practice: map 0..511 to Red->Green and 512..1023 to Green->Blue."
+  ],
+  "commonMistakes": ["Plugging Red channel into non-PWM D8", "Leaving rgb1:COM disconnected or sharing one resistor"],
+  "leftPane": {
+    "questionPrompt": "Fade a common-cathode RGB LED (D9 Red, D10 Green, D11 Blue) inversely using PWM controlled by pot A0.",
+    "terminalCards": [
+      { "partType": "wokwi-rgb-led", "title": "Common-Cathode RGB LED", "physicalRule": "COM connects to GND; R, G, B anodes each need a 220 Ω resistor to PWM ~ pins.", "pins": ["R", "G", "B", "COM"] }
+    ],
+    "steps": {
+      "theory": { "summary": "PWM switches `~` pins rapidly so duty cycle sets perceived brightness.", "formula": "64 / 255 ≈ 25% duty" },
+      "calculate": { "prompt": "What PWM duty cycle (%) does `analogWrite(9, 64)` generate?", "expectedValue": 25, "unit": "%", "tolerance": 1.25 },
+      "build": { "instructions": ["Wire D9->r1->R, D10->r2->G, D11->r3->B, COM->GND, pot->A0.", "Write level = analogRead(A0)/4 to D9 and 255-level to D11."] },
+      "measure": { "probePoints": ["uno:9", "uno:11"], "expectedReadings": [{ "metric": "mid_duty_pct", "min": 45, "max": 55 }] },
+      "explain": { "prompt": "Why does non-PWM D8 fail to dim smoothly?", "keyConcepts": ["no hardware timer PWM comparator on D8"] },
+      "fixFault": { "faultDescription": "Red channel is wired to non-PWM D8 instead of ~9.", "expectedDiagnosis": "Move r1:1 wire from uno:8 to uno:9." },
+      "challenge": { "prompt": "Crossfade Red -> Green -> Blue smoothly across D9, D10, D11.", "acceptanceRules": ["Smooth R->G->B mix via A0"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Look for the `~` symbol beside Arduino Uno digital pins (~3, ~5, ~6, ~9, ~10, ~11).",
+      "PWM rapidly switches HIGH/LOW to vary average power; non-PWM pin D8 cannot modulate intermediate duties.",
+      "Move Red resistor r1:1 from non-PWM D8 back onto PWM pin `uno:9`. Practice: map 0..511 to Red->Green and 512..1023 to Green->Blue."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Non-PWM pin D8 used", "Shared cathode resistor"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-potentiometer", "wokwi-resistor", "wokwi-rgb-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "pot1", "type": "wokwi-potentiometer", "top": 180, "left": 300, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 20, "left": 300, "attrs": { "value": "220" } },
+          { "id": "r2", "top": 64, "left": 300, "type": "wokwi-resistor", "attrs": { "value": "220" } },
+          { "id": "r3", "type": "wokwi-resistor", "top": 108, "left": 300, "attrs": { "value": "220" } },
+          { "id": "rgb1", "type": "wokwi-rgb-led", "top": 40, "left": 450, "attrs": { "common": "cathode" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["uno:9", "r1:1", "red", []], ["r1:2", "rgb1:R", "red", []],
+        ["uno:10", "r2:1", "green", []], ["r2:2", "rgb1:G", "green", []],
+        ["uno:11", "r3:1", "blue", []], ["r3:2", "rgb1:B", "blue", []],
+        ["rgb1:COM", "uno:GND.1", "black", []],
+        ["pot1:VCC", "uno:5V", "red", []], ["pot1:GND", "uno:GND.1", "black", []], ["pot1:SIG", "uno:A0", "orange", []]
+      ],
+      "wiringSteps": [
+        { "from": "uno:9", "to": "r1:1", "color": "red", "fromPrompt": "Click Uno ~9 (PWM)", "toPrompt": "Click r1:1", "why": "PWM channel for Red anode." },
+        { "from": "r1:2", "to": "rgb1:R", "color": "red", "fromPrompt": "Click r1:2", "toPrompt": "Click RGB LED R leg", "why": "Limits Red LED current." },
+        { "from": "uno:10", "to": "r2:1", "color": "green", "fromPrompt": "Click Uno ~10 (PWM)", "toPrompt": "Click r2:1", "why": "PWM channel for Green anode." },
+        { "from": "r2:2", "to": "rgb1:G", "color": "green", "fromPrompt": "Click r2:2", "toPrompt": "Click RGB LED G leg", "why": "Limits Green LED current." },
+        { "from": "uno:11", "to": "r3:1", "color": "blue", "fromPrompt": "Click Uno ~11 (PWM)", "toPrompt": "Click r3:1", "why": "PWM channel for Blue anode." },
+        { "from": "r3:2", "to": "rgb1:B", "color": "blue", "fromPrompt": "Click r3:2", "toPrompt": "Click RGB LED B leg", "why": "Limits Blue LED current." },
+        { "from": "rgb1:COM", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click RGB COM cathode", "toPrompt": "Click Uno GND.1", "why": "Grounds common cathode for all 3 colors." },
+        { "from": "pot1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click Pot VCC", "toPrompt": "Click Uno 5V", "why": "Powers mixing knob." },
+        { "from": "pot1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Pot GND", "toPrompt": "Click Uno GND.1", "why": "Grounds mixing knob." },
+        { "from": "pot1:SIG", "to": "uno:A0", "color": "orange", "fromPrompt": "Click Pot SIG", "toPrompt": "Click Uno A0", "why": "Reads knob position to mix Red/Blue." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "pot1", "type": "wokwi-potentiometer", "top": 180, "left": 300, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 20, "left": 300, "attrs": { "value": "220" } },
+          { "id": "r2", "type": "wokwi-resistor", "top": 64, "left": 300, "attrs": { "value": "220" } },
+          { "id": "r3", "type": "wokwi-resistor", "top": 108, "left": 300, "attrs": { "value": "220" } },
+          { "id": "rgb1", "type": "wokwi-rgb-led", "top": 40, "left": 450, "attrs": { "common": "cathode" } }
+        ],
+        "connections": [
+          ["uno:8", "r1:1", "red", []], ["r1:2", "rgb1:R", "red", []],
+          ["uno:10", "r2:1", "green", []], ["r2:2", "rgb1:G", "green", []],
+          ["uno:11", "r3:1", "blue", []], ["r3:2", "rgb1:B", "blue", []],
+          ["rgb1:COM", "uno:GND.1", "black", []],
+          ["pot1:VCC", "uno:5V", "red", []], ["pot1:GND", "uno:GND.1", "black", []], ["pot1:SIG", "uno:A0", "orange", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "void setup() {\n  // TODO: configure D9, D10, D11 as OUTPUT\n}\n\nvoid loop() {\n  // TODO: read A0/4 (0..255), write level to Red (9), 0 to Green (10), 255-level to Blue (11)\n}\n",
+          "solutionCode": "void setup() {\n  pinMode(9, OUTPUT);\n  pinMode(10, OUTPUT);\n  pinMode(11, OUTPUT);\n}\n\nvoid loop() {\n  int level = analogRead(A0) / 4;\n  analogWrite(9, level);\n  analogWrite(10, 0);\n  analogWrite(11, 255 - level);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [
+      { "partId": "uno", "pin": "9", "state": "PWM" },
+      { "partId": "uno", "pin": "10", "state": "PWM" },
+      { "partId": "uno", "pin": "11", "state": "PWM" },
+      { "partId": "uno", "pin": "A0", "state": "ANALOG" }
+    ]
+  }
+}

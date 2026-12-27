@@ -1,58 +1,89 @@
 const express = require("express");
-const mongoose = require("mongoose");
-const Circuit = require("../models/Circuit");
-
-const router = express.Router();
-
-const validId = (id) => mongoose.isValidObjectId(id);
 
 /**
- * POST /api/circuits
- * Body: { projectName, project, _id? }. `project` is a .simuide.json object.
+ * Owner-scoped Cloud Save routes plus read-only public share link lookup.
  */
-router.post("/", async (req, res) => {
-    const { _id, projectName, project } = req.body || {};
-    if (!projectName || typeof projectName !== "string") {
-        return res.status(400).json({ success: false, error: "projectName is required" });
-    }
-    if (!project || typeof project !== "object" || project.format !== "simuide-project") {
-        return res.status(400).json({ success: false, error: "project must be a SimuIDE project" });
-    }
-    const doc = { projectName, schemaVersion: project.version, project };
-    let circuit = null;
-    if (_id && validId(_id)) {
-        circuit = await Circuit.findByIdAndUpdate(_id, doc, { new: true, runValidators: true });
-    }
-    if (!circuit) circuit = await Circuit.create(doc);
-    res.json({ success: true, id: circuit._id });
-});
+function circuitRoutes({ store, requireAuth }) {
+    const router = express.Router();
 
-/** GET /api/circuits: summaries, newest first. */
-router.get("/", async (_req, res) => {
-    const circuits = await Circuit.find({}).sort({ updatedAt: -1 }).lean();
-    res.json({
-        success: true,
-        circuits: circuits.map((c) => ({
-            _id: c._id,
-            projectName: c.projectName,
-            componentCount: c.project?.parts?.length ?? c.components?.length ?? 0,
-            createdAt: c.createdAt,
-            updatedAt: c.updatedAt,
-        })),
+    /** Public read-only access to a circuit explicitly shared by its owner. */
+    router.get("/share/:shareId", async (req, res) => {
+        const circuit = await store.getCircuitByShareId(req.params.shareId);
+        if (!circuit) return res.status(404).json({ success: false, error: "Shared circuit not found" });
+        return res.json({
+            success: true,
+            circuit: {
+                _id: circuit._id,
+                projectName: circuit.projectName,
+                schemaVersion: circuit.schemaVersion,
+                project: circuit.project,
+                shareId: circuit.shareId,
+                updatedAt: circuit.updatedAt,
+            },
+        });
     });
-});
 
-/** GET /api/circuits/:id: the stored document, old or new format. */
-router.get("/:id", async (req, res) => {
-    const circuit = validId(req.params.id) ? await Circuit.findById(req.params.id).lean() : null;
-    if (!circuit) return res.status(404).json({ success: false, error: "Circuit not found" });
-    res.json({ success: true, circuit });
-});
+    router.use(requireAuth);
 
-router.delete("/:id", async (req, res) => {
-    const result = validId(req.params.id) ? await Circuit.findByIdAndDelete(req.params.id) : null;
-    if (!result) return res.status(404).json({ success: false, error: "Circuit not found" });
-    res.json({ success: true });
-});
+    /** POST /api/circuits — Body: { projectName, project, _id? } */
+    router.post("/", async (req, res) => {
+        const { _id, projectName, project } = req.body || {};
+        if (!projectName || typeof projectName !== "string") {
+            return res.status(400).json({ success: false, error: "projectName is required" });
+        }
+        if (!project || typeof project !== "object" || project.format !== "simuide-project") {
+            return res.status(400).json({ success: false, error: "project must be a SimuIDE project" });
+        }
+        const saved = await store.saveCircuit({
+            ownerId: req.user.id,
+            _id,
+            projectName,
+            project,
+        });
+        if (!saved) {
+            return res.status(404).json({ success: false, error: "Circuit not found" });
+        }
+        return res.json({ success: true, id: saved._id, shareId: saved.shareId || null });
+    });
 
-module.exports = router;
+    /** GET /api/circuits — summaries owned by the signed-in user, newest first. */
+    router.get("/", async (req, res) => {
+        const circuits = await store.listCircuitsByOwner(req.user.id);
+        return res.json({
+            success: true,
+            circuits: circuits.map((c) => ({
+                _id: c._id,
+                projectName: c.projectName,
+                componentCount: c.project?.parts?.length ?? c.components?.length ?? 0,
+                shareId: c.isPublic ? c.shareId : null,
+                createdAt: c.createdAt,
+                updatedAt: c.updatedAt,
+            })),
+        });
+    });
+
+    /** GET /api/circuits/:id — owner-only fetch. */
+    router.get("/:id", async (req, res) => {
+        const circuit = await store.getCircuitByIdForOwner(req.params.id, req.user.id);
+        if (!circuit) return res.status(404).json({ success: false, error: "Circuit not found" });
+        return res.json({ success: true, circuit });
+    });
+
+    /** POST /api/circuits/:id/share — enable public read-only link for owner's circuit. */
+    router.post("/:id/share", async (req, res) => {
+        const circuit = await store.enableShareForOwner(req.params.id, req.user.id);
+        if (!circuit) return res.status(404).json({ success: false, error: "Circuit not found" });
+        return res.json({ success: true, shareId: circuit.shareId, path: `/?share=${circuit.shareId}` });
+    });
+
+    /** DELETE /api/circuits/:id — owner-only delete. */
+    router.delete("/:id", async (req, res) => {
+        const removed = await store.deleteCircuitForOwner(req.params.id, req.user.id);
+        if (!removed) return res.status(404).json({ success: false, error: "Circuit not found" });
+        return res.json({ success: true });
+    });
+
+    return router;
+}
+
+module.exports = circuitRoutes;

@@ -1,0 +1,200 @@
+{
+  "id": "m2-l1-button-pullup",
+  "wave": 1,
+  "module": 2,
+  "order": 1,
+  "title": "Pushbutton & INPUT_PULLUP",
+  "level": "beginner",
+  "estimatedMinutes": 20,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Avoid floating digital inputs by enabling the ATmega328P internal pull-up resistor with INPUT_PULLUP.",
+    "Wire a 4-pin pushbutton diagonally (1.l to D2, 2.r to GND) so pressing pulls D2 cleanly LOW (0 V).",
+    "Drive an external red LED on D8 whenever the button reads LOW."
+  ],
+  "prerequisites": ["m1-l3-led-chaser"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "bb", "type": "wokwi-breadboard-half", "label": "Half Breadboard" },
+    { "id": "btn1", "type": "wokwi-pushbutton", "label": "Pushbutton Switch" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "Red LED", "attrs": { "color": "red" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 16, "attrs": {} },
+      { "id": "btn1", "type": "wokwi-pushbutton", "top": 55, "left": 300, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 140, "left": 300, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 125, "left": 415, "attrs": { "color": "red" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "An un-connected digital pin configured as plain `INPUT` floats — stray electric fields can make `digitalRead()` jump between HIGH and LOW at random. Configuring `pinMode(2, INPUT_PULLUP)` turns on an internal ~35 kΩ resistor to 5 V, holding D2 steadily HIGH until the pushbutton shorts it to GND (0 V).",
+    "formula": "Open button + INPUT_PULLUP => D2 = 5 V (HIGH); Pressed => D2 = 0 V (LOW)",
+    "terms": [
+      { "term": "Floating input", "definition": "Unconnected pin with no pull-up or pull-down whose voltage drifts unpredictably." },
+      { "term": "INPUT_PULLUP", "definition": "Internal resistor pulling an open input to 5 V so pressing to GND reads LOW (active-low)." },
+      { "term": "Diagonal pins (1.l / 2.r)", "definition": "Pins across the internal switch gap so current only bridges while pressed." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "With `pinMode(2, INPUT_PULLUP)` and a button connecting D2 to GND, what does `digitalRead(2)` return while the button is pressed?",
+    "choices": ["HIGH (5 V)", "LOW (0 V)", "Alternating random noise"],
+    "correctIndex": 1,
+    "explanation": "Pressing closes the button directly to GND, pulling D2 down to 0 V (LOW)."
+  },
+  "calculate": {
+    "question": "What voltage (in Volts) appears at Arduino pin D2 relative to GND while the pushbutton to GND is held down?",
+    "answer": 0,
+    "unit": "V",
+    "tolerance": 0.2,
+    "working": "Closing the switch ties D2 straight to GND.1 (0 V), overwhelming the high-resistance (~35 kΩ) internal pull-up."
+  },
+  "wiringSteps": [
+    { "from": "uno:2", "to": "btn1:1.l", "color": "blue", "fromPrompt": "Click Uno D2", "toPrompt": "Click Pushbutton pin 1.l", "why": "Senses button state on digital input D2." },
+    { "from": "btn1:2.r", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Pushbutton pin 2.r (diagonal)", "toPrompt": "Click Uno GND.1", "why": "Pulls D2 to 0 V when pressed." },
+    { "from": "uno:8", "to": "r1:1", "color": "green", "fromPrompt": "Click Uno D8", "toPrompt": "Click 220 Ω Resistor r1:1", "why": "Drives indicator LED through D8." },
+    { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (+)", "why": "Limits LED current to 13.6 mA." },
+    { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LED Cathode (−)", "toPrompt": "Click Uno GND.1", "why": "Completes LED return path to GND." }
+  ],
+  "starterCode": "void setup() {\n  // TODO: configure D2 with internal pull-up and D8 as OUTPUT\n}\n\nvoid loop() {\n  // TODO: turn D8 LED ON only while D2 reads LOW (pressed)\n}\n",
+  "solutionCode": "void setup() {\n  pinMode(2, INPUT_PULLUP);\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(8, digitalRead(2) == LOW ? HIGH : LOW);\n}\n",
+  "faultCode": "void setup() {\n  pinMode(2, INPUT);\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(8, digitalRead(2) == LOW ? HIGH : LOW);\n}\n",
+  "measure": {
+    "probePoints": ["uno:2", "uno:8", "uno:GND.1"],
+    "expectedReadings": [
+      { "metric": "D2_open_V", "min": 4.8, "max": 5.05 },
+      { "metric": "D2_pressed_V", "min": 0.0, "max": 0.1 }
+    ],
+    "prompt": "Hold the button on the canvas and watch the LED turn ON while D2 drops from 5 V to 0 V."
+  },
+  "explain": {
+    "prompt": "Why does removing `_PULLUP` (changing `INPUT_PULLUP` to `INPUT`) cause false triggers when the button is not pressed?",
+    "keyConcepts": ["pin has no pull-up reference when open", "active-low expects idle HIGH", "floating reads falsely LOW/noisy"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 16, "attrs": {} },
+      { "id": "btn1", "type": "wokwi-pushbutton", "top": 55, "left": 300, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 140, "left": 300, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 125, "left": 415, "attrs": { "color": "red" } }
+    ],
+    "connections": [
+      ["uno:2", "btn1:1.l", "blue", []],
+      ["btn1:2.r", "uno:GND.1", "black", []],
+      ["uno:8", "r1:1", "green", []],
+      ["r1:2", "led1:A", "green", []],
+      ["led1:C", "uno:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Invert the logic so the LED stays ON while released and turns OFF only while the button is held down.",
+    "acceptanceRules": ["LED ON when button open", "LED OFF while button pressed"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Check the `pinMode` call for digital pin D2 inside `setup()`.",
+    "An internal pull-up holds an idle switch HIGH so pressing pulls LOW cleanly.",
+    "Replace `pinMode(2, INPUT)` with `pinMode(2, INPUT_PULLUP)`. Practice: invert HIGH/LOW in loop()."
+  ],
+  "commonMistakes": ["Using INPUT instead of INPUT_PULLUP", "Wiring button across 1.l and 1.r instead of diagonal 1.l and 2.r"],
+  "leftPane": {
+    "questionPrompt": "Wire a pushbutton from D2 to GND and an LED on D8, using INPUT_PULLUP so the LED turns ON only while pressed.",
+    "terminalCards": [
+      { "partType": "wokwi-pushbutton", "title": "Pushbutton (1.l / 2.r)", "physicalRule": "Use diagonal pins 1.l and 2.r; pair 1.l–1.r is permanently shorted.", "pins": ["1.l", "1.r", "2.l", "2.r"] },
+      { "partType": "wokwi-arduino-uno", "title": "Uno D2 (INPUT_PULLUP) & D8", "physicalRule": "INPUT_PULLUP pulls D2 weakly HIGH (5 V) until button shorts it to GND (0 V).", "pins": ["2", "8", "GND.1"] }
+    ],
+    "steps": {
+      "theory": { "summary": "INPUT_PULLUP holds open inputs HIGH; pressing to GND reads LOW.", "formula": "Pressed D2 = 0 V (LOW)" },
+      "calculate": { "prompt": "Voltage at D2 when button to GND is pressed?", "expectedValue": 0, "unit": "V", "tolerance": 0.2 },
+      "build": { "instructions": ["Wire D2 -> btn1:1.l, btn1:2.r -> GND.1, D8 -> r1 -> led1 -> GND.1.", "Use pinMode(2, INPUT_PULLUP) and light D8 when LOW."] },
+      "measure": { "probePoints": ["uno:2", "uno:8"], "expectedReadings": [{ "metric": "D2_pressed_V", "min": 0, "max": 0.1 }] },
+      "explain": { "prompt": "Why does INPUT fail when open?", "keyConcepts": ["floating pin", "active-low needs pull-up"] },
+      "fixFault": { "faultDescription": "Code configures pinMode(2, INPUT) instead of INPUT_PULLUP, leaving D2 floating when released.", "expectedDiagnosis": "Change pinMode(2, INPUT) to pinMode(2, INPUT_PULLUP)." },
+      "challenge": { "prompt": "Invert the behaviour so LED is ON when released and OFF when pressed.", "acceptanceRules": ["Inverted active-high output"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Check the `pinMode` call for digital pin D2 inside `setup()`.",
+      "An internal pull-up holds an idle switch HIGH so pressing pulls LOW cleanly.",
+      "Replace `pinMode(2, INPUT)` with `pinMode(2, INPUT_PULLUP)`. Practice: invert HIGH/LOW in loop()."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Missing INPUT_PULLUP", "Button same-side short"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-breadboard-half", "wokwi-pushbutton", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 16, "attrs": {} },
+          { "id": "btn1", "type": "wokwi-pushbutton", "top": 55, "left": 300, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 140, "left": 300, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 125, "left": 415, "attrs": { "color": "red" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["uno:2", "btn1:1.l", "blue", []],
+        ["btn1:2.r", "uno:GND.1", "black", []],
+        ["uno:8", "r1:1", "green", []],
+        ["r1:2", "led1:A", "green", []],
+        ["led1:C", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "uno:2", "to": "btn1:1.l", "color": "blue", "fromPrompt": "Click Uno D2", "toPrompt": "Click Pushbutton pin 1.l", "why": "Senses button state on digital input D2." },
+        { "from": "btn1:2.r", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Pushbutton pin 2.r (diagonal)", "toPrompt": "Click Uno GND.1", "why": "Pulls D2 to 0 V when pressed." },
+        { "from": "uno:8", "to": "r1:1", "color": "green", "fromPrompt": "Click Uno D8", "toPrompt": "Click 220 Ω Resistor r1:1", "why": "Drives indicator LED through D8." },
+        { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (+)", "why": "Limits LED current to 13.6 mA." },
+        { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LED Cathode (−)", "toPrompt": "Click Uno GND.1", "why": "Completes LED return path to GND." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 16, "attrs": {} },
+          { "id": "btn1", "type": "wokwi-pushbutton", "top": 55, "left": 300, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 140, "left": 300, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 125, "left": 415, "attrs": { "color": "red" } }
+        ],
+        "connections": [
+          ["uno:2", "btn1:1.l", "blue", []],
+          ["btn1:2.r", "uno:GND.1", "black", []],
+          ["uno:8", "r1:1", "green", []],
+          ["r1:2", "led1:A", "green", []],
+          ["led1:C", "uno:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "void setup() {\n  // TODO: configure D2 with internal pull-up and D8 as OUTPUT\n}\n\nvoid loop() {\n  // TODO: turn D8 LED ON only while D2 reads LOW (pressed)\n}\n",
+          "solutionCode": "void setup() {\n  pinMode(2, INPUT_PULLUP);\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(8, digitalRead(2) == LOW ? HIGH : LOW);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "uno", "pin": "2", "state": "INPUT_PULLUP" }, { "partId": "uno", "pin": "8", "state": "OUTPUT" }]
+  }
+}

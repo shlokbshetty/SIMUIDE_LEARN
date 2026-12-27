@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSimulationStore } from './simulationStore';
+import { useProjectStore } from '../project/projectStore';
+import { checkCircuit } from '../sim/engine';
+import { part, wire } from '../sim/testCircuits';
 import { appendOutput, type SerialEntry } from './serialLog';
 import echoHex from '../sim/__fixtures__/serial_echo.hex?raw';
 import blinkHex from '../sim/__fixtures__/blink.hex?raw';
@@ -43,6 +46,25 @@ describe('serial log in the simulation store', () => {
     expect(sim().serialLog.map((e) => [e.type, e.text])).toEqual([['sent', '21 °C'], ['output', '21 °C\n']]);
   });
 
+  it('keeps the pin history after a stop and starts afresh on the next run', () => {
+    sim().start(blinkHex);
+    frames(8);
+    sim().stop();
+    const first = sim().logic!;
+    const kept = first.trace('13')!.count;
+    expect(kept).toBeGreaterThan(1);
+    sim().start(blinkHex);
+    expect(sim().logic).not.toBe(first);
+    frames(8);
+    expect(first.trace('13')!.count).toBe(kept);
+
+    sim().clearLogic();
+    expect(sim().logic!.trace('13')!.count).toBe(0);
+    sim().stop();
+    sim().clearLogic();
+    expect(sim().logic).toBeNull();
+  });
+
   it('does nothing when no simulation is running', () => {
     sim().clearSerial();
     sim().sendSerial('hello', '\n');
@@ -62,5 +84,22 @@ describe('appendOutput', () => {
     for (let i = 0; i < 5000; i++) log = appendOutput(log, `${i}\n`);
     expect(log).toHaveLength(1000);
     expect(log[999].text).toBe('4999\n');
+  });
+});
+
+describe('wiring faults before a run', () => {
+  afterEach(() => { useProjectStore.getState().clearCircuit(); sim().setProblems([]); });
+
+  it('stay when a part moves and clear when the short is removed', () => {
+    const uno = part('arduino-uno'), short = wire(uno, '5V', uno, 'GND.1');
+    const project = useProjectStore.getState();
+    project.applyCircuitSnapshot([uno], [short]);
+    expect(sim().wiringFaults).toEqual([]);
+    sim().setProblems(checkCircuit([uno], [short]));
+    expect(sim().wiringFaults.map((f) => f.pin)).toEqual(['5V', 'GND.1']);
+    project.applyCircuitSnapshot([{ ...uno, x: 40 }], [short]);
+    expect(sim().wiringFaults).toHaveLength(2);
+    project.applyCircuitSnapshot([uno], []);
+    expect(sim().wiringFaults).toEqual([]);
   });
 });

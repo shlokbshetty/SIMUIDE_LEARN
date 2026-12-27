@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SimuIDE Learn · Interactive electronics labs</title>
+  <meta name="description" content="Learn electronics in your browser. Wire an LED, program an Arduino or explore ESP32 projects with Pico, your interactive lab tutor.">
+  <link rel="icon" href="curriculum/preview/assets/mark.svg">
+  <link rel="preload" as="image" href="curriculum/preview/assets/pico.png">
+  <link rel="stylesheet" href="curriculum/preview/shared.css">
+  <link rel="stylesheet" href="curriculum/preview/home.css">
+  <script>document.documentElement.dataset.theme=localStorage.getItem("simuide-theme")||localStorage.getItem("simuide.learn.theme")||"light";</script>
+</head>
+<body>
+  <svg aria-hidden="true" class="library" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="launch" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6q-5-3-10-1v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  </svg>
+  <header class="site-head">
+    <div class="wrap">
+      <a href="./learn.html" class="wordmark"><img src="curriculum/preview/assets/mark.svg" alt=""><span>SimuIDE <b>Learn</b></span></a>
+      <nav id="nav" aria-label="Main">
+        <a href="#lessons">Learning path</a>
+        <a href="#how">How it works</a>
+        <a href="/sandbox">Free sandbox</a>
+        <button data-meet>Meet Pico</button>
+      </nav>
+      <div class="head-actions">
+        <button class="btn secondary theme-toggle" id="themeToggle" type="button" aria-label="Toggle light or dark theme"></button>
+        <div id="homeAuthWrap" style="position:relative;display:inline-flex;align-items:center;">
+          <button class="btn dark" id="homeAuthBtn" type="button" style="gap:8px;padding:0 16px;">Sign in</button>
+          <div id="homeProfileMenu" hidden style="position:absolute;right:0;top:calc(100% + 8px);width:236px;z-index:260;border-radius:14px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,0.18);">
+            <div style="display:flex;align-items:center;gap:10px;padding:8px 10px 10px;">
+              <img id="homeMenuAvatar" src="" alt="" style="width:32px;height:32px;border-radius:50%;object-fit:cover;display:none;" />
+              <span id="homeMenuGuestBadge" style="width:32px;height:32px;border-radius:50%;background:#e05315;color:#fff;font-weight:700;font-size:14px;display:none;align-items:center;justify-content:center;flex-shrink:0;">G</span>
+              <div style="min-width:0;">
+                <div id="homeMenuName" style="font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+                <div id="homeMenuEmail" style="font-size:11.5px;opacity:0.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+              </div>
+            </div>
+            <div id="homeMenuDivider" style="height:1px;margin:2px 6px 6px;"></div>
+            <button id="homeMenuSignOut" type="button" style="width:100%;display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;border:0;background:transparent;color:#dc2626;font-size:13px;font-weight:600;cursor:pointer;text-align:left;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              Sign out
+            </button>
+          </div>
+        </div>
+        <button id="hamburger" aria-controls="nav" aria-expanded="false" aria-label="Navigation menu"><svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="copy">
+          <h1>Learn electronics,<br><em>one wire<svg viewBox="0 0 228 16" preserveAspectRatio="none" aria-hidden="true"><path d="M2 13Q81 -5 225 6Q140 4 23 15Z" fill="currentColor"/></svg></em> at a time.</h1>
+          <p>Build your first circuit in the browser. Pico shows you which pins to connect, then helps you write the code.</p>
+          <div class="actions">
+            <a class="btn primary" id="startLearning" href="curriculum/preview/index.html"><span>Start learning</span><svg class="icon"><use href="#arrow"/></svg></a>
+            <a class="btn secondary" href="curriculum/preview/index.html?lesson=m1-l1-blink-external-led&guide=1" data-guide><svg class="icon play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke-width="1.3"/></svg>Wire an LED</a>
+          </div>
+        </div>
+        <div class="scene">
+          <svg class="trace" viewBox="0 0 600 510" aria-hidden="true">
+            <g fill="none" stroke="#9da4a7" stroke-width="1.7" stroke-dasharray="5 7" stroke-linecap="round">
+              <path d="M124 410C-5 286 46 144 189 166S570 102 554 255S404 487 202 421"/>
+            </g>
+            <path d="M107 188l-5-21m-15 34-16-15m22 39-24 1M451 298l16-13m-8 31 24-3m-30 21 19 11" stroke="#ff7c37" stroke-linecap="round" stroke-width="5" fill="none"/>
+          </svg>
+          <a class="part uno" href="#practice" data-part="uno" aria-label="Try the Arduino Uno question" title="Try the Arduino Uno question"></a>
+          <a class="part led" href="#practice" data-part="led" aria-label="Try the LED question" title="Try the LED question"></a>
+          <a class="part resistor" href="#practice" data-part="resistor" aria-label="Try the resistor question" title="Try the resistor question"></a>
+          <div class="ground"></div>
+          <button class="hero-pico" data-meet aria-label="Meet Pico, the TV tutor"><span class="pico"></span></button>
+          <button class="hello" data-meet>Hi, I’m Pico!<svg viewBox="0 0 74 57" aria-hidden="true"><path d="M5 4Q8 43 62 47M49 34l15 13-19 6"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <section id="lessons" class="wrap tracks">
+      <div class="section-head">
+        <h2>Your learning path</h2>
+        <button class="text-link" id="allLabs" aria-haspopup="dialog" aria-controls="catalog">View all lessons <svg class="icon"><use href="#arrow"/></svg></button>
+      </div>
+      <div class="track-grid" id="tracks"></div>
+      <p id="empty" hidden>Lessons are unavailable. Check the local curriculum bundle, then reload the page.</p>
+      <dialog id="catalog" aria-labelledby="catalogName">
+        <div class="section-head">
+          <h3 id="catalogName">All lessons</h3>
+          <button id="closeCatalog" aria-label="Close lesson list">×</button>
+        </div>
+        <div id="lessonList"></div>
+      </dialog>
+    </section>
+    <section id="how">
+      <div class="wrap">
+        <div>
+          <h2>How it works</h2>
+          <ol>
+            <li><h3>Make a prediction</h3><p>Meet the parts and learn what each pin does. Predict a reading before you build.</p></li>
+            <li><h3>Wire it with Pico</h3><p>Follow the highlighted pins on the canvas. Ask Pico why each wire belongs there.</p></li>
+            <li><h3>Find the fault</h3><p>Compare your prediction with the expected reading. Then trace a broken circuit and diagnose the fault.</p></li>
+          </ol>
+          <a class="btn dark" href="curriculum/preview/index.html?lesson=m1-l1-blink-external-led&guide=1" data-guide>Wire an LED <svg class="icon"><use href="#arrow"/></svg></a>
+        </div>
+        <section id="practice" aria-label="Hardware practice" aria-roledescription="carousel" tabindex="-1">
+          <div id="partView" tabindex="0" role="group" aria-label="Explore parts" aria-describedby="partHint">
+            <canvas id="partPhoto" aria-hidden="true"></canvas>
+            <canvas id="partLens" aria-hidden="true" hidden></canvas>
+            <span class="drag-hint" aria-hidden="true">Drag to explore</span>
+            <span class="visually-hidden" id="partHint">Drag left or right, or use the arrow keys to explore four parts.</span>
+            <button type="button" id="prevPart" aria-label="Previous part"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+            <button type="button" id="nextPart" aria-label="Next part"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+          </div>
+          <div class="practice-body">
+            <div class="prompt">
+              <span class="pico"></span>
+              <div aria-live="polite" aria-atomic="true">
+                <span id="partName" class="visually-hidden"></span>
+                <h3 id="practiceTitle">Which LED leg is positive?</h3>
+              </div>
+            </div>
+            <div class="pin-quiz" role="group" aria-labelledby="practiceTitle">
+              <button type="button" aria-pressed="false">Long leg</button>
+              <button type="button" aria-pressed="false">Short leg</button>
+            </div>
+            <p id="reply" role="status"></p>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap"><a class="wordmark" href="/sandbox"><img src="curriculum/preview/assets/mark.svg" alt=""><span>SimuIDE <b>Learn</b></span></a><span><a href="curriculum/preview/vendor/WOKWI-ELEMENTS-LICENSE.txt">Wokwi Elements license</a></span></footer>
+  <dialog id="meet" aria-labelledby="meetTitle">
+    <button id="closeMeet" aria-label="Close introduction"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    <div class="meet-intro">
+      <div class="companion"><span class="pico"></span></div>
+      <div>
+        <h2 id="meetTitle">Meet Pico</h2>
+        <p>I’ll show you which pins to connect and why.</p>
+      </div>
+    </div>
+    <div id="sampleQuestions">
+      <details name="pico-question">
+        <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 14h6m9 0h7M7 8v12l9-6zM16 8v12m-6-14 4-4m-3 0h3v3m3 2 4-4m-3 0h3v3"/></svg>Which LED leg is positive?</summary>
+      </details>
+      <details name="pico-question">
+        <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12h4l2-5 3 10 4-10 3 10 2-5h4"/></svg>Why do I need a resistor?</summary>
+      </details>
+      <details name="pico-question">
+        <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M2 12h20M6 16h12m-8 4h4"/></svg>What does GND mean?</summary>
+      </details>
+      <div id="sampleAnswer" hidden>
+        <p aria-live="polite"></p>
+        <button id="hearAnswer" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 5q7 7 0 14"/></svg>
+          <span>Listen</span>
+        </button>
+      </div>
+    </div>
+    <div class="meet-action">
+      <a class="btn dark" href="curriculum/preview/index.html?lesson=m1-l1-blink-external-led&guide=1" data-guide>Wire an LED <svg class="icon"><use href="#arrow"/></svg></a>
+      <small>These answers are built in. Ask your own questions with Gemini.</small>
+    </div>
+  </dialog>
+  <script src="curriculum/preview/lessons-bundle.js"></script>
+  <script src="curriculum/preview/pico.js"></script>
+  <script src="curriculum/preview/tutor.js"></script>
+  <script type="module" src="curriculum/preview/practice.js"></script>
+  <script src="curriculum/preview/pico-coach.js"></script>
+  <script src="curriculum/preview/home.js"></script>
+  <script src="curriculum/preview/theme.js"></script>
+
+  <style>
+    #homeAuthModal { position:fixed; inset:0; z-index:300; background:rgba(15,23,42,0.62); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; padding:16px; }
+    #homeAuthModal .auth-card { width:440px; max-width:100%; background:#ffffff; color:#111827; border:1px solid #e2e8f0; border-radius:16px; padding:24px; box-shadow:0 24px 60px rgba(0,0,0,0.28); font-family:inherit; }
+    [data-theme="dark"] #homeAuthModal .auth-card { background:#181c23; color:#f1f5f9; border-color:rgba(255,255,255,0.14); }
+    #homeAuthModal .auth-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:14px; }
+    #homeAuthModal .auth-brand { display:flex; align-items:center; gap:10px; }
+    #homeAuthModal .auth-brand img { width:30px; height:30px; }
+    #homeAuthModal .auth-title { font-size:18px; font-weight:700; line-height:1.2; margin:0; color:inherit; }
+    #homeAuthModal .auth-sub { font-size:13px; margin:3px 0 0; color:#475569; }
+    [data-theme="dark"] #homeAuthModal .auth-sub { color:#94a3b8; }
+    #homeAuthModal .auth-close { background:transparent; border:1px solid #cbd5e1; color:#334155; border-radius:999px; padding:5px 12px; font-size:12px; font-weight:600; cursor:pointer; }
+    [data-theme="dark"] #homeAuthModal .auth-close { border-color:rgba(255,255,255,0.2); color:#e2e8f0; }
+    #homeAuthModal .auth-google-btn { width:100%; display:flex; align-items:center; justify-content:center; gap:10px; padding:12px 16px; border-radius:10px; border:0; background:#e05315; color:#ffffff; font-size:14px; font-weight:600; cursor:pointer; transition:background 0.15s; }
+    #homeAuthModal .auth-google-btn:hover:not(:disabled) { background:#c84b14; }
+    #homeAuthModal .auth-google-btn:disabled { opacity:0.5; cursor:not-allowed; }
+    #homeAuthModal .auth-perks { margin:10px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:5px; font-size:12px; color:#475569; }
+    [data-theme="dark"] #homeAuthModal .auth-perks { color:#cbd5e1; }
+    #homeAuthModal .auth-perks li::before { content:"• "; color:#e05315; font-weight:700; }
+    #homeAuthModal .auth-divider { display:flex; align-items:center; gap:10px; margin:16px 0; font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:#64748b; }
+    #homeAuthModal .auth-divider::before, #homeAuthModal .auth-divider::after { content:""; flex:1; height:1px; background:#e2e8f0; }
+    [data-theme="dark"] #homeAuthModal .auth-divider::before, [data-theme="dark"] #homeAuthModal .auth-divider::after { background:rgba(255,255,255,0.12); }
+    #homeAuthModal .auth-guest-box { border:1px solid #e2e8f0; background:#f8fafc; border-radius:12px; padding:14px; }
+    [data-theme="dark"] #homeAuthModal .auth-guest-box { border-color:rgba(255,255,255,0.12); background:#202630; }
+    #homeAuthModal .auth-guest-btn { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; padding:10px 14px; border-radius:9px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:13.5px; font-weight:600; cursor:pointer; }
+    [data-theme="dark"] #homeAuthModal .auth-guest-btn { border-color:rgba(255,255,255,0.22); background:#2a313d; color:#f8fafc; }
+    #homeAuthModal .auth-guest-btn:disabled { opacity:0.55; cursor:not-allowed; }
+    #homeProfileMenu { background:#ffffff; color:#111827; border:1px solid #e2e8f0; }
+    #homeMenuDivider { background:#e2e8f0; }
+    #homeMenuSignOut:hover { background:#fef2f2; }
+    [data-theme="dark"] #homeProfileMenu { background:#181c23; color:#f1f5f9; border-color:rgba(255,255,255,0.14); }
+    [data-theme="dark"] #homeMenuDivider { background:rgba(255,255,255,0.12); }
+    [data-theme="dark"] #homeMenuSignOut:hover { background:rgba(220,38,38,0.14); }
+  </style>
+
+  <div id="homeAuthModal" hidden>
+    <div class="auth-card" role="dialog" aria-modal="true" aria-labelledby="homeAuthTitle">
+      <div class="auth-head">
+        <div class="auth-brand">
+          <img src="curriculum/preview/assets/mark.svg" alt="" />
+          <div>
+            <h2 class="auth-title" id="homeAuthTitle">Sign in to SimuIDE</h2>
+            <p class="auth-sub" id="homeAuthDesc">Unlock all 30 electronics labs &amp; the Free Sandbox.</p>
+          </div>
+        </div>
+        <button id="homeAuthClose" class="auth-close" type="button">Close</button>
+      </div>
+
+      <button id="homeGoogleBtn" class="auth-google-btn" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/></svg>
+        Continue with Google
+      </button>
+      <ul class="auth-perks" id="homeGooglePerks">
+        <li>Sync 30-lab progress, notes, and code to Firebase Firestore</li>
+        <li>Save &amp; share circuits across devices with no time limit</li>
+      </ul>
+
+      <div class="auth-divider" id="homeAuthDivider">or</div>
+
+      <div class="auth-guest-box" id="homeGuestBox">
+        <button id="homeGuestBtn" class="auth-guest-btn" type="button">Continue as Guest (1 hour / 24h)</button>
+        <ul class="auth-perks" style="margin-top:8px;">
+          <li>Full access for 1 hour per device every 24 hours</li>
+          <li>Progress stays in this browser only</li>
+        </ul>
+      </div>
+
+      <button id="homeSignOutBtn" class="auth-guest-btn" type="button" hidden style="margin-top:10px;">Sign out</button>
+      <p id="homeAuthError" style="font-size:12.5px;color:#ef4444;margin:12px 0 0;font-weight:500;" hidden></p>
+    </div>
+  </div>
+
+  <script type="module">
+    import { onLearnAuthChanged, signInLearnGoogle, signOutLearnGoogle } from "/src/sim/firebase-learn.mjs";
+    import { computeGuestStatus, formatRemaining, readGuestRecord, startGuestSession } from "/src/sim/guest-session.mjs";
+
+    const authBtn = document.getElementById("homeAuthBtn");
+    const authWrap = document.getElementById("homeAuthWrap");
+    const profileMenu = document.getElementById("homeProfileMenu");
+    const menuAvatar = document.getElementById("homeMenuAvatar");
+    const menuGuestBadge = document.getElementById("homeMenuGuestBadge");
+    const menuName = document.getElementById("homeMenuName");
+    const menuEmail = document.getElementById("homeMenuEmail");
+    const menuSignOut = document.getElementById("homeMenuSignOut");
+    const modal = document.getElementById("homeAuthModal");
+    const closeBtn = document.getElementById("homeAuthClose");
+    const googleBtn = document.getElementById("homeGoogleBtn");
+    const guestBtn = document.getElementById("homeGuestBtn");
+    const signOutBtn = document.getElementById("homeSignOutBtn");
+    const errEl = document.getElementById("homeAuthError");
+    const descEl = document.getElementById("homeAuthDesc");
+
+    let currentUser = null;
+    let firebaseReady = false;
+    let pendingTarget = null;
+
+    function isAuthed() {
+      return Boolean(currentUser) || computeGuestStatus(readGuestRecord()).active;
+    }
+    function openModal(targetHref = null) {
+      pendingTarget = targetHref;
+      refreshUi();
+      if (!modal) return;
+      modal.hidden = false;
+      modal.style.display = "flex";
+    }
+    function closeModal() {
+      pendingTarget = null;
+      if (!modal) return;
+      modal.hidden = true;
+      modal.style.display = "none";
+    }
+    function proceedIfPending() {
+      if (pendingTarget) {
+        const url = pendingTarget;
+        pendingTarget = null;
+        window.location.href = url;
+      } else {
+        closeModal();
+      }
+    }
+    function refreshUi() {
+      const guest = computeGuestStatus(readGuestRecord());
+      if (authBtn) {
+        if (currentUser) {
+          const shortName = (currentUser.displayName || currentUser.email || "Account").split(" ")[0];
+          const avatarHtml = currentUser.photoURL
+            ? `<img src="${currentUser.photoURL}" alt="" style="width:22px;height:22px;border-radius:50%;object-fit:cover;flex-shrink:0;" referrerpolicy="no-referrer" />`
+            : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>`;
+          authBtn.innerHTML = `${avatarHtml}<span>${shortName.replace(/[<>&]/g, "")}</span>`;
+          if (menuAvatar) {
+            if (currentUser.photoURL) { menuAvatar.src = currentUser.photoURL; menuAvatar.style.display = "block"; }
+            else { menuAvatar.style.display = "none"; }
+          }
+          if (menuGuestBadge) menuGuestBadge.style.display = "none";
+          if (menuName) menuName.textContent = currentUser.displayName || shortName;
+          if (menuEmail) menuEmail.textContent = currentUser.email || "";
+        } else if (guest.active) {
+          authBtn.innerHTML = `<span style="width:22px;height:22px;border-radius:50%;background:#e05315;color:#fff;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">G</span><span>Guest</span>`;
+          if (menuAvatar) menuAvatar.style.display = "none";
+          if (menuGuestBadge) menuGuestBadge.style.display = "inline-flex";
+          if (menuName) menuName.textContent = "Guest";
+          if (menuEmail) menuEmail.textContent = `${formatRemaining(guest.remainingMs)} left · 1h/24h pass`;
+        } else {
+          authBtn.textContent = "Sign in";
+          if (profileMenu) profileMenu.hidden = true;
+        }
+      }
+      if (googleBtn && guestBtn && signOutBtn && descEl) {
+        const perksEl = document.getElementById("homeGooglePerks");
+        const divEl = document.getElementById("homeAuthDivider");
+        const guestBoxEl = document.getElementById("homeGuestBox");
+        googleBtn.hidden = Boolean(currentUser);
+        if (perksEl) perksEl.hidden = Boolean(currentUser);
+        if (divEl) divEl.hidden = Boolean(currentUser);
+        if (guestBoxEl) guestBoxEl.hidden = Boolean(currentUser);
+        signOutBtn.hidden = !currentUser;
+        if (currentUser) {
+          descEl.textContent = `Signed in as ${currentUser.displayName || currentUser.email}.`;
+        } else {
+          descEl.textContent = "Unlock all 30 electronics labs & the Free Sandbox.";
+          googleBtn.disabled = !firebaseReady;
+          googleBtn.lastChild.textContent = firebaseReady ? " Continue with Google" : " Google Auth (Add VITE_FIREBASE_* keys)";
+          guestBtn.disabled = guest.expiredInCooldown;
+          guestBtn.textContent = guest.active
+            ? `Continue as Guest (${formatRemaining(guest.remainingMs)} left)`
+            : guest.expiredInCooldown
+              ? `Guest cooldown (${formatRemaining(guest.cooldownRemainingMs)} left)`
+              : "Continue as Guest (1 hour / 24h)";
+        }
+      }
+    }
+
+    onLearnAuthChanged((user, configured) => {
+      firebaseReady = configured;
+      currentUser = user || null;
+      refreshUi();
+    });
+    setInterval(refreshUi, 15000);
+
+    // Gate all internal navigation (Open lab, Start learning, Free sandbox, Wire an LED, lesson cards)
+    document.addEventListener("click", (e) => {
+      const link = e.target?.closest?.('a[href]');
+      if (!link) return;
+      const href = link.getAttribute("href") || "";
+      const isInternal = href.startsWith("/sandbox") || href.includes("curriculum/preview/index.html");
+      if (!isInternal) return;
+      if (!isAuthed()) {
+        e.preventDefault();
+        link.closest('dialog')?.close();
+        openModal(link.href);
+      }
+    });
+
+    authBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const guestActive = computeGuestStatus(readGuestRecord()).active;
+      if ((currentUser || guestActive) && profileMenu) {
+        profileMenu.hidden = !profileMenu.hidden;
+      } else {
+        openModal(null);
+      }
+    });
+    document.addEventListener("click", (e) => {
+      if (profileMenu && !profileMenu.hidden && authWrap && !authWrap.contains(e.target)) {
+        profileMenu.hidden = true;
+      }
+    });
+    menuSignOut?.addEventListener("click", async () => {
+      if (currentUser) {
+        await signOutLearnGoogle();
+        currentUser = null;
+      } else {
+        try {
+          const rec = readGuestRecord();
+          if (rec) {
+            rec.expiresAt = Date.now() - 1;
+            localStorage.setItem("simuide.guest.v1", JSON.stringify(rec));
+          }
+        } catch {}
+      }
+      if (profileMenu) profileMenu.hidden = true;
+      refreshUi();
+    });
+    closeBtn?.addEventListener("click", closeModal);
+    modal?.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+
+    googleBtn?.addEventListener("click", async () => {
+      if (errEl) errEl.hidden = true;
+      try {
+        currentUser = await signInLearnGoogle();
+        refreshUi();
+        proceedIfPending();
+      } catch (err) {
+        if (errEl) { errEl.textContent = err?.message || "Google sign-in failed"; errEl.hidden = false; }
+      }
+    });
+
+    guestBtn?.addEventListener("click", async () => {
+      if (errEl) errEl.hidden = true;
+      const res = await startGuestSession();
+      refreshUi();
+      if (res.ok) proceedIfPending();
+      else if (errEl) { errEl.textContent = res.error || "Guest limit reached (1h / 24h)."; errEl.hidden = false; }
+    });
+
+    signOutBtn?.addEventListener("click", async () => {
+      await signOutLearnGoogle();
+      currentUser = null;
+      refreshUi();
+      closeModal();
+    });
+  </script>
+</body>
+</html>

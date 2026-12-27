@@ -1,0 +1,54 @@
+/* React Bits Thought Line, adapted for Pico. See vendor/REACT-BITS-LICENSE.txt. */
+pico-thought {
+  --settle: .32s cubic-bezier(.23,1,.32,1);
+  display:block; flex:none; color:var(--ink); font:550 13px/1.4 var(--body);
+}
+pico-thought[hidden],pico-thought:not(:defined) { display:none; }
+.studio-chat pico-thought { padding:0 3px; }
+.tutor-dock.expanded:has(.voice-call-bar:not([hidden])) { height:min(500px,68dvh); max-height:94%; }
+.tutor-dock:has(pico-thought[data-working]) .voice-call-bar[data-state=thinking] .voice-call-top { display:none; }
+pico-thought .thought-head {
+  display:flex; align-items:center; gap:7px; max-width:100%; min-height:30px;
+  padding:0 4px; border:none; border-radius:6px; color:inherit;
+  background:transparent; font:inherit; cursor:pointer;
+}
+.thought-head svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.thought-mark { color:var(--ok,#15803d); }
+.studio.dark .thought-mark { color:#7ae0c9; }
+pico-thought .thought-mark path { display:none; }
+pico-thought[data-working] .pulse,
+pico-thought[phase=error] .error,
+pico-thought:is([phase=local],[phase=answered]) .check { display:block; }
+pico-thought:is([data-working],[phase=error]) .thought-mark { color:var(--accent); }
+.thought-time {
+  font:500 11px/1.7 var(--body); font-variant-numeric:tabular-nums; padding:0 6px;
+  border-radius:6px; color:inherit; background:color-mix(in srgb,currentColor 7%,transparent);
+}
+.thought-caret { opacity:.65; transition:transform var(--settle); }
+pico-thought[open] .thought-caret { transform:rotate(180deg); }
+.thought-fold { display:grid; grid-template-rows:0fr; transition:grid-template-rows var(--settle); }
+pico-thought[open] .thought-fold { grid-template-rows:1fr; }
+.thought-fold > div { min-height:0; overflow:hidden; }
+.thought-step { position:relative; margin:1px 0 5px; padding-left:27px; font:400 12px/1.4 var(--body); color:var(--ink-2,var(--muted)); }
+.thought-step::before,.thought-step:first-child::after { content:""; position:absolute; left:12px; top:.7em; }
+.thought-step::before { width:5px; height:5px; translate:-50% -50%; border-radius:50%; background:currentColor; }
+.thought-step:first-child::after { height:calc(100% + 5px); border-left:1px solid currentColor; opacity:.28; }
+pico-thought[data-working] .thought-step:last-child::before { background:var(--accent); }
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  pico-thought[data-working] .thought-label {
+    background:linear-gradient(100deg,var(--ink) 30%,var(--accent) 50%,var(--ink) 70%);
+    background-size:250% 100%; background-position:125% 0;
+    -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+    animation:thought-shimmer 1.8s linear infinite;
+  }
+  pico-thought[data-working] .thought-mark,
+  pico-thought[data-working] .thought-step:last-child::before { animation:thought-pulse 1.6s ease-in-out infinite; }
+  pico-thought:not([data-working]) .thought-head { animation:thought-settle var(--settle); }
+}
+@keyframes thought-shimmer { to { background-position:-125% 0; } }
+@keyframes thought-pulse { 50% { opacity:.4; } }
+@keyframes thought-settle { from { opacity:.5; transform:translateY(2px); } }
+
+/* Pico can keep pointing at a pin while the question is pending. */
+.app-shell:has(pico-thought[data-working]) .pico .thinking { display:block; }
+.app-shell:has(pico-thought[data-working]) .pico :is(.smile,.oops) { display:none; }

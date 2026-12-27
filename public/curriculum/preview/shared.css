@@ -1,0 +1,122 @@
+@font-face{font-family:Manrope;src:url(assets/manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"DM Sans";src:url(assets/dm-sans.woff2) format("woff2");font-weight:100 1000;font-display:swap}
+@font-face{font-family:Caveat;src:url(assets/caveat.woff2) format("woff2");font-weight:400 700;font-display:swap}
+:root{--display:Manrope,sans-serif;--body:"DM Sans",sans-serif;--orange:#f65b17;--charcoal:#191e25;--line:#e1e3e2;--text:#505760;--paper:#fcfcfa;--ease:cubic-bezier(.2,.8,.2,1)}
+.wordmark{color:var(--charcoal);display:inline-flex;align-items:center;gap:10px;text-decoration:none;font:800 23px/1 var(--display);letter-spacing:-.06em;white-space:nowrap}
+.wordmark img{width:38px}
+.wordmark b{color:var(--orange);font-weight:800}
+:focus-visible{outline:3px solid #007d79;outline-offset:4px}
+.pico{position:relative;display:block;aspect-ratio:1;pointer-events:none;user-select:none;isolation:isolate;transform-origin:50% 70%;animation:bob 5s ease-in-out infinite}
+.pico img,.pico svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pico img{filter:drop-shadow(0 .05em .04em #5a2d181a)}
+.pico .face{transform:translate(var(--look-x,0px),var(--look-y,0px));transition:transform .35s var(--ease);color:#7dffe4;filter:drop-shadow(0 0 12px #31ffc594)}
+.pico .eyes{transform-box:fill-box;transform-origin:center;animation:blink 5.8s ease-in-out infinite}
+.pico .happy,.pico .oops,.pico .thinking{display:none}
+.pico[data-mood=pass] .happy,.pico[data-mood=fail] .oops,.pico[data-mood=think] .thinking{display:block}
+.pico[data-mood=pass] .regular,.pico[data-mood=fail] .smile,.pico[data-mood=think] .smile{display:none}
+.pico[data-mood=fail] .face{color:#ffb46e}
+.pico[data-mood=pass]{animation:cheer .55s var(--ease)}
+.pico[data-mood=fail]{animation:tilt .5s var(--ease)}
+.pico[data-mood=talk] .smile{animation:talk .32s ease-in-out 4;transform-box:fill-box;transform-origin:center}
+/* In the sample dialog, the TV only moves when audio is playing. */
+#meet .pico { animation:none; }
+#meet.speaking .smile { animation:talk .32s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+/* Keep the glow behind the TV and move only its artwork, never its hit area. */
+#meet.speaking .pico,
+.app-shell:has(.companion.speaking) .pico,
+.studio:has(.studio-chat[data-speaking]) .studio-tv {
+  --voice-glow: 1;
+  --voice-pulse: picoCasePulse 1.36s ease-in-out infinite;
+  --voice-nod: voiceNod 1.36s ease-in-out infinite;
+}
+.app-shell .dock-tv, .studio-tv { --glow-size:5px; }
+:is(#meet .pico,.app-shell .pico,.studio-tv)::before {
+  /* The antenna takes up the top quarter of the sprite. */
+  content:""; position:absolute; top:26%; left:5%; width:90%; height:66%; z-index:-1;
+  pointer-events:none; border-radius:27% / 34%;
+  background:#84e5ff;
+  box-shadow:0 0 4px 1px #82efff, 0 0 var(--glow-size,11px) 3px #2987ffde;
+  opacity:var(--voice-glow,0);
+  transition:opacity .2s ease-out;
+  animation:var(--voice-pulse,none), var(--voice-nod,none);
+}
+.pico > :is(img,svg), .studio-tv > .tv-shell {
+  animation:var(--voice-nod,none);
+}
+@keyframes picoCasePulse {
+  0%, 42%, 100% { scale:.97; }
+  20% { scale:1.045; }
+  65% { scale:1.02; }
+  82% { scale:.96; }
+}
+@keyframes voiceNod {
+  0%, 42%, 100% { translate:0 0; rotate:0deg; }
+  20% { translate:0 -4%; rotate:1.8deg; }
+  65% { translate:0 -2.6%; rotate:-1.3deg; }
+}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-3.1%) rotate(1deg)}}
+@keyframes blink{0%,46%,49%,94%,98%,100%{transform:scaleY(1)}47.5%,96%{transform:scaleY(.08)}}
+@keyframes cheer{35%{transform:translateY(-12%) rotate(7deg)}70%{transform:translateY(2%) rotate(-3deg)}}
+@keyframes tilt{30%{transform:rotate(-9deg)}70%{transform:rotate(4deg)}}
+@keyframes talk{50%{transform:scale(.8,.45)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
+
+/* The learning path, lab and sandbox use the same component sheet. */
+[data-path=beginner] { --path-bg:#fff1e5; --path-line:#f1d6bf; --path-ink:#a63d07; }
+[data-path=intermediate] { --path-bg:#edf6f5; --path-line:#cfe4e1; --path-ink:#14645d; }
+[data-path=advanced] { --path-bg:#eef1f8; --path-line:#d9dfea; --path-ink:#435782; }
+:is([data-theme=dark],.studio.dark) [data-path=beginner] { --path-bg:#37281f; --path-line:#68422f; --path-ink:#ffac77; }
+:is([data-theme=dark],.studio.dark) [data-path=intermediate] { --path-bg:#1d302f; --path-line:#355652; --path-ink:#85d1c5; }
+:is([data-theme=dark],.studio.dark) [data-path=advanced] { --path-bg:#262c3b; --path-line:#414960; --path-ink:#aec4ff; }
+.path-panel {
+  position:relative; isolation:isolate; overflow:hidden; background:var(--path-bg);
+  border:1px solid var(--path-line); border-radius:16px; color:var(--ink);
+}
+.path-panel::before {
+  content:""; position:absolute; inset:0; z-index:-2; opacity:.22;
+  background:radial-gradient(var(--path-ink) .8px,transparent 1px) center/16px 16px;
+  mask-image:linear-gradient(95deg,transparent 32%,black); pointer-events:none;
+}
+.path-art {
+  pointer-events:none; position:absolute; width:26%; aspect-ratio:1; right:3%; top:50%;
+  transform:translateY(-50%) rotate(-6deg); z-index:-1;
+  filter:drop-shadow(0 6px 4px #28221b26);
+}
+.path-art::before,.path-art[data-part=led]::after {
+  content:""; position:absolute; inset:0; background:url(assets/parts.png) no-repeat; background-size:200% 200%;
+}
+.path-art[data-part=esp]::before { background-position:100% 100%; }
+.path-art[data-part=led]::before { background-position:100% 0; clip-path:inset(0 0 0 18%); translate:-13% -9%; }
+.path-art[data-part=led]::after { background-position:0 100%; inset:43% -7% -9% 41%; rotate:12deg; }
+:root { --pico-panel:#e3eaf3; --pico-line:#c9d4e3; }
+:root[data-theme=dark],.studio.dark { --pico-panel:#182231; --pico-line:#36465b; }
+
+/* One switch across the static lessons and the React workbench. */
+body :is(#themeToggle,#studioTheme)[role=switch] {
+  --disc:26px; display:inline-flex; align-items:center; justify-content:space-around;
+  position:relative; isolation:isolate; flex:none; gap:0!important; padding:3px!important;
+  height:calc(var(--disc) + 8px); width:calc(2 * var(--disc) + 8px); border-radius:99px;
+  border:1px solid #dce1e4; background:#f1f3f5; color:#687381; cursor:pointer;
+}
+body :is(#themeToggle,#studioTheme)[aria-checked=true] { background:#111820; border-color:#424d59; color:#a6b1c2; }
+:is(#themeToggle,#studioTheme)[role=switch]::before {
+  content:""; position:absolute; left:3px; top:3px; width:var(--disc); height:var(--disc);
+  background:white; box-shadow:0 1px 4px #17243726; border-radius:50%; z-index:-1;
+  transition:transform .3s var(--ease);
+}
+:is(#themeToggle,#studioTheme)[aria-checked=true]::before { transform:translateX(100%); background:#364357; }
+body :is(#themeToggle,#studioTheme)[role=switch] svg { display:block; width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+:is(#themeToggle,#studioTheme)[aria-checked=false] svg:first-child { color:#b5470b; }
+:is(#themeToggle,#studioTheme)[aria-checked=true] svg:last-child { color:#e3efff; }
+body :is(#themeToggle,#studioTheme)[role=switch]:hover { border-color:#87919e; }
+@media(max-width:600px) {
+  body :is(#themeToggle,#studioTheme)[role=switch] { --disc:23px; }
+}
+@media(max-width:440px) {
+  body :is(#themeToggle,#studioTheme)[role=switch] { width:32px; }
+  body :is(#themeToggle,#studioTheme)[aria-checked=false] svg:last-child,
+  body :is(#themeToggle,#studioTheme)[aria-checked=true] svg:first-child,
+  body :is(#themeToggle,#studioTheme)[role=switch]::before { display:none; }
+}
+::view-transition-old(root),::view-transition-new(root) { animation:none; mix-blend-mode:normal; }
+::view-transition-new(root) { z-index:1; }

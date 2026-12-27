@@ -1,28 +1,39 @@
 require("express-async-errors");
+const crypto = require("node:crypto");
 const express = require("express");
 const path = require("path");
 const arduinoRoutes = require("./routes/arduino");
 const circuitRoutes = require("./routes/circuits");
+const learnRoutes = require("./routes/learn");
+const authRoutes = require("./routes/auth");
+const progressRoutes = require("./routes/progress");
+const { createAuthMiddleware } = require("./services/authService");
+const { createStorageStore } = require("./services/storageStore");
 
 /**
  * Build the Express app. Kept separate from index.js (which connects the
  * database and listens) so tests can start it on a free port.
  */
-function createApp({ env = process.env } = {}) {
+function createApp({ env = process.env, store = createStorageStore() } = {}) {
     const app = express();
     const isProduction = env.NODE_ENV === "production";
+    const authSecret = env.JWT_SECRET || crypto.randomBytes(32).toString("hex");
+    const requireAuth = createAuthMiddleware(authSecret);
 
     app.use(express.json({ limit: "2mb" }));
 
-    const health = (_req, res) => res.json({ ok: true });
+    const cloudSave = env.ENABLE_CLOUD_SAVE === "true";
+    const health = (_req, res) => res.json({ ok: true, cloudSave });
     app.get("/api/health", health);
     app.get("/health", health); // Docker HEALTHCHECK
 
+    app.use("/api/auth", authRoutes({ store, secret: authSecret, requireAuth, env }));
+    app.use("/api/learn/progress", progressRoutes({ store, requireAuth }));
+    app.use("/api", learnRoutes());
     app.use("/api/arduino", arduinoRoutes({ allowHardware: !isProduction }));
 
-    // No accounts yet, so saved projects stay off unless explicitly enabled.
-    if (env.ENABLE_CLOUD_SAVE === "true") {
-        app.use("/api/circuits", circuitRoutes);
+    if (cloudSave) {
+        app.use("/api/circuits", circuitRoutes({ store, requireAuth }));
     }
 
     app.use("/api", (_req, res) => {
@@ -31,8 +42,12 @@ function createApp({ env = process.env } = {}) {
 
     if (isProduction) {
         const distPath = path.join(__dirname, "../dist");
+        app.get("/", (_req, res) => res.sendFile(path.join(distPath, "learn.html")));
+        app.get(["/sandbox", "/sandbox/*"], (_req, res) => res.sendFile(path.join(distPath, "index.html")));
         app.use(express.static(distPath));
         app.get("*", (_req, res) => res.sendFile(path.join(distPath, "index.html")));
+    } else {
+        app.use(express.static(path.join(__dirname, "../public")));
     }
 
     app.use((err, _req, res, _next) => {

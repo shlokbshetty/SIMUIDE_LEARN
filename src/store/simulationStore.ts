@@ -1,8 +1,10 @@
 import { create } from 'zustand';
-import { EMPTY_VIEW, SimEngine, FRAME_CYCLES, type Diagnostic, type SimView } from '../sim/engine';
+import { EMPTY_VIEW, findWiringFaults, SimEngine, FRAME_CYCLES, type Diagnostic, type SimView } from '../sim/engine';
 import { CPU_HZ } from '../sim/avr';
+import type { LogicCapture } from '../sim/logicCapture';
 import { nearestBaud } from '../sim/serial';
 import { useProjectStore } from '../project/projectStore';
+import type { PinRef } from '../project/types';
 import { appendOutput, appendSent, type SerialEntry } from './serialLog';
 
 /** Most simulated time per tick, so a throttled or slow tab can't freeze the page. */
@@ -11,6 +13,8 @@ const MAX_STEP_SECONDS = 0.25;
 interface SimulationState {
   isRunning: boolean;
   serialLog: SerialEntry[];
+  /** Pin history of the current or last run. It grows in place; `view` changes with every frame. */
+  logic: LogicCapture | null;
   /** Speed chosen in the Serial Monitor. */
   monitorBaud: number;
   /** Speed the running sketch uses, or null if it has not started Serial. */
@@ -18,13 +22,18 @@ interface SimulationState {
   view: SimView;
   /** Problems from the last check and from the running circuit. */
   problems: Diagnostic[];
+  /** Shorts and overloads the last check found, shown while nothing is running. */
+  wiringFaults: Diagnostic[];
   setProblems: (problems: Diagnostic[]) => void;
   start: (hex: string) => void;
   stop: () => void;
   setInput: (partId: string, value: number, channel?: string) => void;
+  probePin: (partId: string, pin: string) => { voltage: number; floating: boolean } | null;
+  probeContinuity: (a: PinRef, b: PinRef) => boolean;
   setMonitorBaud: (baud: number) => void;
   sendSerial: (text: string, lineEnding: string) => void;
   clearSerial: () => void;
+  clearLogic: () => void;
 }
 
 let engine: SimEngine | null = null;
@@ -39,12 +48,18 @@ const mergeProblems = (a: Diagnostic[], b: Diagnostic[]) => {
 export const useSimulationStore = create<SimulationState>((set, get) => ({
   isRunning: false,
   serialLog: [],
+  logic: null,
   monitorBaud: 9600,
   sketchBaud: null,
   view: EMPTY_VIEW,
   problems: [],
+  wiringFaults: [],
 
-  setProblems: (problems) => set({ problems }),
+  setProblems: (problems) => {
+    const { parts, wires } = useProjectStore.getState();
+    // While running, the live view has the faults.
+    set({ problems, wiringFaults: get().isRunning ? [] : findWiringFaults(parts, wires) });
+  },
 
   start: (hex) => {
     get().stop();
@@ -87,7 +102,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       set(update);
       frame = requestAnimationFrame(tick);
     };
-    set({ isRunning: true, serialLog: [], sketchBaud: null, view: EMPTY_VIEW });
+    set({ isRunning: true, wiringFaults: [], serialLog: [], logic: e.logic, sketchBaud: null, view: EMPTY_VIEW });
     frame = requestAnimationFrame(tick);
   },
 
@@ -102,6 +117,10 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
 
   setInput: (partId, value, channel) => engine?.setInput(partId, value, channel),
 
+  probePin: (partId, pin) => engine?.probeNetVoltage(partId, pin) ?? null,
+
+  probeContinuity: (a, b) => engine?.hasContinuity(a, b) ?? false,
+
   setMonitorBaud: (baud) => {
     set({ monitorBaud: baud });
     engine?.setMonitorBaud(baud);
@@ -114,4 +133,16 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   },
 
   clearSerial: () => set({ serialLog: [] }),
+  clearLogic: () => {
+    if (engine) engine.logic.clear();
+    else set({ logic: null });
+  },
 }));
+
+// Faults found before a run stay marked until the wiring is fixed.
+useProjectStore.subscribe((s, prev) => {
+  if (s.parts === prev.parts && s.wires === prev.wires) return;
+  const { isRunning, wiringFaults } = useSimulationStore.getState();
+  if (isRunning || wiringFaults.length === 0) return;
+  useSimulationStore.setState({ wiringFaults: findWiringFaults(s.parts, s.wires) });
+});

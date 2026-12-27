@@ -1,5 +1,6 @@
-import type { Part, Wire } from '../project/types';
+import type { Part, PinRef, Wire } from '../project/types';
 import { Atmega328p, CPU_HZ } from './avr';
+import { LogicCapture } from './logicCapture';
 import { Netlist } from './netlist';
 import type { LcdView } from './devices';
 import { isSupportedPart, PART_DEFS, POWER_PINS, sensorActive, UNO_IO, type McuPinMode } from './parts';
@@ -10,8 +11,18 @@ export interface Diagnostic {
   level: 'error' | 'warning' | 'info';
   message: string;
   partId?: string;
+  /** The pin at fault, when it is one pin rather than the whole part. */
+  pin?: string;
   /** Same problem, same key: shown once. */
   key: string;
+}
+
+/** Current drawn from the supplies, in amps. */
+export interface SupplyCurrent {
+  /** From the board: its 5V and 3.3V pins and any I/O pin sourcing current. */
+  boardAmps: number;
+  /** From batteries, or null when the circuit has none. */
+  batteryAmps: number | null;
 }
 
 /** What the canvas should show this frame. */
@@ -32,10 +43,14 @@ export interface SimView {
   modules: Record<string, { power: boolean; active: boolean }>;
   /** Onboard Arduino Uno indicator LEDs. */
   unos: Record<string, { power: boolean; l: boolean; tx: boolean; rx: boolean }>;
+  power: SupplyCurrent;
+  /** Shorts and overloads present now, unlike `diagnostics`, which keeps every problem of the run. */
+  faults: Diagnostic[];
 }
 
 export const EMPTY_VIEW: SimView = {
   leds: {}, servos: {}, buzzers: {}, segments: {}, pixels: {}, lcds: {}, oleds: {}, modules: {}, unos: {},
+  power: { boardAmps: 0, batteryAmps: null }, faults: [],
 };
 
 export const FRAME_CYCLES = Math.round(CPU_HZ / 60);
@@ -43,7 +58,11 @@ const LED_LIT_AMPS = 0.001;
 const LED_FULL_AMPS = 0.01;
 const LED_MAX_AMPS = 0.03;
 const PIN_MAX_AMPS = 0.04;
-const SUPPLY_MAX_AMPS = 0.5;
+export const SUPPLY_MAX_AMPS = 0.5;
+/** How long a fault stays shown after it was last seen, so one on a PWM pin doesn't flicker. */
+const FAULT_HOLD_CYCLES = CPU_HZ * 0.5;
+/** Most resistance per element that still counts as connected, like a meter's continuity beep. */
+const CONTINUITY_MAX_OHMS = 1;
 const INPUT_HIGH_V = 3.0;
 const INPUT_LOW_V = 1.5;
 const SERVO_MIN_V = 4.5;
@@ -82,9 +101,16 @@ export class SimEngine {
   private readonly inputLevel = new Map<string, boolean>();
   private readonly servoAngle = new Map<string, number>();
   private readonly problems = new Map<string, Diagnostic>();
+  /** Faults seen lately by part and key, with when each was last seen. */
+  private readonly liveFaults = new Map<string, { fault: Diagnostic; seenAt: number }>();
+  /** Simulated time in cycles; it also advances without a sketch. */
+  private elapsed = 0;
   private frameStart = 0;
   private lastTxCycle = -Infinity;
   private lastRxCycle = -Infinity;
+
+  /** Digital pin history for the Logic Analyzer. */
+  readonly logic = new LogicCapture();
 
   onSerial?: (char: string) => void;
 
@@ -97,6 +123,7 @@ export class SimEngine {
         this.onSerial?.(c);
       };
       this.mcu.onPinEdge = (pin, high, cycle) => this.recordEdge(pin, high, cycle);
+      this.mcu.onPinLevel = (pin, high, cycle) => this.logic.record(pin, high, cycle);
       for (const pin of UNO_IO) {
         this.stats.set(pin, { high: false, lastEdge: 0, highCycles: 0, edges: 0, riseAt: 0, pulseUs: null, pulseAt: 0 });
       }
@@ -123,6 +150,7 @@ export class SimEngine {
     this.netlist = new Netlist(this.parts, wires);
     this.uno = this.parts.find((p) => p.type === 'arduino-uno');
     this.lastSolution = null;
+    this.liveFaults.clear();
     this.peripherals?.setCircuit(this.parts);
   }
 
@@ -155,6 +183,41 @@ export class SimEngine {
     return [...this.problems.values()];
   }
 
+  /** Probe the latest solved voltage and floating state of a part pin (for virtual multimeter). */
+  probeNetVoltage(partId: string, pin: string): { voltage: number; floating: boolean } | null {
+    const net = this.netlist.net(partId, pin);
+    if (net < 0) return null;
+    const sol = this.lastSolution ?? this.solveWith(new Map()).sol;
+    return {
+      voltage: sol.voltage[net] ?? 0,
+      floating: Boolean(sol.floating[net]),
+    };
+  }
+
+  /**
+   * Whether two pins are joined by wires, a part's internal links or closed
+   * contacts. Equal voltages alone don't count: two LOW outputs both read 0 V.
+   */
+  hasContinuity(a: PinRef, b: PinRef): boolean {
+    const from = this.netlist.net(a.partId, a.pin);
+    const to = this.netlist.net(b.partId, b.pin);
+    if (from < 0 || to < 0) return false;
+    if (from === to) return true;
+
+    const joins = this.elementsWith(new Map())
+      .filter((e) => e.el.kind === 'R' && e.el.ohms <= CONTINUITY_MAX_OHMS)
+      .map((e) => e.nets);
+    const reached = new Set([from]);
+    // A Set also visits what is added to it during the loop.
+    for (const net of reached) {
+      for (const [p, q] of joins) {
+        if (p === net) reached.add(q);
+        else if (q === net) reached.add(p);
+      }
+    }
+    return reached.has(to);
+  }
+
   /** Run one frame of CPU time, then update the circuit. */
   step(cycles = FRAME_CYCLES): SimView {
     if (this.mcu) {
@@ -165,8 +228,10 @@ export class SimEngine {
       for (const s of this.stats.values()) if (s.high) s.highCycles += end - s.lastEdge;
     }
     const frame = this.mcu ? this.mcu.cycles - this.frameStart : cycles;
+    this.elapsed += frame;
     const snapshot = this.solveWith(new Map());
     this.writeInputs(snapshot);
+    if (this.mcu) this.logic.advance(this.mcu.cycles);
     this.checkDynamic(snapshot);
     return this.view(snapshot, frame);
   }
@@ -177,7 +242,7 @@ export class SimEngine {
     return overrides.get(pin) ?? this.mcu?.mode(pin) ?? 'input';
   }
 
-  private elementsWith(overrides: Map<string, McuPinMode>): NetElement[] {
+  private elementsWith(overrides: Map<string, McuPinMode>, relayState?: Map<string, boolean>): NetElement[] {
     const out: NetElement[] = [];
     for (const part of this.parts) {
       // Only the first Uno is simulated.
@@ -186,7 +251,12 @@ export class SimEngine {
       const els = def.elements({
         part,
         input: this.inputs.get(part.id) ?? 0,
-        channel: (name, fallback = 0) => this.inputs.get(`${part.id}:${name}`) ?? fallback,
+        channel: (name, fallback = 0) => {
+          if (part.type === 'relay' && name === 'energized' && relayState?.has(part.id)) {
+            return relayState.get(part.id) ? 1 : 0;
+          }
+          return this.inputs.get(`${part.id}:${name}`) ?? fallback;
+        },
         mcuPin: (pin) => this.mcuMode(pin, overrides),
       });
       for (const el of els) {
@@ -197,24 +267,58 @@ export class SimEngine {
     return out;
   }
 
-  private solveWith(overrides: Map<string, McuPinMode>): { sol: Solution; els: NetElement[] } {
-    const els = this.elementsWith(overrides);
-    const sol = solve(this.netlist.size, els);
-    if (overrides.size === 0) this.lastSolution = sol;
-    return { sol, els };
-  }
-
-  /** Whether a part's supply pins have enough voltage between them. */
-  private hasPower(part: Part): boolean {
+  private hasPowerOn(sol: Solution, part: Part): boolean {
     const pins = POWER_PINS[part.type];
     if (!pins) return true;
-    const sol = this.lastSolution ?? this.solveWith(new Map()).sol;
     const gnd = this.netlist.net(part.id, pins.gnd);
     if (gnd < 0 || sol.floating[gnd]) return false;
     return pins.vcc.some((pin) => {
       const vcc = this.netlist.net(part.id, pin);
       return vcc >= 0 && !sol.floating[vcc] && sol.voltage[vcc] - sol.voltage[gnd] >= pins.volts;
     });
+  }
+
+  private solveWith(overrides: Map<string, McuPinMode>): { sol: Solution; els: NetElement[] } {
+    const relays = this.parts.filter((p) => p.type === 'relay');
+    const relayState = new Map<string, boolean>();
+    for (const r of relays) relayState.set(r.id, (this.inputs.get(`${r.id}:energized`) ?? 0) > 0);
+
+    let els = this.elementsWith(overrides, relayState);
+    let sol = solve(this.netlist.size, els);
+
+    if (relays.length > 0) {
+      let changed = false;
+      for (const r of relays) {
+        const inNet = this.netlist.net(r.id, 'IN');
+        const gndNet = this.netlist.net(r.id, 'GND');
+        const energized = this.hasPowerOn(sol, r)
+          && inNet >= 0 && gndNet >= 0
+          && !sol.floating[inNet] && !sol.floating[gndNet]
+          && sol.voltage[inNet] - sol.voltage[gndNet] >= 2.5;
+        if (energized !== relayState.get(r.id)) {
+          relayState.set(r.id, energized);
+          changed = true;
+        }
+      }
+      if (changed) {
+        els = this.elementsWith(overrides, relayState);
+        sol = solve(this.netlist.size, els);
+      }
+      if (overrides.size === 0) {
+        for (const [id, energized] of relayState.entries()) {
+          this.inputs.set(`${id}:energized`, energized ? 1 : 0);
+        }
+      }
+    }
+
+    if (overrides.size === 0) this.lastSolution = sol;
+    return { sol, els };
+  }
+
+  /** Whether a part's supply pins have enough voltage between them. */
+  private hasPower(part: Part): boolean {
+    const sol = this.lastSolution ?? this.solveWith(new Map()).sol;
+    return this.hasPowerOn(sol, part);
   }
 
   private unoNet(pin: string): number {
@@ -307,10 +411,24 @@ export class SimEngine {
       else leds[e.partId] = b;
     });
 
+    // The current now, corrected for each toggling pin's average over the frame.
+    const power = supplyCurrent(snapshot);
+    const average = (amps: (c: SupplyCurrent) => number) => Math.max(0, perPin.reduce(
+      (sum, t) => sum + t.duty * amps(supplyCurrent(t.hi)) + (1 - t.duty) * amps(supplyCurrent(t.lo)) - amps(power),
+      amps(power),
+    ));
+    const averagePower: SupplyCurrent = {
+      boardAmps: average((c) => c.boardAmps),
+      batteryAmps: power.batteryAmps === null ? null : average((c) => c.batteryAmps ?? 0),
+    };
+
     for (const part of this.parts) {
       if (part.type in POWER_PINS) {
         const power = this.hasPower(part);
-        modules[part.id] = { power, active: power && sensorActive(part) };
+        const active = part.type === 'relay'
+          ? power && (this.inputs.get(`${part.id}:energized`) ?? 0) > 0
+          : power && sensorActive(part);
+        modules[part.id] = { power, active };
       }
       if (part.type === 'servo') {
         const powered = v(this.netlist.net(part.id, 'V+')) - v(this.netlist.net(part.id, 'GND')) >= SERVO_MIN_V
@@ -343,7 +461,7 @@ export class SimEngine {
       unos[this.uno.id] = { power: true, l, tx, rx };
     }
     const displays = this.peripherals?.view() ?? { pixels: {}, lcds: {}, oleds: {} };
-    return { leds, servos, buzzers, segments, modules, unos, ...displays };
+    return { leds, servos, buzzers, segments, modules, unos, power: averagePower, faults: this.currentFaults(), ...displays };
   }
 
   /** Uno pin wired straight to one of these pins of a part, if any. */
@@ -372,8 +490,36 @@ export class SimEngine {
   }
 
   private checkDynamic({ sol, els }: { sol: Solution; els: NetElement[] }): void {
-    for (const d of electricalProblems(this.parts, sol, els, (n) => sol.voltage[n] ?? 0)) this.report(d.level, d.key, d.message, d.partId);
+    for (const d of electricalProblems(this.parts, sol, els, (n) => sol.voltage[n] ?? 0)) {
+      if (!this.problems.has(d.key)) this.problems.set(d.key, d);
+      // A reversed LED is only a note: nothing is overloaded.
+      if (d.level !== 'info') this.liveFaults.set(`${d.partId}|${d.key}`, { fault: d, seenAt: this.elapsed });
+    }
   }
+
+  private currentFaults(): Diagnostic[] {
+    for (const [id, { seenAt }] of this.liveFaults) {
+      if (this.elapsed - seenAt > FAULT_HOLD_CYCLES) this.liveFaults.delete(id);
+    }
+    return [...this.liveFaults.values()].map((f) => f.fault);
+  }
+}
+
+/**
+ * Current flowing out of the supplies. What a LOW pin or GND takes in already
+ * left through one of them, so only outgoing current counts.
+ */
+function supplyCurrent({ sol, els }: { sol: Solution; els: NetElement[] }): SupplyCurrent {
+  let boardAmps = 0;
+  let batteryAmps: number | null = null;
+  els.forEach((e, i) => {
+    if (e.el.kind !== 'V') return;
+    const amps = Math.max(0, sol.current[i]);
+    const { source } = e.el;
+    if (source.kind === 'supply' && source.name.startsWith('Battery')) batteryAmps = (batteryAmps ?? 0) + amps;
+    else boardAmps += amps;
+  });
+  return { boardAmps, batteryAmps };
 }
 
 /** Shorts, overloaded pins, and LEDs without resistors or the wrong way round. */
@@ -383,11 +529,11 @@ function electricalProblems(parts: Part[], sol: Solution, els: NetElement[], v: 
   els.forEach((e, i) => {
     const amps = sol.current[i];
     if (e.el.kind === 'V' && e.el.source.kind === 'mcu' && Math.abs(amps) > PIN_MAX_AMPS) {
-      out.push({ level: 'error', key: `pin-overload-${e.el.source.pin}`, partId: e.partId,
+      out.push({ level: 'error', key: `pin-overload-${e.el.source.pin}`, partId: e.partId, pin: e.el.pin,
         message: `Pin ${e.el.source.pin} is carrying ${pct(amps)}, more than the 40 mA a pin can take. Check for a short or a missing resistor.` });
     }
     if (e.el.kind === 'V' && e.el.source.kind === 'supply' && Math.abs(amps) > SUPPLY_MAX_AMPS) {
-      out.push({ level: 'error', key: `short-${e.el.source.name}`, partId: e.partId,
+      out.push({ level: 'error', key: `short-${e.el.source.name}`, partId: e.partId, pin: e.el.pin,
         message: `${e.el.source.name} is shorted: ${pct(amps)} is flowing. Look for a wire from 5V or 3.3V straight to GND.` });
     }
     if (e.el.kind === 'LED') {
@@ -402,6 +548,12 @@ function electricalProblems(parts: Part[], sol: Solution, els: NetElement[], v: 
     }
   });
   return out;
+}
+
+/** Shorts and overloads in the wiring itself, with every Uno pin as an input. */
+export function findWiringFaults(parts: Part[], wires: Wire[]): Diagnostic[] {
+  if (!parts.some((p) => p.type === 'arduino-uno')) return [];
+  return new SimEngine(parts, wires, null).step(1).faults;
 }
 
 /**

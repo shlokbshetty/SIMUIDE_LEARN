@@ -120,7 +120,7 @@ function runArduinoCli(args, opts = {}) {
  * files: [{ name: string, content: string }]
  */
 function writeSketch(files) {
-    const tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), "simulide-sketch-"));
+    const tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), "simuide-sketch-"));
     
     // Find the main .ino file
     const mainIno = files.find(f => f.name.endsWith(".ino"));

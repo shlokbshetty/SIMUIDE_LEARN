@@ -1,0 +1,174 @@
+{
+  "id": "m5-l1-dht22",
+  "wave": 2,
+  "module": 5,
+  "order": 1,
+  "title": "DHT22 Digital Temp & Humidity Sensor",
+  "level": "intermediate",
+  "estimatedMinutes": 20,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Include `#include <DHT.h>` and decode a 40-bit cycle-timed single-wire sensor packet.",
+    "Always guard against `isnan(t) || isnan(h)` when polling sensors so bad reads fail safely.",
+    "Verify Serial Monitor output tracks simulated temperature and humidity sliders (±0.5)."
+  ],
+  "prerequisites": ["m4-l3-parking-sensor"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "dht1", "type": "wokwi-dht22", "label": "DHT22 Sensor" }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "dht1", "type": "wokwi-dht22", "top": 70, "left": 350, "attrs": {} }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "Unlike analog sensors read with `analogRead()`, the DHT22 sends 40 timed microsecond bits (16-bit humidity, 16-bit temperature, and an 8-bit checksum) over a single data pin `SDA` (`D2`) at most once every 2 seconds. Setting `DHT11` instead of `DHT22` misreads the frame and yields garbage or `NaN`.",
+    "formula": "°F = (°C × 9 / 5) + 32  |  at 25 °C: 77 °F",
+    "terms": [
+      { "term": "40-bit checksum frame", "definition": "5 bytes verified by summing bytes 0..3 against byte 4." },
+      { "term": "isnan()", "definition": "Checks for Not-a-Number returned when a sensor packet times out or fails checksum." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Why does the DHT22 sketch wait `delay(2000)` inside `loop()` before reading temperature and humidity?",
+    "choices": [
+      "The DHT22 sensor hardware needs ~2 seconds between conversions",
+      "Arduino's `Serial` cannot send text faster than once every 2 seconds",
+      "Delay clears leftover voltage from pin D2"
+    ],
+    "correctIndex": 0,
+    "explanation": "AM2302/DHT22 converts slowly (~0.5 Hz sampling rate), so querying faster returns cached or failed readings."
+  },
+  "calculate": {
+    "question": "Convert a DHT22 reading of 25 °C into degrees Fahrenheit (°F).",
+    "answer": 77,
+    "unit": "°F",
+    "tolerance": 0.5,
+    "working": "Multiply by 9/5 and add 32: (25 × 1.8) + 32 = 45 + 32 = 77 °F."
+  },
+  "wiringSteps": [
+    { "from": "dht1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click DHT22 VCC", "toPrompt": "Click Uno 5V", "why": "Powers the DHT22 sensing chip." },
+    { "from": "dht1:SDA", "to": "uno:2", "color": "green", "fromPrompt": "Click DHT22 SDA", "toPrompt": "Click Uno D2", "why": "Carries single-wire 40-bit digital packets on D2." },
+    { "from": "dht1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click DHT22 GND", "toPrompt": "Click Uno GND.1", "why": "Returns ground reference to Uno GND." }
+  ],
+  "starterCode": "#include <DHT.h>\n// TODO: declare DHT dht(2, DHT22);\n\nvoid setup() {\n  Serial.begin(9600);\n  // TODO: start dht sensor\n}\n\nvoid loop() {\n  delay(2000);\n  // TODO: readTemperature() & readHumidity(), check isnan(), and print \"<t> C  <h>\"\n}\n",
+  "solutionCode": "#include <DHT.h>\nDHT dht(2, DHT22);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n}\n\nvoid loop() {\n  delay(2000);\n  float t = dht.readTemperature(), h = dht.readHumidity();\n  if (isnan(t) || isnan(h)) { Serial.println(F(\"Sensor error\")); return; }\n  Serial.print(t); Serial.print(F(\" C  \")); Serial.println(h);\n}\n",
+  "faultCode": "#include <DHT.h>\nDHT dht(2, DHT11);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n}\n\nvoid loop() {\n  delay(2000);\n  float t = dht.readTemperature(), h = dht.readHumidity();\n  if (isnan(t) || isnan(h)) { Serial.println(F(\"Sensor error\")); return; }\n  Serial.print(t); Serial.print(F(\" C  \")); Serial.println(h);\n}\n",
+  "measure": {
+    "probePoints": ["dht1:SDA", "uno:GND.1"],
+    "expectedReadings": [{ "metric": "temp_delta_max", "min": 0, "max": 0.5 }],
+    "prompt": "Adjust temp and humidity sliders on the canvas and watch Serial Monitor match within ±0.5."
+  },
+  "explain": {
+    "prompt": "Why does declaring `DHT(2, DHT11)` against a DHT22 sensor misdecode the data packet?",
+    "keyConcepts": ["DHT11 uses whole integers vs DHT22 10x scaling & negative bit", "protocol start pulse lengths differ"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "dht1", "type": "wokwi-dht22", "top": 70, "left": 350, "attrs": {} }
+    ],
+    "connections": [
+      ["dht1:VCC", "uno:5V", "red", []],
+      ["dht1:SDA", "uno:2", "green", []],
+      ["dht1:GND", "uno:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Add an overheat alert LED (on D8 through a 220 Ω resistor) that turns ON whenever temperature exceeds 35 °C.",
+    "acceptanceRules": ["Warning LED ON above 35 C and OFF below 35 C"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Check the second type constant passed to `DHT dht(2, ...)`.",
+    "Each DHT family sensor uses a distinct byte encoding format (DHT22 vs DHT11).",
+    "Replace `DHT11` with `DHT22`. Practice: add LED on D8 controlled by `digitalWrite(8, t > 35.0)`."
+  ],
+  "commonMistakes": ["Passing DHT11 instead of DHT22", "Omitting delay(2000) or isnan() check"],
+  "leftPane": {
+    "questionPrompt": "Wire DHT22 to D2 and read checksum-verified temperature and humidity over Serial.",
+    "terminalCards": [
+      { "partType": "wokwi-dht22", "title": "DHT22 Single-Wire Sensor", "physicalRule": "VCC->5V, SDA->D2, GND->GND; leave NC unconnected.", "pins": ["VCC", "SDA", "NC", "GND"] }
+    ],
+    "steps": {
+      "theory": { "summary": "DHT22 sends 40 cycle-timed bits (RH + T + checksum) once every 2 seconds.", "formula": "25 °C = 77 °F" },
+      "calculate": { "prompt": "Convert 25 °C to Fahrenheit (°F)?", "expectedValue": 77, "unit": "°F", "tolerance": 0.5 },
+      "build": { "instructions": ["Wire dht1 VCC/SDA/GND to 5V/D2/GND.1.", "Initialize DHT dht(2, DHT22) and print valid C and % readings."] },
+      "measure": { "probePoints": ["dht1:SDA", "uno:GND.1"], "expectedReadings": [{ "metric": "temp_delta_max", "min": 0, "max": 0.5 }] },
+      "explain": { "prompt": "Why does DHT11 type break a DHT22 reading?", "keyConcepts": ["data format scaling differs"] },
+      "fixFault": { "faultDescription": "Code declares DHT11 instead of DHT22, corrupting temperature/humidity decoding.", "expectedDiagnosis": "Change DHT11 to DHT22 in constructor." },
+      "challenge": { "prompt": "Turn on a warning LED above 35 °C.", "acceptanceRules": ["LED lights at > 35 °C"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Check the second type constant passed to `DHT dht(2, ...)`.",
+      "Each DHT family sensor uses a distinct byte encoding format (DHT22 vs DHT11).",
+      "Replace `DHT11` with `DHT22`. Practice: add LED on D8 controlled by `digitalWrite(8, t > 35.0)`."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["DHT11 constant on DHT22"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-dht22"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "dht1", "type": "wokwi-dht22", "top": 70, "left": 350, "attrs": {} }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["dht1:VCC", "uno:5V", "red", []],
+        ["dht1:SDA", "uno:2", "green", []],
+        ["dht1:GND", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "dht1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click DHT22 VCC", "toPrompt": "Click Uno 5V", "why": "Powers the DHT22 sensing chip." },
+        { "from": "dht1:SDA", "to": "uno:2", "color": "green", "fromPrompt": "Click DHT22 SDA", "toPrompt": "Click Uno D2", "why": "Carries single-wire 40-bit digital packets on D2." },
+        { "from": "dht1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click DHT22 GND", "toPrompt": "Click Uno GND.1", "why": "Returns ground reference to Uno GND." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "dht1", "type": "wokwi-dht22", "top": 70, "left": 350, "attrs": {} }
+        ],
+        "connections": [
+          ["dht1:VCC", "uno:5V", "red", []],
+          ["dht1:SDA", "uno:2", "green", []],
+          ["dht1:GND", "uno:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "#include <DHT.h>\n// TODO: declare DHT dht(2, DHT22);\n\nvoid setup() {\n  Serial.begin(9600);\n  // TODO: start dht sensor\n}\n\nvoid loop() {\n  delay(2000);\n  // TODO: readTemperature() & readHumidity(), check isnan(), and print \"<t> C  <h>\"\n}\n",
+          "solutionCode": "#include <DHT.h>\nDHT dht(2, DHT22);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n}\n\nvoid loop() {\n  delay(2000);\n  float t = dht.readTemperature(), h = dht.readHumidity();\n  if (isnan(t) || isnan(h)) { Serial.println(F(\"Sensor error\")); return; }\n  Serial.print(t); Serial.print(F(\" C  \")); Serial.println(h);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "uno", "pin": "2", "state": "INPUT" }]
+  }
+}

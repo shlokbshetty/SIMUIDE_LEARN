@@ -5,6 +5,10 @@ import { nextLabel } from './labels';
 import { emptyProject, starterProject } from './starter';
 
 const MAX_HISTORY = 100;
+/** Positions closer than this are the same: rotated bounds carry rounding errors. */
+const SAME_POSITION = 1e-6;
+/** How far a copy lands from its original. */
+const COPY_OFFSET = 40;
 
 export interface Clipboard {
   parts: Part[];
@@ -29,22 +33,28 @@ export interface ProjectState extends Project {
   // Parts and wires (each call is one undo step)
   addPart: (type: string, x: number, y: number, attrs?: Record<string, string>) => Part;
   moveParts: (ids: string[], dx: number, dy: number) => void;
+  /** Put parts at new positions, by part id. */
+  placeParts: (positions: ReadonlyMap<string, { x: number; y: number }>) => void;
   setPartAttrs: (id: string, attrs: Record<string, string>) => void;
   rotatePart: (id: string, degrees?: number) => void;
   rotateParts: (ids: string[], degrees?: number) => void;
   removeParts: (ids: string[]) => void;
   addWire: (from: PinRef, to: PinRef, color: string) => Wire | null;
   removeWires: (ids: string[]) => void;
+  applyCircuitSnapshot: (parts: Part[], wires: Wire[]) => void;
   clearCircuit: () => void;
 
   // Selection and clipboard
   select: (ids: string[]) => void;
+  /** Add a part to the selection, or take it out. */
   toggleSelect: (id: string) => void;
   selectAll: () => void;
   clearSelection: () => void;
   copySelection: () => number;
   cutSelection: () => number;
   paste: (offset?: number) => number;
+  /** Copy the selected parts in place, leaving the clipboard alone. */
+  duplicateSelection: () => number;
 
   // Sketch files
   addFile: (name: string, content?: string) => SketchFile;
@@ -84,6 +94,38 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     });
   };
 
+  /** Add copies of parts and the wires between them as one undo step, and select them. */
+  const addCopies = ({ parts, wires }: Clipboard, offset: number): Clipboard => {
+    const s = get();
+    const idMap = new Map<string, string>();
+    const placed: Part[] = [...s.parts];
+    const newParts = parts.map((p) => {
+      const id = newId();
+      idMap.set(p.id, id);
+      const part = { ...p, id, label: nextLabel(p.type, placed), x: p.x + offset, y: p.y + offset };
+      placed.push(part);
+      return part;
+    });
+    const newWires = wires.map((w) => ({
+      ...w,
+      id: newId(),
+      from: { ...w.from, partId: idMap.get(w.from.partId)! },
+      to: { ...w.to, partId: idMap.get(w.to.partId)! },
+    }));
+    commit({ parts: placed, wires: [...s.wires, ...newWires] }, { selectedIds: newParts.map((p) => p.id) });
+    return { parts: newParts, wires: newWires };
+  };
+
+  /** The selected parts and the wires between them. */
+  const selection = (): Clipboard => {
+    const s = get();
+    const ids = new Set(s.selectedIds);
+    return {
+      parts: s.parts.filter((p) => ids.has(p.id)),
+      wires: s.wires.filter((w) => ids.has(w.from.partId) && ids.has(w.to.partId)),
+    };
+  };
+
   const sameEnd = (a: PinRef, b: PinRef) => a.partId === b.partId && a.pin === b.pin;
 
   return {
@@ -106,6 +148,17 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const move = new Set(ids);
       const s = get();
       commit({ parts: s.parts.map((p) => (move.has(p.id) ? { ...p, x: p.x + dx, y: p.y + dy } : p)) });
+    },
+
+    placeParts: (positions) => {
+      let moved = false;
+      const parts = get().parts.map((p) => {
+        const to = positions.get(p.id);
+        if (!to || (Math.abs(to.x - p.x) < SAME_POSITION && Math.abs(to.y - p.y) < SAME_POSITION)) return p;
+        moved = true;
+        return { ...p, x: to.x, y: to.y };
+      });
+      if (moved) commit({ parts });
     },
 
     setPartAttrs: (id, attrs) => {
@@ -163,24 +216,22 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       commit({ wires: get().wires.filter((w) => !gone.has(w.id)) });
     },
 
+    applyCircuitSnapshot: (parts, wires) => commit({ parts, wires }, { selectedIds: [] }),
+
     clearCircuit: () => commit({ parts: [], wires: [] }, { selectedIds: [] }),
 
     select: (ids) => set({ selectedIds: ids }),
     toggleSelect: (id) => {
       const sel = get().selectedIds;
-      set({ selectedIds: sel.length === 1 && sel[0] === id ? [] : [id] });
+      set({ selectedIds: sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id] });
     },
     selectAll: () => set({ selectedIds: get().parts.map((p) => p.id) }),
     clearSelection: () => set({ selectedIds: [] }),
 
     copySelection: () => {
-      const s = get();
-      const ids = new Set(s.selectedIds);
-      const parts = s.parts.filter((p) => ids.has(p.id));
-      if (parts.length === 0) return 0;
-      const wires = s.wires.filter((w) => ids.has(w.from.partId) && ids.has(w.to.partId));
-      set({ clipboard: { parts, wires } });
-      return parts.length;
+      const copied = selection();
+      if (copied.parts.length > 0) set({ clipboard: copied });
+      return copied.parts.length;
     },
 
     cutSelection: () => {
@@ -189,29 +240,18 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       return n;
     },
 
-    paste: (offset = 40) => {
-      const s = get();
-      const clip = s.clipboard;
+    paste: (offset = COPY_OFFSET) => {
+      const clip = get().clipboard;
       if (!clip || clip.parts.length === 0) return 0;
-      const idMap = new Map<string, string>();
-      const placed: Part[] = [...s.parts];
-      const parts = clip.parts.map((p) => {
-        const id = newId();
-        idMap.set(p.id, id);
-        const part = { ...p, id, label: nextLabel(p.type, placed), x: p.x + offset, y: p.y + offset };
-        placed.push(part);
-        return part;
-      });
-      const wires = clip.wires.map((w) => ({
-        ...w,
-        id: newId(),
-        from: { ...w.from, partId: idMap.get(w.from.partId)! },
-        to: { ...w.to, partId: idMap.get(w.to.partId)! },
-      }));
-      commit({ parts: placed, wires: [...s.wires, ...wires] }, { selectedIds: parts.map((p) => p.id) });
       // Paste again lands further along.
-      set({ clipboard: { parts: parts, wires } });
-      return parts.length;
+      set({ clipboard: addCopies(clip, offset) });
+      return clip.parts.length;
+    },
+
+    duplicateSelection: () => {
+      const selected = selection();
+      if (selected.parts.length > 0) addCopies(selected, COPY_OFFSET);
+      return selected.parts.length;
     },
 
     addFile: (name, content = `// ${name}\n`) => {

@@ -2,7 +2,7 @@ const path = require("path");
 // Load environment variables from project root, then fall back to server/.env.
 require("dotenv").config({ path: path.join(__dirname, "../.env") });
 require("dotenv").config({ path: path.join(__dirname, ".env") });
-const connectDB = require("./db");
+const connectDB = require("./config/db");
 const { createApp } = require("./app");
 
 // "--port N" wins over PORT, so dev tools that set PORT for Vite don't move the API.

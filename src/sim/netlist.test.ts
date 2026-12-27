@@ -39,8 +39,8 @@ describe('netlist', () => {
 
   it('ignores parts it does not support', () => {
     const uno = part('arduino-uno');
-    const esp = part('esp32');
-    const nl = new Netlist([uno, esp], [wire(uno, '5V', esp, 'VIN')]);
-    expect(nl.net(esp.id, 'VIN')).toBe(-1);
+    const unk = part('unknown-part');
+    const nl = new Netlist([uno, unk], [wire(uno, '5V', unk, 'VIN')]);
+    expect(nl.net(unk.id, 'VIN')).toBe(-1);
   });
 });

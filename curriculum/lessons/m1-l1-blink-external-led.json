@@ -1,0 +1,287 @@
+{
+  "id": "m1-l1-blink-external-led",
+  "wave": 1,
+  "module": 1,
+  "order": 1,
+  "title": "Blink an External LED on D8",
+  "level": "beginner",
+  "estimatedMinutes": 20,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "objectives": [
+    "Wire a 220Ω current-limiting resistor in series with a red LED from digital pin D8 to GND.",
+    "Distinguish the LED anode (+) long leg from the cathode (−) flat rim.",
+    "Write setup() and loop() code to blink an external LED for 1000 ms ON and 1000 ms OFF."
+  ],
+  "prerequisites": ["m0-l1-breadboard"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "bb", "type": "wokwi-breadboard-half", "label": "Half Breadboard" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "Red LED", "attrs": { "color": "red" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 18, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 70, "left": 310, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 120, "left": 410, "attrs": { "color": "red" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "A digital output pin acts like a software-controlled switch: HIGH connects it to 5 V and LOW connects it to 0 V. setup() runs once at power-up; loop() repeats forever. An LED conducts in one direction only: its long leg is the anode (+) and its short leg or flat plastic rim is the cathode (−).",
+    "formula": "I = (V_source - V_f) / R = (5.0 - 2.0) / 220 = 13.6 mA",
+    "terms": [
+      { "term": "HIGH / LOW", "definition": "5 V (logic 1) vs. 0 V (logic 0) output on Arduino Uno digital pins." },
+      { "term": "Anode (+)", "definition": "Longer LED lead that must face the positive signal or resistor." },
+      { "term": "Cathode (−)", "definition": "Shorter LED lead beside the flat rim edge; returns to GND." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Which Arduino function repeats forever after startup?",
+    "choices": ["setup()", "loop()", "pinMode()"],
+    "correctIndex": 1,
+    "explanation": "setup() runs once on reset to configure pins, then loop() runs continuously."
+  },
+  "calculate": {
+    "question": "What current flows through a red LED (Vf = 2.0 V) on a 5.0 V D8 pin with a 220 Ω resistor?",
+    "answer": 13.6,
+    "unit": "mA",
+    "tolerance": 0.68,
+    "working": "Subtract the 2.0 V LED drop from the 5.0 V output: 3.0 V across the resistor. Then I = 3.0 / 220 = 0.0136 A = 13.6 mA (safely below the 20 mA pin limit)."
+  },
+  "wiringSteps": [
+    {
+      "from": "uno:8",
+      "to": "r1:1",
+      "color": "green",
+      "fromPrompt": "Click Arduino Uno digital pin 8 (D8)",
+      "toPrompt": "Click 220 Ω Resistor lead 1",
+      "why": "D8 is the signal that will switch the LED."
+    },
+    {
+      "from": "r1:2",
+      "to": "led1:A",
+      "color": "green",
+      "fromPrompt": "Click 220 Ω Resistor lead 2",
+      "toPrompt": "Click Red LED Anode (+) longer leg",
+      "why": "The resistor limits current."
+    },
+    {
+      "from": "led1:C",
+      "to": "uno:GND.1",
+      "color": "black",
+      "fromPrompt": "Click Red LED Cathode (−) flat rim",
+      "toPrompt": "Click Arduino Uno GND.1",
+      "why": "Current needs a path back."
+    }
+  ],
+  "starterCode": "const int LED_PIN = 8;\n\nvoid setup() {\n  // TODO: make LED_PIN an output\n}\n\nvoid loop() {\n  // TODO: turn the LED on, wait 1 second, turn it off, wait 1 second\n}\n",
+  "solutionCode": "const int LED_PIN = 8;\n\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(LED_PIN, HIGH);\n  delay(1000);\n  digitalWrite(LED_PIN, LOW);\n  delay(1000);\n}\n",
+  "measure": {
+    "probePoints": ["uno:8", "uno:GND.1", "led1:A"],
+    "expectedReadings": [
+      { "metric": "D8_HIGH_V", "min": 4.8, "max": 5.05 },
+      { "metric": "D8_LOW_V", "min": 0.0, "max": 0.1 },
+      { "metric": "LED_current_mA", "min": 12.5, "max": 14.5 }
+    ],
+    "prompt": "Probe between uno:8 and uno:GND.1 while blinking: record HIGH voltage (~5.00 V) and LOW voltage (~0.00 V)."
+  },
+  "explain": {
+    "prompt": "Explain why the LED only lights when D8 is HIGH and why current measures 13.6 mA instead of 5.0 / 220 = 22.7 mA.",
+    "keyConcepts": ["forward voltage drop (2.0 V)", "current only flows HIGH->GND", "220 ohm limits pin current"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 18, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 70, "left": 310, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 120, "left": 410, "attrs": { "color": "red" } }
+    ],
+    "connections": [
+      ["uno:8", "r1:1", "green", []],
+      ["r1:2", "led1:C", "green", []],
+      ["led1:A", "uno:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Change the blink timing without guided hints: make the LED stay ON for 200 ms and OFF for 800 ms.",
+    "acceptanceRules": [
+      "Wiring remains valid through 220Ω series resistor on D8",
+      "D8 stays HIGH for 200 ms ±5% and LOW for 800 ms ±5% for 3 cycles"
+    ],
+    "targetTiming": { "pin": "8", "onMs": 200, "offMs": 800, "tolerancePct": 5, "requiredCycles": 3 }
+  },
+  "hints": [
+    "What did you expect to happen on D8, and what is happening now?",
+    "Look at which LED leg touches the resistor.",
+    "An LED conducts only from anode (+) to cathode (−).",
+    "Swap the LED legs so r1:2 reaches led1:A and led1:C reaches GND.1; then try blinking on D7 as a practice task."
+  ],
+  "commonMistakes": [
+    "Missing pinMode(8, OUTPUT) — pin stays high-impedance INPUT so LED stays dark or barely glows.",
+    "Pin in code (for example 13) differs from wired pin (8).",
+    "Missing semicolon at end of digitalWrite or delay statement.",
+    "Omitting the second delay(1000) after LOW so the OFF flash lasts only microseconds."
+  ],
+  "supportedLanguages": ["arduino-cpp"],
+  "leftPane": {
+    "questionPrompt": "Wire a red LED on D8 through a 220 Ω resistor to GND, then write Arduino C++ code to blink it 1000 ms ON and 1000 ms OFF.",
+    "terminalCards": [
+      {
+        "partType": "wokwi-arduino-uno",
+        "title": "Arduino Uno D8 & GND",
+        "physicalRule": "Digital pin 8 outputs 5 V (HIGH) or 0 V (LOW) when set as OUTPUT. GND pins share a common 0 V return.",
+        "pins": ["8", "GND.1"]
+      },
+      {
+        "partType": "wokwi-led",
+        "title": "5mm Red LED (Polarized)",
+        "physicalRule": "Longer leg is Anode (+, A); shorter leg beside the flat rim edge is Cathode (−, C). Red Vf ≈ 2.0 V.",
+        "pins": ["A", "C"]
+      },
+      {
+        "partType": "wokwi-resistor",
+        "title": "220 Ω Resistor (Non-Polarized)",
+        "physicalRule": "No polarity (1 or 2 can face either way). Limits current to (5.0 − 2.0) / 220 = 13.6 mA.",
+        "pins": ["1", "2"]
+      }
+    ],
+    "steps": {
+      "theory": {
+        "summary": "A digital output pin is a software-controlled switch: HIGH = 5 V, LOW = 0 V. setup() runs once; loop() repeats.",
+        "formula": "I = (5.0 - 2.0) / 220 = 13.6 mA"
+      },
+      "calculate": {
+        "prompt": "Compute current with a 220 Ω resistor and red LED (Vf = 2.0 V) on 5 V D8:",
+        "expectedValue": 13.6,
+        "unit": "mA",
+        "tolerance": 0.68
+      },
+      "build": {
+        "instructions": [
+          "Connect Uno D8 to resistor lead 1 (uno:8 -> r1:1).",
+          "Connect resistor lead 2 to LED Anode (+) (r1:2 -> led1:A).",
+          "Connect LED Cathode (−) to Uno GND.1 (led1:C -> uno:GND.1).",
+          "Toggle to Code Window, fill both TODOs in setup() and loop(), then click Run."
+        ]
+      },
+      "measure": {
+        "probePoints": ["uno:8", "uno:GND.1", "led1:A"],
+        "expectedReadings": [
+          { "metric": "D8_HIGH_V", "min": 4.8, "max": 5.05 },
+          { "metric": "LED_current_mA", "min": 12.5, "max": 14.5 }
+        ]
+      },
+      "explain": {
+        "prompt": "Why does the circuit read 13.6 mA rather than 5.0 / 220 = 22.7 mA?",
+        "keyConcepts": ["LED forward voltage 2.0 V", "3.0 V remains across 220 ohm", "current returns through GND"]
+      },
+      "fixFault": {
+        "faultDescription": "LED is reversed on the board (Cathode connected toward D8, Anode toward GND): it stays dark even when your blink code runs.",
+        "expectedDiagnosis": "Swap the LED terminals so resistor r1:2 connects to led1:A (long leg) and led1:C connects to GND."
+      },
+      "challenge": {
+        "prompt": "Change your blink code to 200 ms ON and 800 ms OFF (graded automatically over simulated time).",
+        "acceptanceRules": ["D8 HIGH 200 ms ±5%", "D8 LOW 800 ms ±5%", "At least 3 full cycles"]
+      }
+    },
+    "hints": [
+      "What did you expect to happen on D8, and what happened instead?",
+      "Look at which LED leg touches the resistor.",
+      "An LED conducts only from anode (+) to cathode (−).",
+      "Wire r1:2 to led1:A and led1:C to uno:GND.1, and in loop() wait 1000 ms after both HIGH and LOW; next try blinking D7."
+    ],
+    "aiTutorContext": {
+      "persona": "lab-assistant",
+      "maxAutoHintLevel": 2,
+      "commonMistakes": ["Missing pinMode", "Pin mismatch between code and canvas", "Missing semicolon", "Missing second delay"]
+    }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-breadboard-half", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 18, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 70, "left": 310, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 120, "left": 410, "attrs": { "color": "red" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["uno:8", "r1:1", "green", []],
+        ["r1:2", "led1:A", "green", []],
+        ["led1:C", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        {
+          "from": "uno:8",
+          "to": "r1:1",
+          "color": "green",
+          "fromPrompt": "Click Arduino Uno pin D8",
+          "toPrompt": "Click 220Ω resistor lead 1",
+          "why": "D8 is the signal that will switch the LED."
+        },
+        {
+          "from": "r1:2",
+          "to": "led1:A",
+          "color": "green",
+          "fromPrompt": "Click resistor lead 2",
+          "toPrompt": "Click LED Anode (+) longer leg",
+          "why": "The resistor limits current."
+        },
+        {
+          "from": "led1:C",
+          "to": "uno:GND.1",
+          "color": "black",
+          "fromPrompt": "Click LED Cathode (−) short leg",
+          "toPrompt": "Click Uno GND.1",
+          "why": "Current needs a path back."
+        }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 18, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 70, "left": 310, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 120, "left": 410, "attrs": { "color": "red" } }
+        ],
+        "connections": [
+          ["uno:8", "r1:1", "green", []],
+          ["r1:2", "led1:C", "green", []],
+          ["led1:A", "uno:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "blink_d8.ino",
+          "starterCode": "const int LED_PIN = 8;\n\nvoid setup() {\n  // TODO: make LED_PIN an output\n}\n\nvoid loop() {\n  // TODO: turn the LED on, wait 1 second, turn it off, wait 1 second\n}\n",
+          "solutionCode": "const int LED_PIN = 8;\n\nvoid setup() {\n  pinMode(LED_PIN, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(LED_PIN, HIGH);\n  delay(1000);\n  digitalWrite(LED_PIN, LOW);\n  delay(1000);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "uno", "pin": "8", "state": "TOGGLE" }],
+    "behaviour": { "type": "blink", "pin": "8", "onMs": 1000, "offMs": 1000, "tolerancePct": 5, "requiredCycles": 3 }
+  }
+}

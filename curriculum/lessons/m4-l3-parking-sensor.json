@@ -1,0 +1,197 @@
+{
+  "id": "m4-l3-parking-sensor",
+  "wave": 2,
+  "module": 4,
+  "order": 3,
+  "title": "HC-SR04 Ultrasonic Parking Sensor",
+  "level": "intermediate",
+  "estimatedMinutes": 25,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Trigger an HC-SR04 sonar burst with a 10 µs HIGH pulse on TRIG (D9) and measure ECHO (D10) duration using `pulseIn()`.",
+    "Convert round-trip echo microseconds into distance in centimeters (`cm = us / 58`).",
+    "Beep a buzzer on D8 faster as distance decreases below 50 cm, staying silent beyond 50 cm."
+  ],
+  "prerequisites": ["m4-l2-servo-dial"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "sonar1", "type": "wokwi-hc-sr04", "label": "HC-SR04 Ultrasonic Sensor" },
+    { "id": "bz1", "type": "wokwi-buzzer", "label": "Parking Alert Buzzer" }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "sonar1", "type": "wokwi-hc-sr04", "top": 12, "left": 300, "attrs": {} },
+      { "id": "bz1", "type": "wokwi-buzzer", "top": 165, "left": 350, "attrs": {} }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "After receiving a 10 µs HIGH pulse on TRIG, the HC-SR04 emits an 8-cycle 40 kHz ultrasound chirp and holds ECHO HIGH for the sound's round-trip flight time (~29 µs per cm each way, so 58 µs total per cm of obstacle distance).",
+    "formula": "distance_cm = echo_us / 58  |  1160 us / 58 = 20 cm",
+    "terms": [
+      { "term": "TRIG (D9, Output)", "definition": "Receives a clean >= 10 µs pulse from Arduino to launch ultrasound." },
+      { "term": "ECHO (D10, Input)", "definition": "Outputs a HIGH pulse lasting 58 µs per cm of distance." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "If an obstacle is 20 cm away and ultrasonic echo duration is `d × 58 µs`, why do we divide echo microseconds by 58 instead of 29?",
+    "choices": [
+      "Sound travels to the target AND back (twice the distance)",
+      "The buzzer slows sound down by half",
+      "Echo voltage drops to 2.5 V halfway"
+    ],
+    "correctIndex": 0,
+    "explanation": "Speed of sound is ~29.1 µs/cm one way, so a round trip covers 2× distance (~58.2 µs/cm)."
+  },
+  "calculate": {
+    "question": "What distance in centimeters corresponds to an HC-SR04 ECHO pulse lasting 1160 µs?",
+    "answer": 20,
+    "unit": "cm",
+    "tolerance": 1,
+    "working": "Distance = echo microseconds / 58 = 1160 / 58 = 20 cm."
+  },
+  "wiringSteps": [
+    { "from": "sonar1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click HC-SR04 VCC", "toPrompt": "Click Uno 5V", "why": "Powers ultrasonic transmitter/receiver." },
+    { "from": "sonar1:TRIG", "to": "uno:9", "color": "blue", "fromPrompt": "Click HC-SR04 TRIG", "toPrompt": "Click Uno D9", "why": "Receives 10 µs trigger pulse from D9." },
+    { "from": "sonar1:ECHO", "to": "uno:10", "color": "yellow", "fromPrompt": "Click HC-SR04 ECHO", "toPrompt": "Click Uno D10", "why": "Sends echo timing pulse back into D10." },
+    { "from": "sonar1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click HC-SR04 GND", "toPrompt": "Click Uno GND.1", "why": "Returns sensor ground to Uno GND." },
+    { "from": "uno:8", "to": "bz1:1", "color": "orange", "fromPrompt": "Click Uno D8", "toPrompt": "Click Buzzer pin 1", "why": "Drives warning beep frequency." },
+    { "from": "bz1:2", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click Buzzer pin 2", "toPrompt": "Click Uno GND.2", "why": "Completes buzzer ground path." }
+  ],
+  "starterCode": "void setup() {\n  pinMode(9, OUTPUT);\n  pinMode(10, INPUT);\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  // TODO: send 10us HIGH pulse on D9, measure us = pulseIn(10, HIGH, 30000), compute cm = us/58, beep faster when < 50\n}\n",
+  "solutionCode": "void setup() {\n  pinMode(9, OUTPUT);\n  pinMode(10, INPUT);\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  digitalWrite(9, LOW); delayMicroseconds(2);\n  digitalWrite(9, HIGH); delayMicroseconds(10);\n  digitalWrite(9, LOW);\n  long us = pulseIn(10, HIGH, 30000);\n  long cm = us / 58;\n  Serial.println(cm);\n  if (us > 0 && cm < 50) {\n    tone(8, 1000, 50);\n    delay(60 + cm * 8);\n  } else {\n    delay(200);\n  }\n}\n",
+  "measure": {
+    "probePoints": ["sonar1:TRIG", "sonar1:ECHO", "uno:8"],
+    "expectedReadings": [{ "metric": "20cm_echo_us", "min": 1140, "max": 1180 }],
+    "prompt": "Drag the distance slider between 10 cm, 40 cm, and 80 cm and verify Serial cm + faster close beeps."
+  },
+  "explain": {
+    "prompt": "Why does swapping TRIG and ECHO wires cause `pulseIn()` to always return 0 (timeout)?",
+    "keyConcepts": ["TRIG is output from Uno, ECHO is input to Uno", "swapping sends trigger into output ECHO driver"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "sonar1", "type": "wokwi-hc-sr04", "top": 12, "left": 300, "attrs": {} },
+      { "id": "bz1", "type": "wokwi-buzzer", "top": 165, "left": 350, "attrs": {} }
+    ],
+    "connections": [
+      ["sonar1:VCC", "uno:5V", "red", []],
+      ["sonar1:ECHO", "uno:9", "yellow", []],
+      ["sonar1:TRIG", "uno:10", "blue", []],
+      ["sonar1:GND", "uno:GND.1", "black", []],
+      ["uno:8", "bz1:1", "orange", []],
+      ["bz1:2", "uno:GND.2", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Add green/yellow/red status LEDs (or zone logic) showing clear (> 50 cm), caution (20–50 cm), and stop (< 20 cm) zones.",
+    "acceptanceRules": ["Drives distinct zone thresholds <20, 20-50, >50 cm"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Check which HC-SR04 pin sends the ultrasound pulse (TRIG) and which returns echo timing (ECHO).",
+    "TRIG connects to OUTPUT pin D9; ECHO connects to INPUT pin D10. Distance = round-trip µs / 58.",
+    "Swap wires so `sonar1:TRIG -> uno:9` and `sonar1:ECHO -> uno:10`. Practice: add LED zones at 20 cm and 50 cm."
+  ],
+  "commonMistakes": ["Swapping TRIG and ECHO pins", "Forgetting timeout argument in pulseIn(10, HIGH, 30000)"],
+  "leftPane": {
+    "questionPrompt": "Build an HC-SR04 ultrasonic parking sensor on D9/D10 that beeps buzzer D8 faster below 50 cm.",
+    "terminalCards": [
+      { "partType": "wokwi-hc-sr04", "title": "HC-SR04 Sonar", "physicalRule": "Send 10 µs pulse on TRIG (D9); measure ECHO HIGH duration (µs = cm × 58) on D10.", "pins": ["VCC", "TRIG", "ECHO", "GND"] }
+    ],
+    "steps": {
+      "theory": { "summary": "TRIG launches 40 kHz pulse; ECHO stays HIGH for round-trip travel time (58 µs/cm).", "formula": "cm = us / 58" },
+      "calculate": { "prompt": "Distance (cm) for a 1160 µs echo pulse?", "expectedValue": 20, "unit": "cm", "tolerance": 1 },
+      "build": { "instructions": ["Wire VCC->5V, TRIG->D9, ECHO->D10, GND->GND.1, buzzer->D8/GND.2.", "Pulse TRIG 10 us, read ECHO, and beep below 50 cm."] },
+      "measure": { "probePoints": ["sonar1:TRIG", "sonar1:ECHO"], "expectedReadings": [{ "metric": "20cm_echo_us", "min": 1140, "max": 1180 }] },
+      "explain": { "prompt": "Why does swapping TRIG and ECHO fail?", "keyConcepts": ["round-trip trigger direction reversed"] },
+      "fixFault": { "faultDescription": "TRIG and ECHO wires are swapped between D9 and D10.", "expectedDiagnosis": "Connect TRIG -> uno:9 and ECHO -> uno:10." },
+      "challenge": { "prompt": "Add green/yellow/red parking zone indicators.", "acceptanceRules": ["Zone thresholds 20 cm and 50 cm"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Check which HC-SR04 pin sends the ultrasound pulse (TRIG) and which returns echo timing (ECHO).",
+      "TRIG connects to OUTPUT pin D9; ECHO connects to INPUT pin D10. Distance = round-trip µs / 58.",
+      "Swap wires so `sonar1:TRIG -> uno:9` and `sonar1:ECHO -> uno:10`. Practice: add LED zones at 20 cm and 50 cm."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Swapped TRIG and ECHO"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-hc-sr04", "wokwi-buzzer"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "sonar1", "type": "wokwi-hc-sr04", "top": 12, "left": 300, "attrs": {} },
+          { "id": "bz1", "type": "wokwi-buzzer", "top": 165, "left": 350, "attrs": {} }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["sonar1:VCC", "uno:5V", "red", []],
+        ["sonar1:TRIG", "uno:9", "blue", []],
+        ["sonar1:ECHO", "uno:10", "yellow", []],
+        ["sonar1:GND", "uno:GND.1", "black", []],
+        ["uno:8", "bz1:1", "orange", []],
+        ["bz1:2", "uno:GND.2", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "sonar1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click HC-SR04 VCC", "toPrompt": "Click Uno 5V", "why": "Powers ultrasonic transmitter/receiver." },
+        { "from": "sonar1:TRIG", "to": "uno:9", "color": "blue", "fromPrompt": "Click HC-SR04 TRIG", "toPrompt": "Click Uno D9", "why": "Receives 10 µs trigger pulse from D9." },
+        { "from": "sonar1:ECHO", "to": "uno:10", "color": "yellow", "fromPrompt": "Click HC-SR04 ECHO", "toPrompt": "Click Uno D10", "why": "Sends echo timing pulse back into D10." },
+        { "from": "sonar1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click HC-SR04 GND", "toPrompt": "Click Uno GND.1", "why": "Returns sensor ground to Uno GND." },
+        { "from": "uno:8", "to": "bz1:1", "color": "orange", "fromPrompt": "Click Uno D8", "toPrompt": "Click Buzzer pin 1", "why": "Drives warning beep frequency." },
+        { "from": "bz1:2", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click Buzzer pin 2", "toPrompt": "Click Uno GND.2", "why": "Completes buzzer ground path." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "sonar1", "type": "wokwi-hc-sr04", "top": 12, "left": 300, "attrs": {} },
+          { "id": "bz1", "type": "wokwi-buzzer", "top": 165, "left": 350, "attrs": {} }
+        ],
+        "connections": [
+          ["sonar1:VCC", "uno:5V", "red", []],
+          ["sonar1:ECHO", "uno:9", "yellow", []],
+          ["sonar1:TRIG", "uno:10", "blue", []],
+          ["sonar1:GND", "uno:GND.1", "black", []],
+          ["uno:8", "bz1:1", "orange", []],
+          ["bz1:2", "uno:GND.2", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "void setup() {\n  pinMode(9, OUTPUT);\n  pinMode(10, INPUT);\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  // TODO: send 10us HIGH pulse on D9, measure us = pulseIn(10, HIGH, 30000), compute cm = us/58, beep faster when < 50\n}\n",
+          "solutionCode": "void setup() {\n  pinMode(9, OUTPUT);\n  pinMode(10, INPUT);\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  digitalWrite(9, LOW); delayMicroseconds(2);\n  digitalWrite(9, HIGH); delayMicroseconds(10);\n  digitalWrite(9, LOW);\n  long us = pulseIn(10, HIGH, 30000);\n  long cm = us / 58;\n  Serial.println(cm);\n  if (us > 0 && cm < 50) {\n    tone(8, 1000, 50);\n    delay(60 + cm * 8);\n  } else {\n    delay(200);\n  }\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [
+      { "partId": "uno", "pin": "9", "state": "OUTPUT" },
+      { "partId": "uno", "pin": "10", "state": "INPUT" },
+      { "partId": "uno", "pin": "8", "state": "OUTPUT" }
+    ]
+  }
+}

@@ -1,0 +1,187 @@
+{
+  "id": "m5-l3-oled-weather",
+  "wave": 2,
+  "module": 5,
+  "order": 3,
+  "title": "SSD1306 OLED Weather Station",
+  "level": "intermediate",
+  "estimatedMinutes": 25,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Render live DHT22 temperature and humidity values on a 128×64 monochrome OLED (`0x3C`) over A4/A5.",
+    "Manage Arduino Uno's 2048-byte SRAM budget (128×64 pixels = 1024-byte framebuffer) by using `F(...)` flash strings.",
+    "Flush drawn graphics from RAM framebuffer to physical OLED pixels via `display.display()`."
+  ],
+  "prerequisites": ["m5-l2-lcd-i2c"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "dht1", "type": "wokwi-dht22", "label": "DHT22 Sensor" },
+    { "id": "oled1", "type": "wokwi-ssd1306", "label": "SSD1306 128×64 OLED (0x3C)" }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "oled1", "type": "wokwi-ssd1306", "top": 8, "left": 320, "attrs": {} },
+      { "id": "dht1", "type": "wokwi-dht22", "top": 170, "left": 350, "attrs": {} }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "`Adafruit_SSD1306` allocates a 1024-byte monochrome framebuffer in Arduino Uno's 2048 bytes of SRAM. Calls like `clearDisplay()` and `print()` edit RAM only — nothing appears on the OLED glass until `display.display()` streams all 1024 bytes over I2C (`0x3C`) to `DATA` (A4) and `CLK` (A5).",
+    "formula": "Framebuffer bytes = (128 × 64 pixels) / 8 bits per byte = 1024 bytes",
+    "terms": [
+      { "term": "Framebuffer + display()", "definition": "In-RAM canvas flushed over I2C once per frame." },
+      { "term": "DATA (A4) / CLK (A5)", "definition": "OLED I2C labels matching Uno SDA (A4) and SCL (A5)." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Why does an SSD1306 OLED stay completely black if your code calls `display.print(...)` every 2 seconds without calling `display.display()`?",
+    "choices": [
+      "Graphics write only to the local RAM buffer until `display.display()` transfers them to screen",
+      "The DHT22 blocks I2C communication unless `display()` resets it",
+      "SSD1306 needs 12 V instead of 5 V"
+    ],
+    "correctIndex": 0,
+    "explanation": "Adafruit_GFX renders into RAM first to prevent flicker; `display.display()` pushes the buffer over I2C."
+  },
+  "calculate": {
+    "question": "How many bytes of RAM does a 128×64 monochrome (1-bit-per-pixel) OLED framebuffer consume out of the Uno's 2048 bytes?",
+    "answer": 1024,
+    "unit": "bytes",
+    "tolerance": 0,
+    "working": "Total pixels = 128 × 64 = 8192 pixels. At 8 pixels per byte: 8192 / 8 = 1024 bytes (half of Uno SRAM)."
+  },
+  "wiringSteps": [
+    { "from": "dht1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click DHT22 VCC", "toPrompt": "Click Uno 5V", "why": "Powers DHT22 sensor." },
+    { "from": "dht1:SDA", "to": "uno:2", "color": "green", "fromPrompt": "Click DHT22 SDA", "toPrompt": "Click Uno D2", "why": "Connects DHT22 single-wire output to D2." },
+    { "from": "dht1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click DHT22 GND", "toPrompt": "Click Uno GND.1", "why": "Grounds DHT22." },
+    { "from": "oled1:VIN", "to": "uno:5V", "color": "red", "fromPrompt": "Click OLED VIN", "toPrompt": "Click Uno 5V", "why": "Powers SSD1306 OLED module." },
+    { "from": "oled1:GND", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click OLED GND", "toPrompt": "Click Uno GND.2", "why": "Grounds SSD1306 OLED." },
+    { "from": "oled1:DATA", "to": "uno:A4", "color": "blue", "fromPrompt": "Click OLED DATA (SDA)", "toPrompt": "Click Uno A4", "why": "Connects I2C data line." },
+    { "from": "oled1:CLK", "to": "uno:A5", "color": "yellow", "fromPrompt": "Click OLED CLK (SCL)", "toPrompt": "Click Uno A5", "why": "Connects I2C clock line." }
+  ],
+  "starterCode": "#include <Wire.h>\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\n#include <DHT.h>\nAdafruit_SSD1306 display(128, 64, &Wire, -1);\nDHT dht(2, DHT22);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { Serial.println(F(\"OLED missing\")); for (;;) {} }\n}\n\nvoid loop() {\n  delay(2000);\n  float t = dht.readTemperature(), h = dht.readHumidity();\n  // TODO: clearDisplay(), setTextSize(2), print temperature & humidity, then push buffer with display()\n}\n",
+  "solutionCode": "#include <Wire.h>\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\n#include <DHT.h>\nAdafruit_SSD1306 display(128, 64, &Wire, -1);\nDHT dht(2, DHT22);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { Serial.println(F(\"OLED missing\")); for (;;) {} }\n}\n\nvoid loop() {\n  delay(2000);\n  float t = dht.readTemperature(), h = dht.readHumidity();\n  display.clearDisplay();\n  display.setTextSize(2); display.setTextColor(SSD1306_WHITE); display.setCursor(0, 0);\n  display.print(t, 1); display.println(F(\" C\"));\n  display.print(h, 1); display.println(F(\" %\"));\n  display.display();\n}\n",
+  "faultCode": "#include <Wire.h>\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\n#include <DHT.h>\nAdafruit_SSD1306 display(128, 64, &Wire, -1);\nDHT dht(2, DHT22);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { Serial.println(F(\"OLED missing\")); for (;;) {} }\n}\n\nvoid loop() {\n  delay(2000);\n  float t = dht.readTemperature(), h = dht.readHumidity();\n  display.clearDisplay();\n  display.setTextSize(2); display.setTextColor(SSD1306_WHITE); display.setCursor(0, 0);\n  display.print(t, 1); display.println(F(\" C\"));\n  display.print(h, 1); display.println(F(\" %\"));\n}\n",
+  "measure": {
+    "probePoints": ["oled1:DATA", "oled1:CLK", "dht1:SDA"],
+    "expectedReadings": [{ "metric": "oled_lit_pixels", "min": 40, "max": 8192 }],
+    "prompt": "Verify the SSD1306 OLED renders live temperature and humidity updates from the DHT22 sliders."
+  },
+  "explain": {
+    "prompt": "Why does omitting `display.display()` leave pixels empty even after `display.println(...)` executes?",
+    "keyConcepts": ["drawing mutates RAM buffer only", "I2C push happens inside display.display()"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "oled1", "type": "wokwi-ssd1306", "top": 8, "left": 320, "attrs": {} },
+      { "id": "dht1", "type": "wokwi-dht22", "top": 170, "left": 350, "attrs": {} }
+    ],
+    "connections": [
+      ["dht1:VCC", "uno:5V", "red", []], ["dht1:SDA", "uno:2", "green", []], ["dht1:GND", "uno:GND.1", "black", []],
+      ["oled1:VIN", "uno:5V", "red", []], ["oled1:GND", "uno:GND.2", "black", []],
+      ["oled1:DATA", "uno:A4", "blue", []], ["oled1:CLK", "uno:A5", "yellow", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Draw a filled rectangular humidity bar along the bottom (`display.fillRect(0, 52, map((int)h, 0, 100, 0, 128), 10, SSD1306_WHITE)`) before calling `display.display()`.",
+    "acceptanceRules": ["Renders text + proportional humidity bar cleanly"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Look at what happens at the end of `loop()` right after printing temperature and humidity.",
+    "Drawing commands write into a local 1024-byte memory buffer first and need an explicit push.",
+    "Add `display.display();` at the end of `loop()`. Practice: add `display.fillRect(...)` bar along y = 52."
+  ],
+  "commonMistakes": ["Forgetting display.display()", "Omitting F() macro and running low on Uno SRAM"],
+  "leftPane": {
+    "questionPrompt": "Connect DHT22 (D2) and SSD1306 OLED (0x3C on A4/A5) to build a live graphical weather station.",
+    "terminalCards": [
+      { "partType": "wokwi-ssd1306", "title": "SSD1306 OLED (VIN, GND, DATA, CLK)", "physicalRule": "VIN->5V, GND->GND, DATA->A4, CLK->A5 (address 0x3C). Must call display.display() to push 1024-byte RAM buffer.", "pins": ["VIN", "GND", "DATA", "CLK"] }
+    ],
+    "steps": {
+      "theory": { "summary": "OLED buffers 128×64 monochrome pixels in 1024 bytes of RAM; display.display() pushes to I2C.", "formula": "128 × 64 / 8 = 1024 bytes" },
+      "calculate": { "prompt": "Framebuffer memory (bytes) for 128×64 monochrome OLED?", "expectedValue": 1024, "unit": "bytes", "tolerance": 0 },
+      "build": { "instructions": ["Wire DHT22 to D2 and OLED VIN/GND/DATA/CLK to 5V/GND.2/A4/A5.", "Print C & % text and call display.display()."] },
+      "measure": { "probePoints": ["oled1:DATA", "oled1:CLK"], "expectedReadings": [{ "metric": "oled_lit_pixels", "min": 40, "max": 8192 }] },
+      "explain": { "prompt": "Why does omitting display.display() keep the screen blank?", "keyConcepts": ["RAM buffer never flushed over I2C"] },
+      "fixFault": { "faultDescription": "display.display() is missing at the end of loop(), so text stays trapped in RAM.", "expectedDiagnosis": "Add display.display(); after drawing." },
+      "challenge": { "prompt": "Draw a horizontal humidity bar at the bottom of the OLED.", "acceptanceRules": ["fillRect proportional to humidity"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Look at what happens at the end of `loop()` right after printing temperature and humidity.",
+      "Drawing commands write into a local 1024-byte memory buffer first and need an explicit push.",
+      "Add `display.display();` at the end of `loop()`. Practice: add `display.fillRect(...)` bar along y = 52."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Missing display.display()"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-dht22", "wokwi-ssd1306"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "oled1", "type": "wokwi-ssd1306", "top": 8, "left": 320, "attrs": {} },
+          { "id": "dht1", "type": "wokwi-dht22", "top": 170, "left": 350, "attrs": {} }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["dht1:VCC", "uno:5V", "red", []], ["dht1:SDA", "uno:2", "green", []], ["dht1:GND", "uno:GND.1", "black", []],
+        ["oled1:VIN", "uno:5V", "red", []], ["oled1:GND", "uno:GND.2", "black", []],
+        ["oled1:DATA", "uno:A4", "blue", []], ["oled1:CLK", "uno:A5", "yellow", []]
+      ],
+      "wiringSteps": [
+        { "from": "dht1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click DHT22 VCC", "toPrompt": "Click Uno 5V", "why": "Powers DHT22 sensor." },
+        { "from": "dht1:SDA", "to": "uno:2", "color": "green", "fromPrompt": "Click DHT22 SDA", "toPrompt": "Click Uno D2", "why": "Connects DHT22 single-wire output to D2." },
+        { "from": "dht1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click DHT22 GND", "toPrompt": "Click Uno GND.1", "why": "Grounds DHT22." },
+        { "from": "oled1:VIN", "to": "uno:5V", "color": "red", "fromPrompt": "Click OLED VIN", "toPrompt": "Click Uno 5V", "why": "Powers SSD1306 OLED module." },
+        { "from": "oled1:GND", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click OLED GND", "toPrompt": "Click Uno GND.2", "why": "Grounds SSD1306 OLED." },
+        { "from": "oled1:DATA", "to": "uno:A4", "color": "blue", "fromPrompt": "Click OLED DATA (SDA)", "toPrompt": "Click Uno A4", "why": "Connects I2C data line." },
+        { "from": "oled1:CLK", "to": "uno:A5", "color": "yellow", "fromPrompt": "Click OLED CLK (SCL)", "toPrompt": "Click Uno A5", "why": "Connects I2C clock line." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "oled1", "type": "wokwi-ssd1306", "top": 8, "left": 320, "attrs": {} },
+          { "id": "dht1", "type": "wokwi-dht22", "top": 170, "left": 350, "attrs": {} }
+        ],
+        "connections": [
+          ["dht1:VCC", "uno:5V", "red", []], ["dht1:SDA", "uno:2", "green", []], ["dht1:GND", "uno:GND.1", "black", []],
+          ["oled1:VIN", "uno:5V", "red", []], ["oled1:GND", "uno:GND.2", "black", []],
+          ["oled1:DATA", "uno:A4", "blue", []], ["oled1:CLK", "uno:A5", "yellow", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "#include <Wire.h>\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\n#include <DHT.h>\nAdafruit_SSD1306 display(128, 64, &Wire, -1);\nDHT dht(2, DHT22);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { Serial.println(F(\"OLED missing\")); for (;;) {} }\n}\n\nvoid loop() {\n  delay(2000);\n  float t = dht.readTemperature(), h = dht.readHumidity();\n  // TODO: clearDisplay(), setTextSize(2), print temperature & humidity, then push buffer with display()\n}\n",
+          "solutionCode": "#include <Wire.h>\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\n#include <DHT.h>\nAdafruit_SSD1306 display(128, 64, &Wire, -1);\nDHT dht(2, DHT22);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { Serial.println(F(\"OLED missing\")); for (;;) {} }\n}\n\nvoid loop() {\n  delay(2000);\n  float t = dht.readTemperature(), h = dht.readHumidity();\n  display.clearDisplay();\n  display.setTextSize(2); display.setTextColor(SSD1306_WHITE); display.setCursor(0, 0);\n  display.print(t, 1); display.println(F(\" C\"));\n  display.print(h, 1); display.println(F(\" %\"));\n  display.display();\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "uno", "pin": "2", "state": "INPUT" }, { "partId": "uno", "pin": "A4", "state": "I2C" }, { "partId": "uno", "pin": "A5", "state": "I2C" }]
+  }
+}

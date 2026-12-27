@@ -1,0 +1,200 @@
+{
+  "id": "m2-l2-debounced-toggle",
+  "wave": 1,
+  "module": 2,
+  "order": 2,
+  "title": "Edge Detection & Switch Debounce",
+  "level": "beginner",
+  "estimatedMinutes": 25,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Track edge transitions (`now != last`) and ignore < 20 ms mechanical contact chatter using `millis()`.",
+    "Toggle an LED cleanly once per physical press without blocking CPU execution.",
+    "Verify 20 consecutive bouncy button presses produce exactly 20 clean state toggles."
+  ],
+  "prerequisites": ["m2-l1-button-pullup"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "bb", "type": "wokwi-breadboard-half", "label": "Half Breadboard" },
+    { "id": "btn1", "type": "wokwi-pushbutton", "label": "Pushbutton (5ms Bounce)", "attrs": { "bounce": "1" } },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "Red LED", "attrs": { "color": "red" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 16, "attrs": {} },
+      { "id": "btn1", "type": "wokwi-pushbutton", "top": 55, "left": 300, "attrs": { "bounce": "1" } },
+      { "id": "r1", "type": "wokwi-resistor", "top": 140, "left": 300, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 125, "left": 415, "attrs": { "color": "red" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "Real metal switch contacts spring and chatter for ~5 ms when closed, making one finger press look like 3–5 rapid pulses to a 16 MHz CPU. Recording `changedAt = millis()` whenever the pin changes and accepting a new `stable` state only after 20 ms of calm filters out every bounce.",
+    "formula": "t_event = t_start + Δt; stable when (millis() - changedAt) > 20",
+    "terms": [
+      { "term": "Contact bounce", "definition": "Short 1–10 ms bursts of HIGH/LOW chatter when mechanical metal blades collide." },
+      { "term": "Edge detection", "definition": "Acting only when stable state shifts from HIGH to LOW (falling edge)." },
+      { "term": "millis()", "definition": "Non-blocking millisecond clock since reset used for elapsed-time checks." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Why does comparing `millis() - changedAt > 20` stop contact bounce from toggling an LED multiple times per click?",
+    "choices": [
+      "It waits until mechanical chatter settles for 20 ms before updating `stable`",
+      "It slows down the Arduino CPU clock to 50 Hz",
+      "It turns off the LED permanently after 20 presses"
+    ],
+    "correctIndex": 0,
+    "explanation": "Bouncing transitions reset `changedAt`, so only a signal that stays steady past 20 ms counts as a real press."
+  },
+  "calculate": {
+    "question": "If an event begins at t = 4000 ms and lasts 1500 ms, at what timestamp t (in ms) does it finish?",
+    "answer": 5500,
+    "unit": "ms",
+    "tolerance": 10,
+    "working": "Subtract/add elapsed timestamps cleanly: 4000 ms + 1500 ms = 5500 ms (the basis of `millis() - start >= 1500`)."
+  },
+  "wiringSteps": [
+    { "from": "uno:2", "to": "btn1:1.l", "color": "blue", "fromPrompt": "Click Uno D2", "toPrompt": "Click Pushbutton 1.l", "why": "Reads raw noisy switch contacts on D2." },
+    { "from": "btn1:2.r", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Pushbutton 2.r", "toPrompt": "Click Uno GND.1", "why": "Connects switch return to GND." },
+    { "from": "uno:8", "to": "r1:1", "color": "green", "fromPrompt": "Click Uno D8", "toPrompt": "Click r1:1", "why": "Drives toggled LED output." },
+    { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (+)", "why": "Series resistor limits current." },
+    { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LED Cathode (−)", "toPrompt": "Click Uno GND.1", "why": "Returns LED current to GND." }
+  ],
+  "starterCode": "bool led = false, stable = HIGH, last = HIGH;\nunsigned long changedAt = 0;\n\nvoid setup() {\n  pinMode(2, INPUT_PULLUP);\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  // TODO: track edge changes, debounce 20 ms via millis(), toggle led on falling edge\n}\n",
+  "solutionCode": "bool led = false, stable = HIGH, last = HIGH;\nunsigned long changedAt = 0;\n\nvoid setup() {\n  pinMode(2, INPUT_PULLUP);\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  bool now = digitalRead(2);\n  if (now != last) { changedAt = millis(); last = now; }\n  if (millis() - changedAt > 20 && now != stable) {\n    stable = now;\n    if (stable == LOW) { led = !led; digitalWrite(8, led); }\n  }\n}\n",
+  "faultCode": "bool led = false, last = HIGH;\n\nvoid setup() {\n  pinMode(2, INPUT_PULLUP);\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  bool now = digitalRead(2);\n  if (now == LOW && last == HIGH) {\n    led = !led;\n    digitalWrite(8, led);\n  }\n  last = now;\n}\n",
+  "measure": {
+    "probePoints": ["uno:8", "uno:2"],
+    "expectedReadings": [{ "metric": "toggles_per_20_presses", "min": 20, "max": 20 }],
+    "prompt": "Press and release the bouncy button on canvas: each press toggles D8 exactly once cleanly."
+  },
+  "explain": {
+    "prompt": "Why can `digitalRead(2)` flip `led` 2–4 times on a single physical click when debounce filtering is removed?",
+    "keyConcepts": ["metal contacts bounce for ~5 ms", "loop() runs thousands of times per millisecond", "millis() timer enforces steady state"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 16, "attrs": {} },
+      { "id": "btn1", "type": "wokwi-pushbutton", "top": 55, "left": 300, "attrs": { "bounce": "1" } },
+      { "id": "r1", "type": "wokwi-resistor", "top": 140, "left": 300, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 125, "left": 415, "attrs": { "color": "red" } }
+    ],
+    "connections": [
+      ["uno:2", "btn1:1.l", "blue", []],
+      ["btn1:2.r", "uno:GND.1", "black", []],
+      ["uno:8", "r1:1", "green", []],
+      ["r1:2", "led1:A", "green", []],
+      ["led1:C", "uno:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Add a long-press reset: holding the button down for at least 1000 ms forces the LED OFF even if it was just toggled ON.",
+    "acceptanceRules": ["Short bouncy clicks toggle LED reliably", "Holding >= 1000 ms turns LED OFF"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Look where `stable` / `last` state updates in `loop()` and whether time elapsed since `changedAt` is checked.",
+    "Switch contacts bounce mechanically for ~5 ms; require 20 ms without transitions before acting.",
+    "Save `changedAt = millis()` on every change and update `stable` only when `millis() - changedAt > 20`. Practice: check `millis() - pressedAt >= 1000` while `stable == LOW` to turn OFF."
+  ],
+  "commonMistakes": ["Missing debounce check on raw edge", "Using blocking delay(500) that misses short presses"],
+  "leftPane": {
+    "questionPrompt": "Read a noisy 5 ms-bouncing pushbutton on D2 and toggle LED D8 exactly once per press using millis() debouncing.",
+    "terminalCards": [
+      { "partType": "wokwi-pushbutton", "title": "Bouncing Pushbutton", "physicalRule": "Mechanical contacts chatter ~5 ms on closure/release.", "pins": ["1.l", "1.r", "2.l", "2.r"] }
+    ],
+    "steps": {
+      "theory": { "summary": "Track transitions and wait > 20 ms via millis() before accepting a falling edge.", "formula": "millis() - changedAt > 20" },
+      "calculate": { "prompt": "Time when a 1500 ms interval starting at t = 4000 ms finishes?", "expectedValue": 5500, "unit": "ms", "tolerance": 10 },
+      "build": { "instructions": ["Wire D2 -> btn1:1.l, btn1:2.r -> GND.1, D8 -> r1 -> led1 -> GND.1.", "Implement non-blocking 20 ms debounce toggle."] },
+      "measure": { "probePoints": ["uno:8", "uno:2"], "expectedReadings": [{ "metric": "toggles_per_20_presses", "min": 20, "max": 20 }] },
+      "explain": { "prompt": "Why does raw edge detection over-count bouncy presses?", "keyConcepts": ["chatter pulses", "microcontroller polls faster than 5 ms"] },
+      "fixFault": { "faultDescription": "No debounce wait in code, so one 5 ms-bouncy press flips the LED unpredictably.", "expectedDiagnosis": "Add 20 ms `millis()` stability timer before toggling." },
+      "challenge": { "prompt": "Make a 1000 ms long press turn the LED OFF.", "acceptanceRules": ["Long press >= 1000 ms forces LOW"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Look where `stable` / `last` state updates in `loop()` and whether time elapsed since `changedAt` is checked.",
+      "Switch contacts bounce mechanically for ~5 ms; require 20 ms without transitions before acting.",
+      "Save `changedAt = millis()` on every change and update `stable` only when `millis() - changedAt > 20`. Practice: check `millis() - pressedAt >= 1000` while `stable == LOW` to turn OFF."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["No debounce filter", "Checking HIGH instead of LOW"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-breadboard-half", "wokwi-pushbutton", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 16, "attrs": {} },
+          { "id": "btn1", "type": "wokwi-pushbutton", "top": 55, "left": 300, "attrs": { "bounce": "1" } },
+          { "id": "r1", "type": "wokwi-resistor", "top": 140, "left": 300, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 125, "left": 415, "attrs": { "color": "red" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["uno:2", "btn1:1.l", "blue", []],
+        ["btn1:2.r", "uno:GND.1", "black", []],
+        ["uno:8", "r1:1", "green", []],
+        ["r1:2", "led1:A", "green", []],
+        ["led1:C", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "uno:2", "to": "btn1:1.l", "color": "blue", "fromPrompt": "Click Uno D2", "toPrompt": "Click Pushbutton 1.l", "why": "Reads raw noisy switch contacts on D2." },
+        { "from": "btn1:2.r", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Pushbutton 2.r", "toPrompt": "Click Uno GND.1", "why": "Connects switch return to GND." },
+        { "from": "uno:8", "to": "r1:1", "color": "green", "fromPrompt": "Click Uno D8", "toPrompt": "Click r1:1", "why": "Drives toggled LED output." },
+        { "from": "r1:2", "to": "led1:A", "color": "green", "fromPrompt": "Click r1:2", "toPrompt": "Click LED Anode (+)", "why": "Series resistor limits current." },
+        { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LED Cathode (−)", "toPrompt": "Click Uno GND.1", "why": "Returns LED current to GND." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "bb", "type": "wokwi-breadboard-half", "top": 240, "left": 16, "attrs": {} },
+          { "id": "btn1", "type": "wokwi-pushbutton", "top": 55, "left": 300, "attrs": { "bounce": "1" } },
+          { "id": "r1", "type": "wokwi-resistor", "top": 140, "left": 300, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 125, "left": 415, "attrs": { "color": "red" } }
+        ],
+        "connections": [
+          ["uno:2", "btn1:1.l", "blue", []],
+          ["btn1:2.r", "uno:GND.1", "black", []],
+          ["uno:8", "r1:1", "green", []],
+          ["r1:2", "led1:A", "green", []],
+          ["led1:C", "uno:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "bool led = false, stable = HIGH, last = HIGH;\nunsigned long changedAt = 0;\n\nvoid setup() {\n  pinMode(2, INPUT_PULLUP);\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  // TODO: track edge changes, debounce 20 ms via millis(), toggle led on falling edge\n}\n",
+          "solutionCode": "bool led = false, stable = HIGH, last = HIGH;\nunsigned long changedAt = 0;\n\nvoid setup() {\n  pinMode(2, INPUT_PULLUP);\n  pinMode(8, OUTPUT);\n}\n\nvoid loop() {\n  bool now = digitalRead(2);\n  if (now != last) { changedAt = millis(); last = now; }\n  if (millis() - changedAt > 20 && now != stable) {\n    stable = now;\n    if (stable == LOW) { led = !led; digitalWrite(8, led); }\n  }\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "uno", "pin": "2", "state": "INPUT_PULLUP" }, { "partId": "uno", "pin": "8", "state": "OUTPUT" }]
+  }
+}

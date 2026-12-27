@@ -1,0 +1,184 @@
+{
+  "id": "m7-l1-port-registers",
+  "wave": 2,
+  "module": 7,
+  "order": 1,
+  "title": "Port Registers: DDRB, PORTB & PINB",
+  "level": "advanced",
+  "estimatedMinutes": 20,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["bare-metal-c", "arduino-cpp"],
+  "objectives": [
+    "Control Uno D13 (ATmega328P PB5) directly via `DDRB`, `PORTB`, and `PINB` without `pinMode()` or `digitalWrite()`.",
+    "Use non-destructive bitwise read-modify-write (`|=`, `^=`, `&= ~`) so sibling pins on Port B stay undisturbed."
+  ],
+  "prerequisites": ["m6-l3-gas-alarm-relay"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno (ATmega328P)" },
+    { "id": "r1", "type": "wokwi-resistor", "label": "220 Ω Resistor", "attrs": { "value": "220" } },
+    { "id": "led1", "type": "wokwi-led", "label": "D13 LED (PB5)", "attrs": { "color": "red" } }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 290, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 100, "left": 350, "attrs": { "color": "red" } }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "Arduino's `digitalWrite()` executes dozens of lookup instructions (~3.5 µs). Writing directly to ATmega328P Port B memory registers switches D8–D13 (bits PB0–PB5) in 1–2 CPU cycles: `DDRB` sets pin direction (1 = output), `PORTB` sets output level, and writing a `1` bit to `PINB` toggles that output pin in hardware.",
+    "formula": "PB5 bit mask = (1 << 5) = 0b00100000 = 32  |  Non-destructive toggle: PORTB ^= (1 << 5);",
+    "terms": [
+      { "term": "DDRB (Data Direction Register B)", "definition": "Bit = 1 configures the Port B pin as OUTPUT; Bit = 0 is INPUT." },
+      { "term": "PORTB (Port B Output Register)", "definition": "Drives pins HIGH (1) or LOW (0) when configured as outputs." },
+      { "term": "PINB (Port B Input / Toggle)", "definition": "Reads physical pin levels, and writing 1 to a bit toggles that PORTB output bit." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "Why does writing `PORTB = (1 << 5);` create a subtle bug if another LED is held HIGH on D12 (PB4)?",
+    "choices": [
+      "The `=` assignment overwrites bits 0–4 with zeros, turning D12 OFF",
+      "Port B only supports one pin at a time in hardware",
+      "`(1 << 5)` shifts into Port D instead of Port B"
+    ],
+    "correctIndex": 0,
+    "explanation": "`PORTB = (1 << 5)` sets bit 5 and zeroes bits 0–4 and 6–7. Read-modify-write operators (`|=`, `^=`) preserve the other bits."
+  },
+  "calculate": {
+    "question": "What decimal value does the bit-shift mask `(1 << 5)` equal for targeting PB5 (D13)?",
+    "answer": 32,
+    "unit": "",
+    "tolerance": 0,
+    "working": "2^5 = 32 (binary 00100000, hex 0x20)."
+  },
+  "wiringSteps": [
+    { "from": "uno:13", "to": "r1:1", "color": "red", "fromPrompt": "Click Uno D13 (Port B bit PB5)", "toPrompt": "Click 220 Ω resistor lead 1", "why": "D13 maps directly to bit 5 of DDRB/PORTB/PINB." },
+    { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click red LED Anode (+)", "why": "Limits LED current below 20 mA." },
+    { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LED Cathode (-)", "toPrompt": "Click Uno GND.1", "why": "Completes circuit to ground." }
+  ],
+  "starterCode": "#include <util/delay.h>\n\nint main() {\n  // TODO: configure PB5 (D13) as output using DDRB and bit shift\n  while (1) {\n    // TODO: toggle PORTB bit 5 and delay 500 ms\n  }\n}\n",
+  "solutionCode": "#include <util/delay.h>\n\nint main() {\n  DDRB |= (1 << 5);\n  while (1) {\n    PORTB ^= (1 << 5);\n    _delay_ms(500);\n  }\n}\n",
+  "faultCode": "#include <util/delay.h>\n\nint main() {\n  DDRB |= (1 << 4) | (1 << 5);\n  PORTB |= (1 << 4);\n  while (1) {\n    PORTB = (1 << 5);\n    _delay_ms(500);\n  }\n}\n",
+  "measure": {
+    "probePoints": ["uno:13", "uno:GND.1"],
+    "expectedReadings": [{ "metric": "d13_period_ms", "min": 950, "max": 1050 }],
+    "prompt": "Run firmware and verify D13 blinks at 500 ms ON / 500 ms OFF with zero `pinMode()` or `digitalWrite()` calls."
+  },
+  "explain": {
+    "prompt": "Why does `DDRB |= (1 << 5)` leave PB0–PB4 unchanged while setting PB5 to OUTPUT?",
+    "keyConcepts": ["bitwise OR with 0 preserves existing bits", "assignment without |= zeroes sibling bits"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 290, "attrs": { "value": "220" } },
+      { "id": "led1", "type": "wokwi-led", "top": 100, "left": 350, "attrs": { "color": "red" } }
+    ],
+    "connections": [
+      ["uno:13", "r1:1", "red", []],
+      ["r1:2", "led1:A", "orange", []],
+      ["led1:C", "uno:GND.1", "black", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Toggle D13 using single-cycle AVR hardware toggle `PINB = (1 << 5);` instead of `PORTB ^= (1 << 5);` (keeping another pin on PB4 untouched).",
+    "acceptanceRules": ["Uses PINB = (1 << 5)", "No digitalWrite calls", "500 ms half-period"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Look at the assignment operator used on `PORTB` inside the loop.",
+    "`|=` and `^=` preserve other Port B bits; plain `=` overwrites the whole 8-bit register.",
+    "Replace `PORTB = (1 << 5);` with `PORTB ^= (1 << 5);`. Practice: rewrite using `PINB = (1 << 5);`."
+  ],
+  "commonMistakes": ["Using plain = instead of |= / ^= on shared registers", "Calling Arduino pinMode() or digitalWrite() instead of DDRB/PORTB"],
+  "leftPane": {
+    "questionPrompt": "Blink D13 (PB5) every 500 ms using direct AVR Port B registers (`DDRB`, `PORTB`, `PINB`) without Arduino wrappers.",
+    "terminalCards": [
+      { "partType": "wokwi-arduino-uno", "title": "Port B Bits (PB0–PB5)", "physicalRule": "D8=PB0 .. D12=PB4, D13=PB5. DDRB sets output, PORTB drives value, PINB writes toggle bit.", "pins": ["13", "12", "GND.1"] }
+    ],
+    "steps": {
+      "theory": { "summary": "Direct AVR port registers manipulate bits PB0–PB5 (D8–D13) in 1–2 clock cycles.", "formula": "1 << 5 = 32 (0x20)" },
+      "calculate": { "prompt": "Decimal value of (1 << 5)?", "expectedValue": 32, "unit": "", "tolerance": 0 },
+      "build": { "instructions": ["Wire D13 -> R220 -> LED -> GND.1.", "Use DDRB |= (1 << 5) and PORTB ^= (1 << 5) in bare-metal C."] },
+      "measure": { "probePoints": ["uno:13", "uno:GND.1"], "expectedReadings": [{ "metric": "d13_period_ms", "min": 950, "max": 1050 }] },
+      "explain": { "prompt": "Why does |= preserve other Port B pins?", "keyConcepts": ["OR with zero bit preserves value"] },
+      "fixFault": { "faultDescription": "PORTB = (1 << 5) overwrites bit 4 (D12), turning off a sibling LED held HIGH on D12.", "expectedDiagnosis": "Use PORTB ^= (1 << 5) or |= / &=~ so D12 stays untouched." },
+      "challenge": { "prompt": "Toggle PB5 using PINB hardware toggle register (`PINB = (1 << 5);`).", "acceptanceRules": ["Uses PINB", "500 ms blink"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Look at the assignment operator used on `PORTB` inside the loop.",
+      "`|=` and `^=` preserve other Port B bits; plain `=` overwrites the whole 8-bit register.",
+      "Replace `PORTB = (1 << 5);` with `PORTB ^= (1 << 5);`. Practice: rewrite using `PINB = (1 << 5);`."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Plain = wipes PB4"] }
+  },
+  "rightPane": {
+    "defaultMode": "code",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-resistor", "wokwi-led"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 290, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 100, "left": 350, "attrs": { "color": "red" } }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["uno:13", "r1:1", "red", []],
+        ["r1:2", "led1:A", "orange", []],
+        ["led1:C", "uno:GND.1", "black", []]
+      ],
+      "wiringSteps": [
+        { "from": "uno:13", "to": "r1:1", "color": "red", "fromPrompt": "Click Uno D13 (Port B bit PB5)", "toPrompt": "Click 220 Ω resistor lead 1", "why": "D13 maps directly to bit 5 of DDRB/PORTB/PINB." },
+        { "from": "r1:2", "to": "led1:A", "color": "orange", "fromPrompt": "Click r1:2", "toPrompt": "Click red LED Anode (+)", "why": "Limits LED current below 20 mA." },
+        { "from": "led1:C", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click LED Cathode (-)", "toPrompt": "Click Uno GND.1", "why": "Completes circuit to ground." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "r1", "type": "wokwi-resistor", "top": 40, "left": 290, "attrs": { "value": "220" } },
+          { "id": "led1", "type": "wokwi-led", "top": 100, "left": 350, "attrs": { "color": "red" } }
+        ],
+        "connections": [
+          ["uno:13", "r1:1", "red", []],
+          ["r1:2", "led1:A", "orange", []],
+          ["led1:C", "uno:GND.1", "black", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "bare-metal-c",
+      "variants": {
+        "bare-metal-c": {
+          "filename": "main.c",
+          "starterCode": "#include <util/delay.h>\n\nint main() {\n  // TODO: configure PB5 (D13) as output using DDRB and bit shift\n  while (1) {\n    // TODO: toggle PORTB bit 5 and delay 500 ms\n  }\n}\n",
+          "solutionCode": "#include <util/delay.h>\n\nint main() {\n  DDRB |= (1 << 5);\n  while (1) {\n    PORTB ^= (1 << 5);\n    _delay_ms(500);\n  }\n}\n"
+        },
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "#include <util/delay.h>\nint main() {\n  // TODO\n}\n",
+          "solutionCode": "#include <util/delay.h>\n\nint main() {\n  DDRB |= (1 << 5);\n  while (1) {\n    PORTB ^= (1 << 5);\n    _delay_ms(500);\n  }\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "uno", "pin": "13", "state": "PWM_OR_TOGGLE" }]
+  }
+}

@@ -1,0 +1,182 @@
+{
+  "id": "m4-l2-servo-dial",
+  "wave": 1,
+  "module": 4,
+  "order": 2,
+  "title": "Servo Angle & Pulse Width Control",
+  "level": "intermediate",
+  "estimatedMinutes": 20,
+  "board": "wokwi-arduino-uno",
+  "fqbn": "arduino:avr:uno",
+  "runtime": "avr8js",
+  "supportedLanguages": ["arduino-cpp"],
+  "objectives": [
+    "Attach the `Servo` library cleanly to D9 (`arm.attach(9)`) to generate 50 Hz servo control pulses (544–2400 µs).",
+    "Map potentiometer readings on A0 (`0–1023`) proportionally into shaft rotation (`0–180°`).",
+    "Note real hardware servos often need an external 5 V supply with common GND."
+  ],
+  "prerequisites": ["m4-l1-melody-buzzer"],
+  "parts": [
+    { "id": "uno", "type": "wokwi-arduino-uno", "label": "Arduino Uno" },
+    { "id": "servo1", "type": "wokwi-servo", "label": "SG90 Micro Servo" },
+    { "id": "pot1", "type": "wokwi-potentiometer", "label": "Control Dial" }
+  ],
+  "initialLayout": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "servo1", "type": "wokwi-servo", "top": 12, "left": 310, "attrs": {} },
+      { "id": "pot1", "type": "wokwi-potentiometer", "top": 165, "left": 330, "attrs": {} }
+    ],
+    "connections": []
+  },
+  "theory": {
+    "summary": "A hobby servo sets its shaft angle (`0–180°`) from the duration of a HIGH pulse repeating every 20 ms: ~544 µs reaches `0°`, ~1472 µs centers near `90°`, and ~2400 µs reaches `180°`. Calling `arm.attach(9)` binds Timer1 to D9 pulses; in real life, larger servos require their own 5 V supply sharing common GND.",
+    "formula": "angle = map(analogRead(A0), 0, 1023, 0, 180)",
+    "terms": [
+      { "term": "Pulse width (544–2400 µs)", "definition": "HIGH pulse length encoding target shaft angle within each 20 ms frame." },
+      { "term": "attach(pin)", "definition": "Binds a Servo object to an output pin so `write()` emits timed pulses." }
+    ]
+  },
+  "checkQuestion": {
+    "prompt": "What happens if your sketch calls `arm.write(90)` in `loop()` without first calling `arm.attach(9)` in `setup()`?",
+    "choices": [
+      "The servo stays motionless because no output pin was bound to the Servo timer",
+      "The servo rotates continuously at full speed",
+      "Pin D13 blinks 90 times"
+    ],
+    "correctIndex": 0,
+    "explanation": "Without `attach(9)`, the `Servo` object knows neither which GPIO pin to pulse nor to configure it as OUTPUT."
+  },
+  "calculate": {
+    "question": "If a potentiometer sits at its midpoint (50% / 2.5 V), approximately what angle in degrees should `map(analogRead(A0), 0, 1023, 0, 180)` command?",
+    "answer": 90,
+    "unit": "deg",
+    "tolerance": 3,
+    "working": "Mid-range 512 out of 1023 maps linearly to halfway across 0–180°, which is ~90°."
+  },
+  "wiringSteps": [
+    { "from": "servo1:V+", "to": "uno:5V", "color": "red", "fromPrompt": "Click Servo V+", "toPrompt": "Click Uno 5V", "why": "Powers the simulated servo motor." },
+    { "from": "servo1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Servo GND", "toPrompt": "Click Uno GND.1", "why": "Establishes shared ground reference for control pulses." },
+    { "from": "servo1:PWM", "to": "uno:9", "color": "orange", "fromPrompt": "Click Servo PWM", "toPrompt": "Click Uno D9", "why": "Carries 544–2400 µs control pulses from Timer1." },
+    { "from": "pot1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click Pot VCC", "toPrompt": "Click Uno 5V", "why": "Supplies 5 V across potentiometer." },
+    { "from": "pot1:GND", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click Pot GND", "toPrompt": "Click Uno GND.2", "why": "Grounds potentiometer low end." },
+    { "from": "pot1:SIG", "to": "uno:A0", "color": "blue", "fromPrompt": "Click Pot SIG", "toPrompt": "Click Uno A0", "why": "Reads dial voltage into ADC channel A0." }
+  ],
+  "starterCode": "#include <Servo.h>\nServo arm;\n\nvoid setup() {\n  // TODO: attach arm to pin 9\n}\n\nvoid loop() {\n  // TODO: map analogRead(A0) (0..1023) to 0..180 and write to arm, wait 20 ms\n}\n",
+  "solutionCode": "#include <Servo.h>\nServo arm;\n\nvoid setup() {\n  arm.attach(9);\n}\n\nvoid loop() {\n  arm.write(map(analogRead(A0), 0, 1023, 0, 180));\n  delay(20);\n}\n",
+  "faultCode": "#include <Servo.h>\nServo arm;\n\nvoid setup() {\n}\n\nvoid loop() {\n  arm.write(map(analogRead(A0), 0, 1023, 0, 180));\n  delay(20);\n}\n",
+  "measure": {
+    "probePoints": ["servo1:PWM", "pot1:SIG", "uno:GND.1"],
+    "expectedReadings": [{ "metric": "mid_pot_angle_deg", "min": 85, "max": 95 }],
+    "prompt": "Rotate the Pot slider between 0%, 50%, and 100% and verify the servo horn tracks 0° -> 90° -> 180°."
+  },
+  "explain": {
+    "prompt": "Why does missing `arm.attach(9)` leave the servo dead even when `arm.write(...)` runs every 20 ms?",
+    "keyConcepts": ["Servo object unattached to pin 9", "no 544-2400 us pulse emitted on D9"]
+  },
+  "faultDiagram": {
+    "version": 1,
+    "editor": "wokwi",
+    "parts": [
+      { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+      { "id": "servo1", "type": "wokwi-servo", "top": 12, "left": 310, "attrs": {} },
+      { "id": "pot1", "type": "wokwi-potentiometer", "top": 165, "left": 330, "attrs": {} }
+    ],
+    "connections": [
+      ["servo1:V+", "uno:5V", "red", []], ["servo1:GND", "uno:GND.1", "black", []], ["servo1:PWM", "uno:9", "orange", []],
+      ["pot1:VCC", "uno:5V", "red", []], ["pot1:GND", "uno:GND.2", "black", []], ["pot1:SIG", "uno:A0", "blue", []]
+    ]
+  },
+  "challenge": {
+    "prompt": "Write a smooth automatic sweep back and forth (`0° -> 180° -> 0°`) in 1° steps every 15 ms (note: real high-torque servos need a separate 5 V supply sharing common GND).",
+    "acceptanceRules": ["Sweeps cleanly across 0° and 180° endpoints smoothly"]
+  },
+  "hints": [
+    "What did you expect to happen, and what happened?",
+    "Inspect `setup()` to verify how `arm` knows which Arduino pin controls it.",
+    "A servo decodes 544–2400 µs pulse width emitted only after `attach(pin)` binds it.",
+    "Add `arm.attach(9);` inside `setup()`. Practice: sweep a `for` loop from 0 to 180 and back down with `delay(15)`."
+  ],
+  "commonMistakes": ["Forgetting arm.attach(9) in setup()", "Forgetting common GND when using external servo battery"],
+  "leftPane": {
+    "questionPrompt": "Connect an SG90 servo to D9 and pot to A0 so dial rotation controls shaft angle (0–180°).",
+    "terminalCards": [
+      { "partType": "wokwi-servo", "title": "SG90 Servo (V+, GND, PWM)", "physicalRule": "544–2400 µs HIGH pulses every 20 ms map to 0–180°. Separate power supplies must share GND.", "pins": ["V+", "GND", "PWM"] }
+    ],
+    "steps": {
+      "theory": { "summary": "Pulse width (544–2400 µs) encodes shaft angle after arm.attach(9).", "formula": "mid pot -> ~90 deg" },
+      "calculate": { "prompt": "Target angle (deg) when potentiometer sits at midpoint?", "expectedValue": 90, "unit": "deg", "tolerance": 3 },
+      "build": { "instructions": ["Wire servo V+/GND/PWM to 5V/GND.1/D9 and pot to 5V/GND.2/A0.", "Attach servo on D9 and map A0 to 0..180."] },
+      "measure": { "probePoints": ["servo1:PWM", "pot1:SIG"], "expectedReadings": [{ "metric": "mid_pot_angle_deg", "min": 85, "max": 95 }] },
+      "explain": { "prompt": "Why does omitted attach(9) produce zero motion?", "keyConcepts": ["pin unbound to Servo timer"] },
+      "fixFault": { "faultDescription": "arm.attach(9) is missing from setup(), so no PWM servo pulses leave D9.", "expectedDiagnosis": "Add arm.attach(9); inside setup()." },
+      "challenge": { "prompt": "Program a smooth 0° <-> 180° sweep in loop().", "acceptanceRules": ["Full smooth sweep"] }
+    },
+    "hints": [
+      "What did you expect to happen, and what happened?",
+      "Inspect `setup()` to verify how `arm` knows which Arduino pin controls it.",
+      "A servo decodes 544–2400 µs pulse width emitted only after `attach(pin)` binds it.",
+      "Add `arm.attach(9);` inside `setup()`. Practice: sweep a `for` loop from 0 to 180 and back down with `delay(15)`."
+    ],
+    "aiTutorContext": { "persona": "lab-assistant", "maxAutoHintLevel": 2, "commonMistakes": ["Missing arm.attach(9)"] }
+  },
+  "rightPane": {
+    "defaultMode": "canvas",
+    "toggleModes": ["canvas", "code"],
+    "canvas": {
+      "allowedParts": ["wokwi-arduino-uno", "wokwi-servo", "wokwi-potentiometer"],
+      "starterDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "servo1", "type": "wokwi-servo", "top": 12, "left": 310, "attrs": {} },
+          { "id": "pot1", "type": "wokwi-potentiometer", "top": 165, "left": 330, "attrs": {} }
+        ],
+        "connections": []
+      },
+      "targetConnections": [
+        ["servo1:V+", "uno:5V", "red", []], ["servo1:GND", "uno:GND.1", "black", []], ["servo1:PWM", "uno:9", "orange", []],
+        ["pot1:VCC", "uno:5V", "red", []], ["pot1:GND", "uno:GND.2", "black", []], ["pot1:SIG", "uno:A0", "blue", []]
+      ],
+      "wiringSteps": [
+        { "from": "servo1:V+", "to": "uno:5V", "color": "red", "fromPrompt": "Click Servo V+", "toPrompt": "Click Uno 5V", "why": "Powers the simulated servo motor." },
+        { "from": "servo1:GND", "to": "uno:GND.1", "color": "black", "fromPrompt": "Click Servo GND", "toPrompt": "Click Uno GND.1", "why": "Establishes shared ground reference for control pulses." },
+        { "from": "servo1:PWM", "to": "uno:9", "color": "orange", "fromPrompt": "Click Servo PWM", "toPrompt": "Click Uno D9", "why": "Carries 544–2400 µs control pulses from Timer1." },
+        { "from": "pot1:VCC", "to": "uno:5V", "color": "red", "fromPrompt": "Click Pot VCC", "toPrompt": "Click Uno 5V", "why": "Supplies 5 V across potentiometer." },
+        { "from": "pot1:GND", "to": "uno:GND.2", "color": "black", "fromPrompt": "Click Pot GND", "toPrompt": "Click Uno GND.2", "why": "Grounds potentiometer low end." },
+        { "from": "pot1:SIG", "to": "uno:A0", "color": "blue", "fromPrompt": "Click Pot SIG", "toPrompt": "Click Uno A0", "why": "Reads dial voltage into ADC channel A0." }
+      ],
+      "faultDiagram": {
+        "version": 1,
+        "editor": "wokwi",
+        "parts": [
+          { "id": "uno", "type": "wokwi-arduino-uno", "top": 0, "left": 0, "attrs": {} },
+          { "id": "servo1", "type": "wokwi-servo", "top": 12, "left": 310, "attrs": {} },
+          { "id": "pot1", "type": "wokwi-potentiometer", "top": 165, "left": 330, "attrs": {} }
+        ],
+        "connections": [
+          ["servo1:V+", "uno:5V", "red", []], ["servo1:GND", "uno:GND.1", "black", []], ["servo1:PWM", "uno:9", "orange", []],
+          ["pot1:VCC", "uno:5V", "red", []], ["pot1:GND", "uno:GND.2", "black", []], ["pot1:SIG", "uno:A0", "blue", []]
+        ]
+      }
+    },
+    "code": {
+      "defaultLanguage": "arduino-cpp",
+      "variants": {
+        "arduino-cpp": {
+          "filename": "sketch.ino",
+          "starterCode": "#include <Servo.h>\nServo arm;\n\nvoid setup() {\n  // TODO: attach arm to pin 9\n}\n\nvoid loop() {\n  // TODO: map analogRead(A0) (0..1023) to 0..180 and write to arm, wait 20 ms\n}\n",
+          "solutionCode": "#include <Servo.h>\nServo arm;\n\nvoid setup() {\n  arm.attach(9);\n}\n\nvoid loop() {\n  arm.write(map(analogRead(A0), 0, 1023, 0, 180));\n  delay(20);\n}\n"
+        }
+      }
+    }
+  },
+  "checkerRules": {
+    "requireCompleteCircuit": true,
+    "forbidDirectLedShort": true,
+    "expectedPinStates": [{ "partId": "uno", "pin": "9", "state": "OUTPUT" }, { "partId": "uno", "pin": "A0", "state": "ANALOG" }]
+  }
+}

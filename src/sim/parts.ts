@@ -3,7 +3,7 @@
  * Pin names match each Wokwi element's `pinInfo`, so wires drawn on the canvas
  * refer to the same names the engine uses.
  */
-import type { Part } from '../project/types';
+import type { Part, Wire } from '../project/types';
 
 /** An electrical element between this part's pins. */
 export type Element =
@@ -104,6 +104,39 @@ const resistor: PartDef = {
   pins: ['1', '2'],
   links: [],
   elements: ({ part }) => [{ kind: 'R', a: '1', b: '2', ohms: parseOhms(part.attrs.value, 220) }],
+};
+
+const capacitor: PartDef = {
+  type: 'capacitor',
+  pins: ['1', '2'],
+  links: [],
+  // Steady-state DC open circuit with a high leakage resistance to avoid singular matrices.
+  elements: () => [{ kind: 'R', a: '1', b: '2', ohms: 1e7 }],
+};
+
+const battery: PartDef = {
+  type: 'battery',
+  pins: ['+', '-'],
+  links: [],
+  elements: ({ part }) => {
+    const volts = numberAttr(part, 'voltage', 9);
+    return [
+      { kind: 'V', pin: '+', volts, ohms: 0.5, source: { kind: 'supply', name: 'Battery' } },
+      { kind: 'V', pin: '-', volts: 0, ohms: 0.5, source: { kind: 'supply', name: 'Battery GND' } },
+    ];
+  },
+};
+
+const relay: PartDef = {
+  type: 'relay',
+  pins: ['VCC', 'GND', 'IN', 'COM', 'NO', 'NC'],
+  links: [],
+  // Energizing the coil switches COM from NC (normally closed) to NO (normally open).
+  elements: ({ channel }) => [
+    load('VCC', 'GND', 150),
+    { kind: 'R', a: 'IN', b: 'GND', ohms: 100_000 },
+    closed('COM', channel('energized') > 0 ? 'NO' : 'NC'),
+  ],
 };
 
 const pushbutton: PartDef = {
@@ -333,6 +366,7 @@ const LCD_PINS = ['V0', 'RS', 'RW', 'E', 'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6
 
 /** Supply pins of the parts that only work when powered, and the least they run on. */
 export const POWER_PINS: Record<string, { vcc: string[]; gnd: string; volts: number }> = {
+  relay: { vcc: ['VCC'], gnd: 'GND', volts: 4.5 },
   'photoresistor-sensor': { vcc: ['VCC'], gnd: 'GND', volts: 3 },
   'gas-sensor': { vcc: ['VCC'], gnd: 'GND', volts: 3 },
   'flame-sensor': { vcc: ['VCC'], gnd: 'GND', volts: 3 },
@@ -346,13 +380,75 @@ export const POWER_PINS: Record<string, { vcc: string[]; gnd: string; volts: num
   ssd1306: { vcc: ['VIN', '3V3'], gnd: 'GND', volts: 3 },
   ds1307: { vcc: ['5V'], gnd: 'GND', volts: 4.5 },
   mpu6050: { vcc: ['VCC'], gnd: 'GND', volts: 3 },
+  'ir-recv': { vcc: ['VCC'], gnd: 'GND', volts: 3 },
+  hx711: { vcc: ['VCC'], gnd: 'GND', volts: 3 },
+  microsd: { vcc: ['VCC'], gnd: 'GND', volts: 3 },
+};
+
+const arduinoNano: PartDef = {
+  type: 'arduino-nano',
+  pins: [...UNO_IO, 'A6', 'A7', '3.3V', 'AREF', '5V', '5V.2', 'VIN', 'GND.1', 'GND.2', 'GND.3', 'RESET', 'RESET.2', 'RESET.3', '11.2', '12.2', '13.2'],
+  links: [['GND.1', 'GND.2', 'GND.3'], ['5V', '5V.2'], ['11', '11.2'], ['12', '12.2'], ['13', '13.2'], ['RESET', 'RESET.2', 'RESET.3']],
+  elements: uno.elements,
+};
+
+const MEGA_DIGITAL = Array.from({ length: 54 }, (_, i) => String(i));
+const MEGA_ANALOG = Array.from({ length: 16 }, (_, i) => `A${i}`);
+const arduinoMega: PartDef = {
+  type: 'arduino-mega',
+  pins: [...MEGA_DIGITAL, ...MEGA_ANALOG, '5V', '5V.1', '5V.2', '3.3V', 'VIN', 'GND.1', 'GND.2', 'GND.3', 'GND.4', 'GND.5', 'AREF', 'IOREF', 'RESET', 'SDA', 'SCL'],
+  links: [['GND.1', 'GND.2', 'GND.3', 'GND.4', 'GND.5'], ['5V', '5V.1', '5V.2', 'IOREF'], ['20', 'SDA'], ['21', 'SCL']],
+  elements: uno.elements,
+};
+
+const esp32: PartDef = {
+  type: 'esp32',
+  pins: [
+    'VIN', 'GND.2', 'D13', 'D12', 'D14', 'D27', 'D26', 'D25', 'D33', 'D32',
+    'D35', 'D34', 'VN', 'VP', 'EN', '3V3', 'GND.1', 'D15', 'D2', 'D4',
+    'RX2', 'TX2', 'D5', 'D18', 'D19', 'D21', 'RX0', 'TX0', 'D22', 'D23',
+  ],
+  links: [['GND.1', 'GND.2']],
+  elements: () => [
+    { kind: 'V', pin: '3V3', volts: 3.3, ohms: SUPPLY_OHMS, source: { kind: 'supply', name: '3V3' } },
+    { kind: 'V', pin: 'VIN', volts: 5, ohms: SUPPLY_OHMS, source: { kind: 'supply', name: 'VIN' } },
+    { kind: 'V', pin: 'GND.1', volts: 0, ohms: SUPPLY_OHMS, source: { kind: 'supply', name: 'GND' } },
+  ],
+};
+
+const irRecv: PartDef = {
+  type: 'ir-recv',
+  pins: ['GND', 'VCC', 'DAT'],
+  links: [],
+  elements: ({ input }) => [
+    load(),
+    { kind: 'R', a: 'DAT', b: input ? 'GND' : 'VCC', ohms: input ? 50 : 470 },
+  ],
+};
+
+const irRemote: PartDef = {
+  type: 'ir-remote',
+  pins: [],
+  links: [],
+  elements: () => [],
+};
+
+const stepperMotor: PartDef = {
+  type: 'stepper-motor',
+  pins: ['A-', 'A+', 'B+', 'B-'],
+  links: [],
+  elements: () => [
+    { kind: 'R', a: 'A+', b: 'A-', ohms: 30 },
+    { kind: 'R', a: 'B+', b: 'B-', ohms: 30 },
+  ],
 };
 
 const DEFS: PartDef[] = [
-  uno,
+  uno, arduinoNano, arduinoMega, esp32,
   led('led'), led('led-green'), led('led-blue'), led('led-yellow'),
-  resistor, pushbutton, potentiometer, buzzer, servo,
+  resistor, capacitor, battery, relay, pushbutton, potentiometer, buzzer, servo, stepperMotor,
   slideSwitch, dipSwitch, rgbLed, sevenSegment, barGraph, joystick, pir, keypad, encoder, ultrasonic, dht22,
+  irRecv, irRemote,
   analogSensor('photoresistor-sensor', 'AO', 'DO'),
   analogSensor('ntc-sensor', 'OUT'),
   analogSensor('gas-sensor', 'AOUT', 'DOUT'),
@@ -365,10 +461,22 @@ const DEFS: PartDef[] = [
   powered('ssd1306', 'VIN', 'GND', ['DATA', 'CLK', 'DC', 'RST', 'CS', '3V3']),
   powered('ds1307', '5V', 'GND', ['SDA', 'SCL', 'SQW']),
   powered('mpu6050', 'VCC', 'GND', ['INT', 'AD0', 'XCL', 'XDA', 'SDA', 'SCL']),
+  powered('hx711', 'VCC', 'GND', ['DT', 'SCK']),
+  powered('microsd', 'VCC', 'GND', ['CD', 'DO', 'SCK', 'DI', 'CS']),
   breadboard('breadboard', 63), breadboard('breadboard-half', 30),
 ];
 
 export const PART_DEFS: ReadonlyMap<string, PartDef> = new Map(DEFS.map((d) => [d.type, d]));
+
+/**
+ * The wired pins among those a part joins to `pin` internally, such as an
+ * Uno's GND pins, or `pin` itself if none are wired.
+ */
+export function wiredPins(part: Part, pin: string, wires: Wire[]): string[] {
+  const group = PART_DEFS.get(part.type)?.links.find((g) => g.includes(pin)) ?? [pin];
+  const wired = group.filter((name) => wires.some((w) => [w.from, w.to].some((end) => end.partId === part.id && end.pin === name)));
+  return wired.length > 0 ? wired : [pin];
+}
 
 export function isSupportedPart(type: string): boolean {
   return PART_DEFS.has(type);
