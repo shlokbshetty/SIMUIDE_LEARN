@@ -30,6 +30,9 @@ interface MenuDeps {
     exportSvg: () => void;
     exportBom: () => void;
     exportNetlist: () => void;
+    importWokwi: () => void;
+    exportWokwi: () => void;
+    copyShareLink: () => void;
     saveToCloud: () => void;
     shareCloudLink: () => void;
   };
@@ -131,6 +134,9 @@ export function useMenuActions(d: MenuDeps) {
       case 'Export Project as ZIP...': d.files.exportZip(); break;
       case 'Export Circuit (SVG)...': d.files.exportSvg(); break;
       case 'Export Netlist (.cir)...': d.files.exportNetlist(); break;
+      case 'Import from Wokwi...': d.files.importWokwi(); break;
+      case 'Export Wokwi diagram.json...': d.files.exportWokwi(); break;
+      case 'Copy Share Link': d.files.copyShareLink(); break;
       case 'Generate BOM...': d.files.exportBom(); break;
       case 'Undo': undo(); break;
       case 'Redo': redo(); break;

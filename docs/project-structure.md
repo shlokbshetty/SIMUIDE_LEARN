@@ -42,12 +42,12 @@ learnhardware/
 │   ├── App.tsx                    # Root dual-view shell (Circuit / Code) + Pico AI panel
 │   ├── features/
 │   │   ├── ai-tutor/              # AIPanel, aiCircuit (build/edit validator & tests)
-│   │   ├── canvas/                # CircuitCanvas, ComponentPanel, PartView, Breadboard, pins, partIo, partVisuals, wireRouting, wireColors, WireLayer, WireBar, useBendDrag, SimOverlay, useSimBinding, PartInspector, partProperties
+│   │   ├── canvas/                # CircuitCanvas, ComponentPanel, PartView, Breadboard, pins, partIo, partVisuals, wireRouting, wireColors, WireLayer, WireBar, useBendDrag, projectRoute, SimOverlay, useSimBinding, PartInspector, partProperties
 │   │   ├── editor/                # Editor, CodeEditor (Monaco), Sidebar (Explorer), BottomPanel, ArduinoToolbar, monaco, types
 │   │   └── workspace/             # MenuBar, MainToolbar, StatusBar, HelpDialogs, LoadDialog
 │   ├── hooks/                     # useBuildActions, useMenuActions, useProjectFiles (+ tests)
 │   ├── lib/                       # browserFiles (file picker / download helpers)
-│   ├── project/                   # Project model, projectStore, serialize, starter, examples, fileNames, labels, ids
+│   ├── project/                   # Project model, projectStore, serialize, wokwi, wokwiZip, shareLink, wires, starter, examples, fileNames, labels, ids
 │   ├── sim/                       # Pure-TS ATmega328P engine: parts (35), netlist, solver, avr, devices, peripherals, serial, engine
 │   ├── store/                     # arduinoStore, simulationStore, buildLog, serialLog
 │   ├── api/                       # arduino.ts, circuits.ts

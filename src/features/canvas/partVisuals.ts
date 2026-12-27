@@ -66,6 +66,19 @@ export const CUSTOM_PART_SIZES: Record<string, { width: number; height: number }
   relay:     { width: 112, height: 76 },
 };
 
+/** Settings that change how an element looks. */
+const LOOKS = new Set(['color', 'lightColor', 'label', 'value', 'connector', 'columns', 'xray', 'background']);
+
+/**
+ * The settings to put on a part's element. Projects come from other people,
+ * and React passes names like "onclick" on to these elements, so everything
+ * else stays off the page. Settings that move the pins stay off it too,
+ * because pin positions are kept per part type.
+ */
+export function elementAttrs(attrs: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(attrs).filter(([name]) => LOOKS.has(name)));
+}
+
 export const UNSUPPORTED_SIZE = { width: 80, height: 50 };
 
 export function partSize(type: string): { width: number; height: number } {

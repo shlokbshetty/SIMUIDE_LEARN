@@ -8,6 +8,9 @@ import { ComponentPanel } from './features/canvas/ComponentPanel';
 import { CircuitCanvas } from './features/canvas/CircuitCanvas';
 import { AIPanel } from './features/ai-tutor/AIPanel';
 import { AboutDialog, ExamplesDialog } from './features/workspace/HelpDialogs';
+import { SharedProjectDialog, ShareLinkDialog } from './features/workspace/ShareDialogs';
+import { holdSharedData, readSharedData, sharedData, takeSharedData } from './project/shareLink';
+import type { LoadResult } from './project/serialize';
 import { StatusBar } from './features/workspace/StatusBar';
 import { BottomPanel } from './features/editor/BottomPanel';
 declare global {
@@ -108,7 +111,10 @@ export default function App() {
   useEffect(() => {
     if (!authResolved || isAuthed || signingOutRef.current) return;
     if (typeof window !== 'undefined') {
-      const next = window.location.pathname + window.location.search + window.location.hash;
+      // A shared project is large and private, so it doesn't go into an address the server sees.
+      const shared = sharedData(window.location.hash);
+      if (shared) holdSharedData(shared);
+      const next = window.location.pathname + window.location.search + (shared ? '' : window.location.hash);
       window.location.replace(`/?signin=1&next=${encodeURIComponent(next)}`);
     }
   }, [authResolved, isAuthed]);
@@ -218,6 +224,31 @@ export default function App() {
   const showProblems = useCallback(() => { setBottomVisible(true); setBottomTab('problems'); }, [setBottomVisible]);
   const showError = useCallback((msg: string) => { setSimError(msg); setStatusMessage(`⚠ ${msg}`); }, []);
   const projectFiles = useProjectFiles(report);
+  const { makeShareLink } = projectFiles;
+  const [shareLink, setShareLink] = useState<string | null>(null);
+  const copyShareLink = useCallback(async () => setShareLink(await makeShareLink()), [makeShareLink]);
+
+  /** A project from a link, waiting for the user to accept it. */
+  const [offered, setOffered] = useState<LoadResult | null>(null);
+  useEffect(() => {
+    if (!isAuthed) return;
+    const offer = () => {
+      const data = takeSharedData();
+      if (data === null) return;
+      readSharedData(data).then(setOffered, (err) => showError(err instanceof Error ? err.message : String(err)));
+    };
+    offer();
+    // A link pasted into this tab only changes the hash.
+    window.addEventListener('hashchange', offer);
+    return () => window.removeEventListener('hashchange', offer);
+  }, [isAuthed, showError]);
+  const acceptShared = () => {
+    if (!offered) return;
+    projectFiles.openShared(offered);
+    setActiveView('simulation');
+    setOffered(null);
+  };
+
   const build = useBuildActions({ report, showOutput, showProblems, showError });
 
   useEffect(() => {
@@ -259,9 +290,9 @@ export default function App() {
     openCloudDialog: () => setLoadDialogOpen(true),
     cloudSaveEnabled,
     showSerial: () => { setBottomVisible(true); setBottomTab('serial'); },
-    files: projectFiles,
+    files: { ...projectFiles, copyShareLink: () => void copyShareLink() },
     build,
-  }), [report, activeView, cancelPlacing, setBottomVisible, projectFiles, build, toggleDarkMode, cloudSaveEnabled]);
+  }), [report, activeView, cancelPlacing, setBottomVisible, projectFiles, copyShareLink, build, toggleDarkMode, cloudSaveEnabled]);
   const { handleMenuAction, undo, redo, rotateSelection } = useMenuActions(menuDeps);
 
   const loadExample = useCallback((example: ExampleSketch) => {
@@ -549,6 +580,16 @@ export default function App() {
       </div>
 
       {helpDialog === 'examples' && <ExamplesDialog onPick={loadExample} onPickTemplate={loadTemplate} onClose={() => setHelpDialog(null)} darkMode={darkMode} />}
+      {shareLink && <ShareLinkDialog link={shareLink} onClose={() => setShareLink(null)} darkMode={darkMode} />}
+      {offered && (
+        <SharedProjectDialog
+          shared={offered}
+          onOpen={acceptShared}
+          onSaveAndOpen={() => { projectFiles.save(); acceptShared(); }}
+          onClose={() => { setOffered(null); report('Kept your own project'); }}
+          darkMode={darkMode}
+        />
+      )}
       {helpDialog === 'about' && <AboutDialog onClose={() => setHelpDialog(null)} darkMode={darkMode} />}
 
       <LoadDialog

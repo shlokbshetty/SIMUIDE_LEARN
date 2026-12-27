@@ -5,12 +5,12 @@ import { shiftBends } from '../../project/wires';
 import { PartView } from './PartView';
 import { drawerSide, PartInspector } from './PartInspector';
 import { CanvasPin, drawnPartBounds, findNearestPin, partPins, pinPosition, recordTypePins, rotatedPartBounds, wireColorFor } from './pins';
-import { buildPath, nearestOnRoute, Rect, routeWire, type WireEnd } from './wireRouting';
+import { buildPath, nearestOnRoute, Rect, routeWire } from './wireRouting';
 import { BendHandles, WireHits, WireLayer, wirePath, type WirePath } from './WireLayer';
 import { WireBar } from './WireBar';
 import { findWireColor, WIRE_COLORS } from './wireColors';
 import { snapBend, useBendDrag } from './useBendDrag';
-import { BREADBOARD_SIZES } from './partVisuals';
+import { isBreadboard, wireEnd } from './projectRoute';
 import { partsInRect, rectBetween } from './arrange';
 import { SelectionBar } from './SelectionBar';
 import { FaultOverlay, SimOverlay } from './SimOverlay';
@@ -81,12 +81,6 @@ function checkPinNames(type: string, pinInfo: unknown) {
 function partRect(p: Part, dx = 0, dy = 0): Rect {
   return rotatedPartBounds(p, dx, dy);
 }
-
-/** Breadboards lie under everything, and wires run across them. */
-const isBreadboard = (p: Part) => p.type in BREADBOARD_SIZES;
-
-/** What a wire at this pin has to leave. */
-const wireEnd = (part: Part, pin: Point): WireEnd => ({ pin, rect: isBreadboard(part) ? null : drawnPartBounds(part) });
 
 export function CircuitCanvas({
   activeTool, zoom, placeType, showGrid, snapToGrid, darkMode,

@@ -14,17 +14,14 @@ export function downloadText(text: string, fileName: string, type = 'application
   downloadBlob(new Blob([text], { type }), fileName);
 }
 
-/** Ask the user for a file and read it as text. Resolves null if they cancel. */
-export function pickTextFile(accept: string): Promise<{ name: string; text: string } | null> {
+/** Ask the user for a file. Resolves null if they cancel. */
+export function pickFile(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = accept;
-    input.onchange = () => {
-      const file = input.files?.[0];
-      if (!file) return resolve(null);
-      file.text().then((text) => resolve({ name: file.name, text }), () => resolve(null));
-    };
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
     input.click();
   });
 }

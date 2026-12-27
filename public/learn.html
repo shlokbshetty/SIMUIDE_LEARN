@@ -300,7 +300,14 @@
 
     const urlParams = new URLSearchParams(window.location.search);
     const rawNext = urlParams.get("next") || "";
-    const safeNext = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
+    // Browsers read "/\\site" as another website, so check where the address really leads.
+    const isLocalPath = (path) => {
+      try { return path.startsWith("/") && new URL(path, window.location.origin).origin === window.location.origin; }
+      catch { return false; }
+    };
+    const safeNext = isLocalPath(rawNext) ? rawNext : null;
+    // Links shared before the Sandbox moved to its own address.
+    if (urlParams.has("share")) window.location.replace(`/sandbox?share=${encodeURIComponent(urlParams.get("share"))}`);
     const wantsSignIn = urlParams.get("signin") === "1";
 
     let emailMode = "login";
