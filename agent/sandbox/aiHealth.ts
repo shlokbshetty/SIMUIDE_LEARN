@@ -1,24 +1,30 @@
 export interface TutorHealth {
   online: boolean;
+  provider: 'openai' | 'gemini' | null;
   model: string;
   speech: boolean;
 }
 
 export const DEFAULT_TUTOR_HEALTH: TutorHealth = {
   online: false,
+  provider: null,
   model: 'gemini-2.5-flash',
   speech: false,
 };
 
-/** Parse the `/api/learn/health` JSON payload into normalized Gemini status. */
+/** Parse the `/api/learn/health` JSON payload into normalized LLM status. */
 export function parseHealthPayload(data: unknown): TutorHealth {
   if (!data || typeof data !== 'object') return { ...DEFAULT_TUTOR_HEALTH };
   const record = data as Record<string, unknown>;
   const gemini = record.gemini && typeof record.gemini === 'object'
     ? (record.gemini as Record<string, unknown>)
     : null;
+  const provider = gemini?.provider === 'openai' || gemini?.provider === 'gemini'
+    ? gemini.provider
+    : (gemini?.configured ? 'gemini' : null);
   return {
     online: Boolean(gemini?.configured ?? record.geminiConfigured),
+    provider,
     model: typeof gemini?.model === 'string' && gemini.model.trim() ? gemini.model : DEFAULT_TUTOR_HEALTH.model,
     speech: Boolean(gemini?.speech),
   };
@@ -44,16 +50,16 @@ export function formatTutorFailure(status: number, payload: unknown): string {
     ?.trim();
 
   if (status === 503) {
-    return detail || 'Gemini AI is not configured on this server. Add GEMINI_API_KEY and click Refresh.';
+    return detail || 'No AI model is configured on this server. Add OPENAI_API_KEY / GPT_API_KEY or GEMINI_API_KEY to .env and restart.';
   }
   if (status === 401 || status === 403) {
-    return `Gemini API key was rejected (HTTP ${status})${detail ? `: ${detail}` : '. Verify GEMINI_API_KEY and retry.'}`;
+    return `AI API key was rejected (HTTP ${status})${detail ? `: ${detail}` : '. Verify your API key in .env and retry.'}`;
   }
   if (status === 429) {
-    return `Gemini rate limit or quota exceeded (HTTP 429)${detail ? `: ${detail}` : '. Wait a moment and retry.'}`;
+    return `AI rate limit or quota exceeded (HTTP 429)${detail ? `: ${detail}` : '. Wait a moment and retry.'}`;
   }
   if (status === 504 || status === 408) {
-    return `Gemini request timed out (HTTP ${status})${detail ? `: ${detail}` : '. Try again.'}`;
+    return `AI request timed out (HTTP ${status})${detail ? `: ${detail}` : '. Try again.'}`;
   }
   if (status >= 500) {
     return `Tutor server error (HTTP ${status})${detail ? `: ${detail}` : '. Try again in a moment.'}`;

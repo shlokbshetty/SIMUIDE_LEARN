@@ -30,6 +30,16 @@ describe('answerOffline', () => {
     const errors = [{ file: 'sketch.ino', line: 2, column: 1, message: "expected ';' before '}' token" }];
     expect(await answerOffline("why doesn't it compile", context(undefined, { build: async () => ({ ok: false, hex: null, errors }) })))
       .toMatch(/line 2: A semicolon is missing/);
-    expect(await answerOffline('hello', context({ parts: [], wires: [] }))).toMatch(/No parts on canvas yet/);
+    expect(await answerOffline('check wiring', context({ parts: [], wires: [] }))).toMatch(/No parts on canvas yet/);
+  });
+
+  it('never answers a build/edit request with a voltage reading when offline', async () => {
+    const reply = await answerOffline(
+      'can you add multiple leds of different color and make them loop in a different order, light up and off',
+      context(blinkProject('13'))
+    );
+    expect(reply).toMatch(/unavailable/i);
+    expect(reply).not.toMatch(/reads\s+\d+\.\d+\s*V/i);
+    expect(reply).not.toMatch(/D1's anode/i);
   });
 });
