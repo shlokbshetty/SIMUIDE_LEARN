@@ -30,7 +30,7 @@
   }
   if (!lessons.length) {
     $('empty').hidden = false;
-    for (const id of ['allLabs', 'openLab', 'startLearning']) $(id).hidden = true;
+    for (const id of ['allLabs', 'openLab', 'startLearning']) if ($(id)) $(id).hidden = true;
   }
 
   function read(key) {
@@ -94,7 +94,9 @@
     const learn = readLearnStore();
     const lastId = learn?.lastLessonId || read('last');
     const last = lessons.find(l => l.id === lastId);
-    $('startLearning').href = $('openLab').href = url(last || lessons[0]);
+    const targetUrl = url(last || lessons[0]);
+    if ($('startLearning')) $('startLearning').href = targetUrl;
+    if ($('openLab')) $('openLab').href = targetUrl;
     $('startLearning').querySelector('span').textContent = last ? 'Resume lesson' : 'Start learning';
   });
 
