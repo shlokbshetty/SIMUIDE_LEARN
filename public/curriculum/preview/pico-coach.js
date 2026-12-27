@@ -107,7 +107,7 @@
 
   function makeVoice(button,replay,box,status) {
     let enabled = localStorage.getItem('simuide-pico-voice') !== 'off';
-    let last = '', sequence = 0, cloud = false, request, audio, utterance, timer, retryAfter = 0;
+    let last = '', sequence = 0, cloud = true, request, audio, utterance, timer, retryAfter = 0;
     const synth = window.speechSynthesis;
     function paint(label) {
       button.setAttribute('aria-pressed',String(enabled));
@@ -156,7 +156,7 @@
       async function remote() {
         const controller = new AbortController();
         request = controller;
-        const timeout = setTimeout(() => controller.abort(),2500);
+        const timeout = setTimeout(() => controller.abort(),4000);
         try {
           const result = await fetch('/api/tutor/speech',{
             method:'POST',headers:{'content-type':'application/json'},
