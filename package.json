@@ -12,7 +12,8 @@
     "test": "vitest run --passWithNoTests",
     "validate:lessons": "node curriculum/scripts/validate-lessons.mjs",
     "build:lessons": "node curriculum/scripts/build-preview-data.mjs",
-    "test:learn": "node --test --test-concurrency=1 curriculum/scripts/*.test.mjs public/src/sim/phase*.test.mjs"
+    "test:learn": "node --test --test-concurrency=1 curriculum/scripts/*.test.mjs public/src/sim/phase*.test.mjs",
+    "setup:arduino": "node scripts/setup-arduino.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
