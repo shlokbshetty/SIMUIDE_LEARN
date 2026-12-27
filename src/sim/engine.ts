@@ -177,7 +177,7 @@ export class SimEngine {
     return overrides.get(pin) ?? this.mcu?.mode(pin) ?? 'input';
   }
 
-  private elementsWith(overrides: Map<string, McuPinMode>): NetElement[] {
+  private elementsWith(overrides: Map<string, McuPinMode>, relayState?: Map<string, boolean>): NetElement[] {
     const out: NetElement[] = [];
     for (const part of this.parts) {
       // Only the first Uno is simulated.
@@ -186,7 +186,12 @@ export class SimEngine {
       const els = def.elements({
         part,
         input: this.inputs.get(part.id) ?? 0,
-        channel: (name, fallback = 0) => this.inputs.get(`${part.id}:${name}`) ?? fallback,
+        channel: (name, fallback = 0) => {
+          if (part.type === 'relay' && name === 'energized' && relayState?.has(part.id)) {
+            return relayState.get(part.id) ? 1 : 0;
+          }
+          return this.inputs.get(`${part.id}:${name}`) ?? fallback;
+        },
         mcuPin: (pin) => this.mcuMode(pin, overrides),
       });
       for (const el of els) {
@@ -197,24 +202,58 @@ export class SimEngine {
     return out;
   }
 
-  private solveWith(overrides: Map<string, McuPinMode>): { sol: Solution; els: NetElement[] } {
-    const els = this.elementsWith(overrides);
-    const sol = solve(this.netlist.size, els);
-    if (overrides.size === 0) this.lastSolution = sol;
-    return { sol, els };
-  }
-
-  /** Whether a part's supply pins have enough voltage between them. */
-  private hasPower(part: Part): boolean {
+  private hasPowerOn(sol: Solution, part: Part): boolean {
     const pins = POWER_PINS[part.type];
     if (!pins) return true;
-    const sol = this.lastSolution ?? this.solveWith(new Map()).sol;
     const gnd = this.netlist.net(part.id, pins.gnd);
     if (gnd < 0 || sol.floating[gnd]) return false;
     return pins.vcc.some((pin) => {
       const vcc = this.netlist.net(part.id, pin);
       return vcc >= 0 && !sol.floating[vcc] && sol.voltage[vcc] - sol.voltage[gnd] >= pins.volts;
     });
+  }
+
+  private solveWith(overrides: Map<string, McuPinMode>): { sol: Solution; els: NetElement[] } {
+    const relays = this.parts.filter((p) => p.type === 'relay');
+    const relayState = new Map<string, boolean>();
+    for (const r of relays) relayState.set(r.id, (this.inputs.get(`${r.id}:energized`) ?? 0) > 0);
+
+    let els = this.elementsWith(overrides, relayState);
+    let sol = solve(this.netlist.size, els);
+
+    if (relays.length > 0) {
+      let changed = false;
+      for (const r of relays) {
+        const inNet = this.netlist.net(r.id, 'IN');
+        const gndNet = this.netlist.net(r.id, 'GND');
+        const energized = this.hasPowerOn(sol, r)
+          && inNet >= 0 && gndNet >= 0
+          && !sol.floating[inNet] && !sol.floating[gndNet]
+          && sol.voltage[inNet] - sol.voltage[gndNet] >= 2.5;
+        if (energized !== relayState.get(r.id)) {
+          relayState.set(r.id, energized);
+          changed = true;
+        }
+      }
+      if (changed) {
+        els = this.elementsWith(overrides, relayState);
+        sol = solve(this.netlist.size, els);
+      }
+      if (overrides.size === 0) {
+        for (const [id, energized] of relayState.entries()) {
+          this.inputs.set(`${id}:energized`, energized ? 1 : 0);
+        }
+      }
+    }
+
+    if (overrides.size === 0) this.lastSolution = sol;
+    return { sol, els };
+  }
+
+  /** Whether a part's supply pins have enough voltage between them. */
+  private hasPower(part: Part): boolean {
+    const sol = this.lastSolution ?? this.solveWith(new Map()).sol;
+    return this.hasPowerOn(sol, part);
   }
 
   private unoNet(pin: string): number {
@@ -310,7 +349,10 @@ export class SimEngine {
     for (const part of this.parts) {
       if (part.type in POWER_PINS) {
         const power = this.hasPower(part);
-        modules[part.id] = { power, active: power && sensorActive(part) };
+        const active = part.type === 'relay'
+          ? power && (this.inputs.get(`${part.id}:energized`) ?? 0) > 0
+          : power && sensorActive(part);
+        modules[part.id] = { power, active };
       }
       if (part.type === 'servo') {
         const powered = v(this.netlist.net(part.id, 'V+')) - v(this.netlist.net(part.id, 'GND')) >= SERVO_MIN_V

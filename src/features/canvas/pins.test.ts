@@ -49,4 +49,18 @@ describe('pin rotation and bounds', () => {
       { pin: '2', x: 70, y: 92.5 },
     ]);
   });
+
+  it('provides pre-seeded pin positions and rotation for battery, capacitor, and relay', () => {
+    const bat = makePart('battery', 10, 20, 0);
+    expect(pinPosition(bat, '+')).toEqual({ x: 34, y: 20 });
+    expect(pinPosition(bat, '-')).toEqual({ x: 58, y: 20 });
+
+    const cap = makePart('capacitor', 0, 0, 90);
+    expect(pinPosition(cap, '1')).toEqual({ x: 32, y: -8 });
+    expect(pinPosition(cap, '2')).toEqual({ x: 32, y: 56 });
+
+    const relay = makePart('relay', 0, 0, 0);
+    expect(partPins(relay).map((p) => p.pin)).toEqual(['VCC', 'GND', 'IN', 'NO', 'COM', 'NC']);
+    expect(pinPosition(relay, 'COM')).toEqual({ x: 112, y: 38 });
+  });
 });

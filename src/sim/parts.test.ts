@@ -79,3 +79,62 @@ describe('sensor modules', () => {
     expect(engineFor([uno, s], [wire(uno, '5V', s, 'VCC')]).step(1).modules[s.id]).toEqual({ power: false, active: false });
   });
 });
+
+describe('battery, capacitor, and relay', () => {
+  it('powers an LED and resistor from a standalone 9V battery', () => {
+    const bat = part('battery', { voltage: '9' });
+    const r = part('resistor', { value: '330' });
+    const led = part('led');
+    const view = engineFor([bat, r, led], [
+      wire(bat, '+', r, '1'),
+      wire(r, '2', led, 'A'),
+      wire(led, 'C', bat, '-'),
+    ]).step(1);
+    expect(view.leds[led.id]).toBeGreaterThan(0.5);
+  });
+
+  it('treats a capacitor as open-circuit at DC steady state', () => {
+    const uno = part('arduino-uno');
+    const cap = part('capacitor');
+    const led = part('led');
+    const view = engineFor([uno, cap, led], [
+      wire(uno, '5V', cap, '1'),
+      wire(cap, '2', led, 'A'),
+      wire(led, 'C', uno, 'GND.1'),
+    ]).step(1);
+    expect(view.leds[led.id]).toBe(0);
+  });
+
+  it('switches relay COM from NC to NO only when powered and driven HIGH', () => {
+    const uno = part('arduino-uno');
+    const relay = part('relay');
+    const noLoad = probe(relay, 'NO', uno);
+    const ncLoad = probe(relay, 'NC', uno);
+
+    // Unenergized (IN tied to GND): COM joins NC
+    const offEngine = engineFor([uno, relay, ...noLoad.parts, ...ncLoad.parts], [
+      wire(uno, '5V', relay, 'VCC'),
+      wire(uno, 'GND.1', relay, 'GND'),
+      wire(uno, 'GND.1', relay, 'IN'),
+      wire(uno, '5V', relay, 'COM'),
+      ...noLoad.wires,
+      ...ncLoad.wires,
+    ]);
+    const offView = offEngine.step(1);
+    expect([offView.leds[noLoad.d.id] > 0, offView.leds[ncLoad.d.id] > 0]).toEqual([false, true]);
+    expect(offView.modules[relay.id]).toEqual({ power: true, active: false });
+
+    // Energized (IN tied to 5V): COM switches to NO
+    const onEngine = engineFor([uno, relay, ...noLoad.parts, ...ncLoad.parts], [
+      wire(uno, '5V', relay, 'VCC'),
+      wire(uno, 'GND.1', relay, 'GND'),
+      wire(uno, '5V', relay, 'IN'),
+      wire(uno, '5V', relay, 'COM'),
+      ...noLoad.wires,
+      ...ncLoad.wires,
+    ]);
+    const onView = onEngine.step(1);
+    expect([onView.leds[noLoad.d.id] > 0, onView.leds[ncLoad.d.id] > 0]).toEqual([true, false]);
+    expect(onView.modules[relay.id]).toEqual({ power: true, active: true });
+  });
+});

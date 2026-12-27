@@ -61,6 +61,22 @@ export function generateBreadboardPins(cols: number): LocalPin[] {
 const pinCache = new Map<string, LocalPin[]>([
   ['breadboard', generateBreadboardPins(63)],
   ['breadboard-half', generateBreadboardPins(30)],
+  ['battery', [
+    { name: '+', x: 24, y: 0 },
+    { name: '-', x: 48, y: 0 },
+  ]],
+  ['capacitor', [
+    { name: '1', x: 0, y: 24 },
+    { name: '2', x: 64, y: 24 },
+  ]],
+  ['relay', [
+    { name: 'VCC', x: 0, y: 18 },
+    { name: 'GND', x: 0, y: 38 },
+    { name: 'IN', x: 0, y: 58 },
+    { name: 'NO', x: 112, y: 18 },
+    { name: 'COM', x: 112, y: 38 },
+    { name: 'NC', x: 112, y: 58 },
+  ]],
 ]);
 
 export function getTypePins(type: string): LocalPin[] | undefined {

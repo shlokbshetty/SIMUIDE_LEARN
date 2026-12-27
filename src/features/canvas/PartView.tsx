@@ -1,7 +1,8 @@
 import React, { memo } from 'react';
 import type { Part } from '../../project/types';
 import { Breadboard } from './Breadboard';
-import { BREADBOARD_SIZES, UNSUPPORTED_SIZE, WOKWI_MAP } from './partVisuals';
+import { CustomPartSvg } from './CustomPartSvg';
+import { BREADBOARD_SIZES, CUSTOM_PART_SIZES, UNSUPPORTED_SIZE, WOKWI_MAP } from './partVisuals';
 import { rotatedPartBounds } from './pins';
 
 interface PartViewProps {
@@ -63,6 +64,20 @@ function PartViewImpl({ part, selected, dx, dy, passThrough, onClick, onMouseDow
           <Breadboard cols={bb.cols} w={bb.width} h={bb.height} selected={selected} />
         </g>
         <text x={bb.width / 2} y={labelY} textAnchor="middle" fontSize="9" fill="#555" fontFamily="monospace">{part.label}</text>
+      </g>
+    );
+  }
+
+  const custom = CUSTOM_PART_SIZES[part.type];
+  if (custom) {
+    const rotTransform = rot ? `rotate(${rot} ${custom.width / 2} ${custom.height / 2})` : undefined;
+    return (
+      <g {...groupProps}>
+        <g transform={rotTransform}>
+          <CustomPartSvg type={part.type} attrs={part.attrs} />
+          {selected && <rect x="-3" y="-3" width={custom.width + 6} height={custom.height + 6} {...SELECT_RING} />}
+        </g>
+        <text x={custom.width / 2} y={labelY} textAnchor="middle" fontSize="9" fill="#555" fontFamily="monospace">{part.label}</text>
       </g>
     );
   }

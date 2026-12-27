@@ -106,6 +106,39 @@ const resistor: PartDef = {
   elements: ({ part }) => [{ kind: 'R', a: '1', b: '2', ohms: parseOhms(part.attrs.value, 220) }],
 };
 
+const capacitor: PartDef = {
+  type: 'capacitor',
+  pins: ['1', '2'],
+  links: [],
+  // Steady-state DC open circuit with a high leakage resistance to avoid singular matrices.
+  elements: () => [{ kind: 'R', a: '1', b: '2', ohms: 1e7 }],
+};
+
+const battery: PartDef = {
+  type: 'battery',
+  pins: ['+', '-'],
+  links: [],
+  elements: ({ part }) => {
+    const volts = numberAttr(part, 'voltage', 9);
+    return [
+      { kind: 'V', pin: '+', volts, ohms: 0.5, source: { kind: 'supply', name: 'Battery' } },
+      { kind: 'V', pin: '-', volts: 0, ohms: 0.5, source: { kind: 'supply', name: 'Battery GND' } },
+    ];
+  },
+};
+
+const relay: PartDef = {
+  type: 'relay',
+  pins: ['VCC', 'GND', 'IN', 'COM', 'NO', 'NC'],
+  links: [],
+  // Energizing the coil switches COM from NC (normally closed) to NO (normally open).
+  elements: ({ channel }) => [
+    load('VCC', 'GND', 150),
+    { kind: 'R', a: 'IN', b: 'GND', ohms: 100_000 },
+    closed('COM', channel('energized') > 0 ? 'NO' : 'NC'),
+  ],
+};
+
 const pushbutton: PartDef = {
   type: 'pushbutton',
   pins: ['1.l', '1.r', '2.l', '2.r'],
@@ -333,6 +366,7 @@ const LCD_PINS = ['V0', 'RS', 'RW', 'E', 'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6
 
 /** Supply pins of the parts that only work when powered, and the least they run on. */
 export const POWER_PINS: Record<string, { vcc: string[]; gnd: string; volts: number }> = {
+  relay: { vcc: ['VCC'], gnd: 'GND', volts: 4.5 },
   'photoresistor-sensor': { vcc: ['VCC'], gnd: 'GND', volts: 3 },
   'gas-sensor': { vcc: ['VCC'], gnd: 'GND', volts: 3 },
   'flame-sensor': { vcc: ['VCC'], gnd: 'GND', volts: 3 },
@@ -351,7 +385,7 @@ export const POWER_PINS: Record<string, { vcc: string[]; gnd: string; volts: num
 const DEFS: PartDef[] = [
   uno,
   led('led'), led('led-green'), led('led-blue'), led('led-yellow'),
-  resistor, pushbutton, potentiometer, buzzer, servo,
+  resistor, capacitor, battery, relay, pushbutton, potentiometer, buzzer, servo,
   slideSwitch, dipSwitch, rgbLed, sevenSegment, barGraph, joystick, pir, keypad, encoder, ultrasonic, dht22,
   analogSensor('photoresistor-sensor', 'AO', 'DO'),
   analogSensor('ntc-sensor', 'OUT'),
