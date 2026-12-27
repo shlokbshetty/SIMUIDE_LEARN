@@ -97,3 +97,61 @@ export async function generate({ system, contents }, { onChunk, signal, fetchFn 
     signal?.removeEventListener("abort", stop);
   }
 }
+
+/**
+ * Call Gemini with native `functionDeclarations` tool calling.
+ * @param {{ system: string, contents: object[], tools: object[] }} input
+ * @param {{ signal?: AbortSignal, fetchFn?: typeof fetch }} [options]
+ */
+export async function generateGeminiWithTools({ system, contents, tools }, { signal, fetchFn = fetch } = {}) {
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; stop(); }, TIMEOUT_MS);
+  if (signal?.aborted) stop();
+  signal?.addEventListener("abort", stop, { once: true });
+
+  try {
+    const resp = await fetchFn(`${API}/${encodeURIComponent(geminiModel())}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+      signal: controller.signal,
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents,
+        tools: [{
+          functionDeclarations: tools.map((t) => ({
+            name: t.name,
+            description: t.description,
+            parameters: t.parameters,
+          })),
+        }],
+        generationConfig: { temperature: 0.2 },
+      }),
+    });
+    if (!resp.ok) throw await httpError(resp);
+    const json = await resp.json();
+    const parts = json?.candidates?.[0]?.content?.parts ?? [];
+    const text = parts
+      .filter((p) => !p.thought && typeof p.text === "string")
+      .map((p) => p.text)
+      .join("");
+    const toolCalls = parts
+      .filter((p) => p?.functionCall?.name)
+      .map((p, idx) => ({
+        id: `gemini_call_${idx}_${p.functionCall.name}`,
+        name: String(p.functionCall.name),
+        args: p.functionCall.args && typeof p.functionCall.args === "object" ? p.functionCall.args : {},
+      }));
+    if (!text && toolCalls.length === 0) {
+      checkNotEmpty("", json);
+    }
+    return { text, toolCalls };
+  } catch (err) {
+    if (timedOut) throw new TutorError(504, `Gemini took longer than ${TIMEOUT_MS / 1000} s to answer.`);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
+  }
+}
