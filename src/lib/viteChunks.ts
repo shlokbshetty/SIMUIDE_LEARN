@@ -5,6 +5,9 @@
  */
 export function classifyVendorChunk(id: string): string | undefined {
   const normalized = id.replace(/\\/g, '/');
+  // Rollup otherwise puts the shared import helper in Monaco, eagerly loading
+  // the code editor even when the student only opens the circuit view.
+  if (normalized.includes('vite/preload-helper')) return 'preload-helper';
   if (!normalized.includes('/node_modules/')) return undefined;
   if (normalized.includes('/monaco-editor/') || normalized.includes('/@monaco-editor/')) {
     return 'vendor-monaco';

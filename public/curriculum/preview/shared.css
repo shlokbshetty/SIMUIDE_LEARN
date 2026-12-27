@@ -24,3 +24,33 @@
 @keyframes tilt{30%{transform:rotate(-9deg)}70%{transform:rotate(4deg)}}
 @keyframes talk{50%{transform:scale(.8,.45)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
+
+/* The learning path, lab and sandbox use the same component sheet. */
+[data-path=beginner] { --path-bg:#fff1e5; --path-line:#f1d6bf; --path-ink:#a63d07; }
+[data-path=intermediate] { --path-bg:#edf6f5; --path-line:#cfe4e1; --path-ink:#14645d; }
+[data-path=advanced] { --path-bg:#eef1f8; --path-line:#d9dfea; --path-ink:#435782; }
+:is([data-theme=dark],.studio.dark) [data-path=beginner] { --path-bg:#37281f; --path-line:#68422f; --path-ink:#ffac77; }
+:is([data-theme=dark],.studio.dark) [data-path=intermediate] { --path-bg:#1d302f; --path-line:#355652; --path-ink:#85d1c5; }
+:is([data-theme=dark],.studio.dark) [data-path=advanced] { --path-bg:#262c3b; --path-line:#414960; --path-ink:#aec4ff; }
+.path-panel {
+  position:relative; isolation:isolate; overflow:hidden; background:var(--path-bg);
+  border:1px solid var(--path-line); border-radius:16px; color:var(--ink);
+}
+.path-panel::before {
+  content:""; position:absolute; inset:0; z-index:-2; opacity:.22;
+  background:radial-gradient(var(--path-ink) .8px,transparent 1px) center/16px 16px;
+  mask-image:linear-gradient(95deg,transparent 32%,black); pointer-events:none;
+}
+.path-art {
+  pointer-events:none; position:absolute; width:26%; aspect-ratio:1; right:3%; top:50%;
+  transform:translateY(-50%) rotate(-6deg); z-index:-1;
+  filter:drop-shadow(0 6px 4px #28221b26);
+}
+.path-art::before,.path-art[data-part=led]::after {
+  content:""; position:absolute; inset:0; background:url(assets/parts.png) no-repeat; background-size:200% 200%;
+}
+.path-art[data-part=esp]::before { background-position:100% 100%; }
+.path-art[data-part=led]::before { background-position:100% 0; clip-path:inset(0 0 0 18%); translate:-13% -9%; }
+.path-art[data-part=led]::after { background-position:0 100%; inset:43% -7% -9% 41%; rotate:12deg; }
+:root { --pico-panel:#e3eaf3; --pico-line:#c9d4e3; }
+:root[data-theme=dark],.studio.dark { --pico-panel:#182231; --pico-line:#36465b; }

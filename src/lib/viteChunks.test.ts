@@ -3,6 +3,7 @@ import { classifyVendorChunk } from './viteChunks';
 
 describe('classifyVendorChunk', () => {
   it('maps heavy vendor packages to dedicated chunks', () => {
+    expect(classifyVendorChunk('\0vite/preload-helper.js')).toBe('preload-helper');
     expect(classifyVendorChunk('/app/node_modules/monaco-editor/esm/vs/editor/editor.api.js')).toBe('vendor-monaco');
     expect(classifyVendorChunk('C:\\repo\\node_modules\\@monaco-editor\\react\\dist\\index.js')).toBe('vendor-monaco');
     expect(classifyVendorChunk('/app/node_modules/@wokwi/elements/dist/esm/led-element.js')).toBe('vendor-wokwi');

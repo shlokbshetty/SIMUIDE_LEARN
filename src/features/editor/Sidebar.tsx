@@ -194,12 +194,11 @@ function ExplorerPanel({
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div
-        className="flex items-center justify-between px-3 py-1.5"
-        style={{ borderBottom: dm ? "1px solid rgba(255,255,255,0.08)" : "1px solid #e1e3e2" }}
+        className="path-panel library-heading flex items-center"
+        data-path="intermediate"
       >
-        <span style={{ fontSize: "11px", fontWeight: 700, color: dm ? "#cbd5e1" : "#475569", letterSpacing: "0.08em", textTransform: "uppercase" }}>
-          Explorer
-        </span>
+        <span className="path-art" data-part="uno" aria-hidden="true" />
+        <h2>Files</h2>
         <div className="flex items-center gap-1">
           <button
             onClick={() => setIsCreatingFile(true)}

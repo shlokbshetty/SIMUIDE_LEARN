@@ -59,7 +59,7 @@ const categories: ComponentCategory[] = [
   },
   {
     id: 'display',
-    label: 'DISPLAY',
+    label: 'Display',
     icon: <Zap size={12} />,
     accent: '#e65100',
     items: [
@@ -73,7 +73,7 @@ const categories: ComponentCategory[] = [
   },
   {
     id: 'sensors',
-    label: 'SENSORS',
+    label: 'Sensors',
     icon: <Radio size={12} />,
     accent: '#00796b',
     items: [
@@ -92,7 +92,7 @@ const categories: ComponentCategory[] = [
   },
   {
     id: 'actuators',
-    label: 'ACTUATORS',
+    label: 'Actuators',
     icon: <Settings2 size={12} />,
     accent: '#4527a0',
     items: [
@@ -106,7 +106,7 @@ const categories: ComponentCategory[] = [
   },
   {
     id: 'modules',
-    label: 'MODULES',
+    label: 'Modules',
     icon: <Cpu size={12} />,
     accent: '#f57f17',
     items: [
@@ -552,7 +552,7 @@ export function ComponentPanel({ selectedComponent, onSelectComponent, searchRef
   // Show every match while searching, even in a collapsed category.
   const isOpen = (id: string) => openCategories.has(id) || search !== '';
 
-  const filteredCategories = categories.map(cat => ({
+  const filteredCategories = React.useMemo(() => categories.map(cat => ({
     ...cat,
     items: cat.items.filter(item => {
       // Only parts the wiring engine can simulate are offered for now.
@@ -563,10 +563,16 @@ export function ComponentPanel({ selectedComponent, onSelectComponent, searchRef
       const matchesFav = activeTab === 'favorites' ? favorites.has(item.id) : true;
       return matchesSearch && matchesFav;
     }),
-  })).filter(cat => cat.items.length > 0);
+  })).filter(cat => cat.items.length > 0), [activeTab, favorites, search]);
+  const count = filteredCategories.reduce((total, cat) => total + cat.items.length, 0);
 
   return (
     <aside className="parts-shelf" aria-label="Components">
+      <header className="path-panel library-heading" data-path="beginner">
+        <h2>Parts library</h2>
+        <span>{count} {count === 1 ? 'part' : 'parts'}</span>
+        <span className="path-art" data-part="led" aria-hidden="true" />
+      </header>
       <div className="parts-search">
         <Search size={16} />
         <input ref={searchRef} type="search" placeholder="Search components" aria-label="Search components"

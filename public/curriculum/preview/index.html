@@ -1402,13 +1402,14 @@
           </button>
         </nav>
         <div class="left-scroll" data-section="lesson">
-          <header class="lesson-header">
+          <header class="lesson-header path-panel">
+            <span class="path-art" aria-hidden="true"></span>
+            <div id="moduleBadge"></div>
+            <h1 class="lesson-title" id="lessonTitle">Loading curriculum...</h1>
             <div class="lesson-meta-row">
-              <span class="meta-pill" id="moduleBadge">Module 1</span>
               <span id="timeMeta">20 min</span>
               <span id="boardMeta">wokwi-arduino-uno</span>
             </div>
-            <h1 class="lesson-title" id="lessonTitle">Loading curriculum...</h1>
           </header>
 
           <p class="question-text" id="questionPrompt"></p>
@@ -2198,7 +2199,18 @@
         setTimeout(syncMiniWiresAndFit, 60);
       }
 
+      // Avoid mounting every offscreen Wokwi circuit and measuring its pins on open.
+      const previewLessons = new WeakMap();
+      const previewObserver = new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+          if (!isIntersecting || !target.isConnected) continue;
+          previewObserver.unobserve(target);
+          mountLessonWokwiCircuit(target, previewLessons.get(target));
+        }
+      }, { root: el.courseMapBody, rootMargin: "240px 0px" });
+
       function renderCourseMap() {
+        previewObserver.disconnect();
         el.teacherModeToggle.checked = Boolean(store.teacherMode);
         const activeFilter = COURSE_FILTERS.find((f) => f.id === state.courseMapFilter) || COURSE_FILTERS[0];
         const totalDone = data.lessons.filter((l) => SimuEngine.getLessonStatus(l, data.lessons, store) === "done").length;
@@ -2234,6 +2246,7 @@
 
           const row = document.createElement("div");
           row.className = "module-row";
+          row.dataset.path = tInfo.id;
           row.innerHTML = `
             <div class="module-banner track-${meta.track}">
               <div class="module-banner-left">
@@ -2262,7 +2275,7 @@
             const boardLabel = lesson.board === "wokwi-esp32-devkit-v1" ? "ESP32" : "Uno";
             const estMin = lesson.estimatedMinutes ? `${lesson.estimatedMinutes}m` : "15m";
             const isCurrent = lesson.id === currentId;
-            const statusLabel = status === "done" ? "DONE" : status === "open" ? "OPEN" : "LOCKED";
+            const statusLabel = status === "done" ? "Done" : status === "open" ? "Open" : "Locked";
             const statusClass = status === "done" ? "is-done" : status === "open" ? "is-open" : "";
             const dots = Array.from({ length: 7 }, (_, i) => `<span class="lab-step-dot ${i < stepsDone ? "is-filled" : ""}"></span>`).join("");
 
@@ -2270,6 +2283,7 @@
             btn.type = "button";
             btn.className = `lab-card ${isCurrent ? "is-current" : ""} ${status === "done" ? "is-done" : ""}`.trim();
             btn.disabled = status === "locked";
+            btn.dataset.path = getTrackInfo(lesson).id;
             btn.innerHTML = `
               <div class="lab-card-visual">
                 <span class="lab-card-code">M${lesson.module}·L${lesson.order}</span>
@@ -2284,7 +2298,9 @@
                 </div>
               </div>
             `;
-            mountLessonWokwiCircuit(btn.querySelector(".lab-card-visual"), lesson);
+            const preview = btn.querySelector(".lab-card-visual");
+            previewLessons.set(preview, lesson);
+            previewObserver.observe(preview);
             btn.addEventListener("click", () => {
               el.courseMapModal.classList.remove("is-open");
               loadLesson(idx);
@@ -2518,7 +2534,9 @@
 
       function renderLeftHeaderAndStepper(lesson) {
         const track = getTrackInfo(lesson);
-        el.moduleBadge.setAttribute("data-track", track.id);
+        document.querySelector(".app-shell").dataset.path = track.id;
+        document.querySelector(".lesson-header .path-art").dataset.part =
+          track.level === 1 ? "led" : lesson.board.includes("esp32") ? "esp" : "uno";
         el.moduleBadge.innerHTML = `${renderBarsHtml(track.level)}<span>Module ${lesson.module} · ${track.label}</span>`;
         el.timeMeta.textContent = `${lesson.estimatedMinutes || 20} min`;
         el.boardMeta.textContent = ({
@@ -2557,7 +2575,7 @@
           const cq = lesson.checkQuestion;
           const choicesHtml = cq ? `<div class="choice-list">${cq.choices.map((ch, ci) => {
             const cls = state.checkChoice === null ? "" : (ci === cq.correctIndex && state.checkChoice === ci ? " is-correct" : state.checkChoice === ci ? " is-wrong" : "");
-            return `<button class="choice-btn${cls}" data-choice="${ci}" type="button">${formatInlineCode(ch)}</button>`;
+            return `<button class="choice-btn${cls}" data-choice="${ci}" type="button"><span>${formatInlineCode(ch)}</span></button>`;
           }).join("")}</div>
           ${state.checkChoice === cq.correctIndex ? `<div class="formula-bar" style="color:var(--ok);">${formatInlineCode(cq.explanation)}</div>` : ""}` : "";
           html = `<h2 class="step-heading">Core concept</h2>
