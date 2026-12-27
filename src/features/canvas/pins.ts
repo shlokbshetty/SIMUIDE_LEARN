@@ -1,5 +1,5 @@
 import type { Part } from '../../project/types';
-import { partSize } from './partVisuals';
+import { drawnSize, partSize } from './partVisuals';
 
 /** A pin position relative to its part's top-left corner. */
 export interface LocalPin {
@@ -120,20 +120,22 @@ export function rotateLocalPoint(
 export function rotatedPartBounds(
   part: Part,
   dx = 0,
-  dy = 0
+  dy = 0,
+  outline = partSize(part.type)
 ): { x: number; y: number; w: number; h: number } {
   const { width: w, height: h } = partSize(part.type);
-  const corners = [
-    rotateLocalPoint(0, 0, w, h, part.rotation),
-    rotateLocalPoint(w, 0, w, h, part.rotation),
-    rotateLocalPoint(w, h, w, h, part.rotation),
-    rotateLocalPoint(0, h, w, h, part.rotation),
-  ];
+  const corners = [[0, 0], [outline.width, 0], [outline.width, outline.height], [0, outline.height]]
+    .map(([x, y]) => rotateLocalPoint(x, y, w, h, part.rotation));
   const minX = Math.min(...corners.map((c) => c.x));
   const minY = Math.min(...corners.map((c) => c.y));
   const maxX = Math.max(...corners.map((c) => c.x));
   const maxY = Math.max(...corners.map((c) => c.y));
   return { x: part.x + dx + minX, y: part.y + dy + minY, w: maxX - minX, h: maxY - minY };
+}
+
+/** Like `rotatedPartBounds`, but around what is drawn, which is what people line up by eye. */
+export function drawnPartBounds(part: Part): { x: number; y: number; w: number; h: number } {
+  return rotatedPartBounds(part, 0, 0, drawnSize(part.type));
 }
 
 export function partPins(part: Part, offset = { dx: 0, dy: 0 }): CanvasPin[] {

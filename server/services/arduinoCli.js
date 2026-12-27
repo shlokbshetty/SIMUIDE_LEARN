@@ -242,4 +242,5 @@ module.exports = {
     compileSketch: (files, fqbn) => withJobSlot(() => compileSketch(files, fqbn)),
     uploadSketch: (files, fqbn, port) => withJobSlot(() => uploadSketch(files, fqbn, port)),
     listPorts,
+    resolveArduinoCliBinary, // used by run.sh
 };

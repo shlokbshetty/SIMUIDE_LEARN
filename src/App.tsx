@@ -496,6 +496,7 @@ export default function App() {
                 onStatusChange={setStatusMessage}
                 onCoordinatesChange={setCoordinates}
                 onPlaced={handlePlaced}
+                onAction={handleMenuAction}
               />
               {simError && (
                 <div

@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import type React from 'react';
 import { useProjectStore } from '../project/projectStore';
+import { ALIGN_ACTIONS, alignParts, DISTRIBUTE_ACTIONS, distributeParts } from '../features/canvas/arrange';
 
 export type ActiveView = 'simulation' | 'code-editor';
 
@@ -56,6 +57,23 @@ export function useMenuActions(d: MenuDeps) {
     const n = store().paste();
     report(n ? `Pasted ${plural(n, 'part')}` : 'Nothing to paste');
   }, [store, report]);
+  const duplicate = useCallback(() => {
+    const n = store().duplicateSelection();
+    report(n ? `Duplicated ${plural(n, 'part')}` : 'Nothing selected to duplicate');
+  }, [store, report]);
+  /** Align or distribute the selection, by menu label. */
+  const arrange = useCallback((action: string) => {
+    const { parts, selectedIds, placeParts } = store();
+    const selected = parts.filter((p) => selectedIds.includes(p.id));
+    const edge = ALIGN_ACTIONS[action];
+    const needed = edge ? 2 : 3;
+    if (selected.length < needed) {
+      report(`Select ${needed} or more parts to ${edge ? 'align' : 'distribute'}`);
+      return;
+    }
+    placeParts(edge ? alignParts(selected, edge) : distributeParts(selected, DISTRIBUTE_ACTIONS[action]));
+    report(`${action}: ${plural(selected.length, 'part')}`);
+  }, [store, report]);
   const deleteSelection = useCallback(() => {
     const ids = store().selectedIds;
     if (ids.length === 0) return;
@@ -81,6 +99,7 @@ export function useMenuActions(d: MenuDeps) {
   }, [d, report]);
 
   const handleMenuAction = useCallback((action: string) => {
+    if (action in ALIGN_ACTIONS || action in DISTRIBUTE_ACTIONS) { arrange(action); return; }
     switch (action) {
       case 'New Project':
       case 'Close Project':
@@ -113,6 +132,7 @@ export function useMenuActions(d: MenuDeps) {
       case 'Cut': cut(); break;
       case 'Copy': copy(); break;
       case 'Paste': paste(); break;
+      case 'Duplicate': duplicate(); break;
       case 'Delete': deleteSelection(); break;
       case 'Rotate 90°': rotateSelection(); break;
       case 'Select All': selectAll(); break;
@@ -142,7 +162,7 @@ export function useMenuActions(d: MenuDeps) {
       default:
         report(`${action} is not available yet`);
     }
-  }, [d, store, report, undo, redo, cut, copy, paste, deleteSelection, rotateSelection, selectAll, startWire]);
+  }, [d, store, report, undo, redo, cut, copy, paste, duplicate, arrange, deleteSelection, rotateSelection, selectAll, startWire]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     const target = e.target;
@@ -171,6 +191,7 @@ export function useMenuActions(d: MenuDeps) {
       else if (key === 'c') { e.preventDefault(); copy(); }
       else if (key === 'x') { e.preventDefault(); cut(); }
       else if (key === 'v') { e.preventDefault(); paste(); }
+      else if (key === 'd') { e.preventDefault(); duplicate(); }
       else if (key === 'a') { e.preventDefault(); selectAll(); }
       return;
     }
@@ -182,7 +203,7 @@ export function useMenuActions(d: MenuDeps) {
     else if (key === 'r' && !e.altKey) rotateSelection();
     else if (e.key === ' ' && !interactive) { e.preventDefault(); d.setActiveTool('pan'); report('Pan tool: drag to pan canvas'); }
     else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelection();
-  }, [d, handleMenuAction, undo, redo, copy, cut, paste, selectAll, startWire, rotateSelection, deleteSelection, report]);
+  }, [d, handleMenuAction, undo, redo, copy, cut, paste, duplicate, selectAll, startWire, rotateSelection, deleteSelection, report]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);

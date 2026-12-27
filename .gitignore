@@ -145,6 +145,9 @@ vite.config.ts.timestamp-*
 # Binaries and archives
 *.zip
 
+# Tools downloaded by run.sh
+.tools/
+
 # Local-only planning docs, graphify output, and curriculum markdown drafts
 curriculum/**/*.md
 SimuIDE code review keep or rebuild.md

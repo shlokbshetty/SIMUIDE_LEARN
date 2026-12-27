@@ -45,3 +45,6 @@ docker-compose.yml
 # CI/CD
 .github
 .gitlab-ci.yml
+
+# Tools downloaded by run.sh
+.tools
