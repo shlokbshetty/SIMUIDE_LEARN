@@ -318,7 +318,7 @@ export default function App() {
     >
       <header className="studio-head">
         <div className="studio-project">
-          <a href="/learn.html" className="wordmark" aria-label="SimuIDE Learn">
+          <a href="/" className="wordmark" aria-label="SimuIDE Learn">
             <img src="/curriculum/preview/assets/mark.svg" alt="" />
             <span>SimuIDE <b>Sandbox</b></span>
           </a>
@@ -329,7 +329,7 @@ export default function App() {
           <button aria-pressed={activeView === 'code-editor'} onClick={() => setActiveView('code-editor')}><Code2 /> Code</button>
         </nav>
         <div className="studio-actions relative" ref={settingsRef}>
-          <a className="studio-tool" href="/learn.html" title="SimuIDE Learn · 30 interactive labs"><BookOpen /><span>Learn</span></a>
+          <a className="studio-tool" href="/" title="SimuIDE Learn · 30 interactive labs"><BookOpen /><span>Learn</span></a>
           <button
             className="studio-tool"
             onClick={() => setAuthDialogOpen(true)}

@@ -69,7 +69,8 @@ export function routeWire(
   }
   const start = { x: x1, y: y1 };
   const end = { x: x2, y: y2 };
-  const obs = others.map((r) => ({ x: r.x - WIRE_PAD, y: r.y - WIRE_PAD, w: r.w + WIRE_PAD * 2, h: r.h + WIRE_PAD * 2 }));
+  const allRects = [rect1, rect2, ...others].filter((r): r is Rect => Boolean(r));
+  const obs = allRects.map((r) => ({ x: r.x - WIRE_PAD, y: r.y - WIRE_PAD, w: r.w + WIRE_PAD * 2, h: r.h + WIRE_PAD * 2 }));
 
   if (Math.abs(e1.x - e2.x) < 2 || Math.abs(e1.y - e2.y) < 2) return buildPath([start, e1, e2, end]);
 

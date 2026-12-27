@@ -4,7 +4,38 @@ import path from "path";
 import { classifyVendorChunk } from "./src/lib/viteChunks";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "simuide-routes",
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          const rawUrl = req.url || "/";
+          const [pathname, search = ""] = rawUrl.split("?");
+          const q = search ? `?${search}` : "";
+          if (pathname === "/" || pathname === "") {
+            req.url = `/learn.html${q}`;
+          } else if (pathname === "/sandbox" || pathname === "/sandbox/") {
+            req.url = `/index.html${q}`;
+          }
+          next();
+        });
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          const rawUrl = req.url || "/";
+          const [pathname, search = ""] = rawUrl.split("?");
+          const q = search ? `?${search}` : "";
+          if (pathname === "/" || pathname === "") {
+            req.url = `/learn.html${q}`;
+          } else if (pathname === "/sandbox" || pathname === "/sandbox/") {
+            req.url = `/index.html${q}`;
+          }
+          next();
+        });
+      },
+    },
+  ],
   resolve: {
     dedupe: ["react", "react-dom"],
     alias: {
