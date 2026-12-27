@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Code2, Mic, PanelRightClose, Play, Send, Undo2 } from 'lucide-react';
+import { Code2, Mic, PanelRightClose, Play, RefreshCw, RotateCcw, Send, Undo2 } from 'lucide-react';
 import { useProjectStore } from '../../project/projectStore';
 import { applyAiCircuit, describeSupportedParts, type AiCircuitPatch } from './aiCircuit';
+import { checkTutorHealth, formatTutorFailure } from './aiHealth';
 import type { Part, Wire } from '../../project/types';
 import { useSimulationStore } from '../../store/simulationStore';
 import { checkCircuit } from '../../sim/engine';
@@ -33,6 +34,8 @@ interface ChatMsg {
   text: string;
   code?: string;
   circuit?: AiCircuitPatch;
+  retryPrompt?: string;
+  isError?: boolean;
 }
 
 interface AiUndoState {
@@ -49,6 +52,7 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
   const dm = darkMode;
   const [geminiOnline, setGeminiOnline] = useState(false);
   const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
+  const [checkingHealth, setCheckingHealth] = useState(false);
   const microphone = useRef<VoiceInput | null>(null);
   const [listening, setListening] = useState(false);
   const [lastEdit, setLastEdit] = useState<AiUndoState | null>(null);
@@ -59,16 +63,22 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
   ]);
   const endRef = useRef<HTMLDivElement>(null);
 
+  const refreshHealth = async () => {
+    setCheckingHealth(true);
+    const health = await checkTutorHealth();
+    setGeminiOnline(health.online);
+    setGeminiModel(health.model);
+    setCheckingHealth(false);
+    return health;
+  };
+
   useEffect(() => {
     let mounted = true;
-    fetch('/api/learn/health')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!mounted || !d) return;
-        setGeminiOnline(Boolean(d.gemini?.configured ?? d.geminiConfigured));
-        if (d.gemini?.model) setGeminiModel(String(d.gemini.model));
-      })
-      .catch(() => {});
+    void checkTutorHealth().then((health) => {
+      if (!mounted) return;
+      setGeminiOnline(health.online);
+      setGeminiModel(health.model);
+    });
     return () => { mounted = false; };
   }, []);
 
@@ -145,7 +155,13 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
     const simProblems = useSimulationStore.getState().problems;
     const allProblems = [...problems, ...simProblems];
 
-    if (geminiOnline) {
+    let online = geminiOnline;
+    if (!online) {
+      const latestHealth = await refreshHealth();
+      online = latestHealth.online;
+    }
+
+    if (online) {
       try {
         const resp = await fetch('/api/tutor', {
           method: 'POST',
@@ -200,8 +216,20 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
           setSending(false);
           return;
         }
-      } catch {
-        // Fall through to honest deterministic local helper
+        if (!resp.ok) {
+          if (resp.status === 503) setGeminiOnline(false);
+          setMessages((prev) => [
+            ...prev,
+            { role: 'assistant', text: formatTutorFailure(resp.status, data), isError: true, retryPrompt: q },
+          ]);
+          setSending(false);
+          return;
+        }
+      } catch (err) {
+        const message = formatTutorFailure(0, { error: err instanceof Error ? err.message : String(err) });
+        setMessages((prev) => [...prev, { role: 'assistant', text: message, isError: true, retryPrompt: q }]);
+        setSending(false);
+        return;
       }
     }
 
@@ -209,8 +237,7 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
       ? 'No parts on canvas yet. Select or drag Arduino Uno, an LED, and a resistor from Components on the left.'
       : allProblems.length > 0
         ? `Circuit notes (${allProblems.length}): ${allProblems.map((p) => p.message).join(' ')}`
-        : `${store.parts.length} parts and ${store.wires.length} wires. The wiring check found no faults.` +
-          (geminiOnline ? ' I couldn’t reach Gemini just now.' : ' Local mode checks wiring. Connect Gemini to build circuits and generate code.');
+        : `${store.parts.length} parts and ${store.wires.length} wires. The wiring check found no faults. Local mode checks wiring. Connect Gemini to build circuits and generate code.`;
     setMessages((prev) => [...prev, { role: 'assistant', text: summary }]);
     setSending(false);
   };
@@ -269,13 +296,24 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
             </span>
           </div>
         </div>
-        <button
-          className={`p-1.5 rounded-md transition-colors ${dm ? 'hover:bg-white/10 text-[#94a3b8] hover:text-white' : 'hover:bg-[#eef0ef] text-[#64748b] hover:text-[#191e25]'}`}
-          onClick={onToggleCollapse}
-          title="Collapse"
-        >
-          <PanelRightClose size={16} />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            className={`p-1.5 rounded-md transition-colors ${dm ? 'hover:bg-white/10 text-[#94a3b8] hover:text-white' : 'hover:bg-[#eef0ef] text-[#64748b] hover:text-[#191e25]'}`}
+            onClick={() => { void refreshHealth(); }}
+            disabled={checkingHealth}
+            title="Refresh Gemini connection status"
+            aria-label="Refresh Gemini connection status"
+          >
+            <RefreshCw size={14} className={checkingHealth ? 'animate-spin' : ''} />
+          </button>
+          <button
+            className={`p-1.5 rounded-md transition-colors ${dm ? 'hover:bg-white/10 text-[#94a3b8] hover:text-white' : 'hover:bg-[#eef0ef] text-[#64748b] hover:text-[#191e25]'}`}
+            onClick={onToggleCollapse}
+            title="Collapse"
+          >
+            <PanelRightClose size={16} />
+          </button>
+        </div>
       </div>
 
       <div role="log" className="flex-1 overflow-y-auto p-3 space-y-2.5">
@@ -283,7 +321,9 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
           <div key={i} className={`rounded-lg px-3 py-2 text-[12px] leading-relaxed border ${
             m.role === 'user'
               ? (dm ? 'bg-[#252a32] border-white/10 ml-5' : 'bg-[#fff1ea] border-[#f3c4ae] ml-5 text-[#191e25]')
-              : (dm ? 'bg-[#181b20] border-white/10 mr-3' : 'bg-white border-[#e1e3e2] mr-3 text-[#191e25]')
+              : m.isError
+                ? (dm ? 'bg-[#2d1215] border-[#7f1d1d] mr-3 text-[#fca5a5]' : 'bg-[#fef2f2] border-[#fca5a5] mr-3 text-[#991b1b]')
+                : (dm ? 'bg-[#181b20] border-white/10 mr-3' : 'bg-white border-[#e1e3e2] mr-3 text-[#191e25]')
           }`}>
             <p className="whitespace-pre-wrap">{m.text}</p>
             {(m.code || m.circuit) && (
@@ -293,6 +333,16 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
               >
                 <Play size={11} />
                 {m.circuit && m.code ? 'Apply circuit & code' : m.circuit ? 'Apply circuit' : 'Apply code to sketch'}
+              </button>
+            )}
+            {m.retryPrompt && (
+              <button
+                type="button"
+                disabled={sending}
+                onClick={() => { void sendPrompt(m.retryPrompt); }}
+                className="mt-2 inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold border border-current opacity-85 hover:opacity-100 disabled:opacity-40"
+              >
+                <RotateCcw size={11} /> Retry
               </button>
             )}
           </div>
