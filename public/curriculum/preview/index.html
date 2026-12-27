@@ -1647,6 +1647,7 @@
   <script src="./pico-coach.js"></script>
   <script src="./tutor.js"></script>
   <script src="./voice-tutor.js"></script>
+  <script src="./learn-ai-circuit.js"></script>
   <script type="module">
     import { SimuEngine } from "./lab-engine.mjs";
 
@@ -4542,6 +4543,7 @@
           hintLevel: state.hintsShown,
           stepIndex: STEP_DEFS.findIndex((s) => s.key === state.activeStep),
           wires,
+          parts,
           wiringSteps: getWiringSteps(lesson),
           guiding: state.tutorial.active,
           faultPlanted: state.faultPlanted,
@@ -4560,6 +4562,36 @@
             addTutorMessage("tutor", msg, "fail");
             return { text: msg };
           }
+        }
+        if (reply.action === "build_circuit" || reply.action === "edit_circuit" || reply.action === "build_and_run") {
+          const patcher = globalThis.LearnAiCircuit;
+          if (!patcher) {
+            const msg = "Circuit patching helper is not loaded.";
+            addTutorMessage("tutor", msg, "fail");
+            return { text: msg };
+          }
+          const res = patcher.applyLearnCircuitPatch({
+            parts,
+            wires: state.userWires[lesson.id] || wires || [],
+            patch: reply.circuit,
+            activeStep: state.activeStep,
+            faultPlanted: state.faultPlanted
+          });
+          if (res.blocked) {
+            addTutorMessage("tutor", res.reason, "fail");
+            return { text: res.reason };
+          }
+          pushUndoSnapshot();
+          state.userWires[lesson.id] = res.wires;
+          renderCanvas();
+          if (compact.matches) showPanel(false);
+          setRightMode("canvas");
+          if (reply.code) applyAiWriteCode(reply.code);
+          if (reply.action === "build_and_run") runFullVerifyAndExecute();
+          const note = res.warnings?.length ? ` (${res.warnings.join(" ")})` : "";
+          const msg = `${reply.text}${note}`;
+          addTutorMessage("tutor", msg, "pass");
+          return { text: msg, action: reply.action, code: reply.code, circuit: reply.circuit };
         }
         if (reply.action === "write_code") {
           applyAiWriteCode(reply.code || null);

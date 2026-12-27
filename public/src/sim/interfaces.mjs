@@ -121,6 +121,8 @@ export function createLocalTutor({ endpoint = "/api/tutor" } = {}) {
             board: payload.lesson?.board,
             language: payload.language || payload.lesson?.rightPane?.code?.defaultLanguage,
             pinPlan: (payload.wiringSteps || []).map((w) => `${w.from} -> ${w.to}`),
+            ...(Array.isArray(payload.parts) ? { parts: payload.parts } : {}),
+            ...(Array.isArray(payload.wires) ? { wires: payload.wires } : {}),
             stepIndex: payload.stepIndex,
             faultPlanted: payload.faultPlanted,
             wiringSummary: payload.checkerResult?.diagnostics?.slice(0, 3) || [],
@@ -139,6 +141,7 @@ export function createLocalTutor({ endpoint = "/api/tutor" } = {}) {
             text: data.text,
             action: data.action || undefined,
             code: typeof data.code === "string" && data.code.trim() ? data.code : undefined,
+            circuit: data.circuit && typeof data.circuit === "object" ? data.circuit : undefined,
             source: "gemini"
           };
         }
