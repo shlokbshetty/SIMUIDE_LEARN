@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Grid3X3, Moon, Settings, Sun, BookOpen, Code2, CircuitBoard, User } from 'lucide-react';
+import { Grid3X3, Moon, Settings, Sun, BookOpen, Code2, CircuitBoard, User, LogOut } from 'lucide-react';
 import './styles/studio.css';
 import { MenuBar } from './features/workspace/MenuBar';
 import { MainToolbar } from './features/workspace/MainToolbar';
@@ -24,8 +24,8 @@ import type { CircuitTemplate, ExampleSketch } from './project/examples';
 import ArduinoToolbar from './features/editor/ArduinoToolbar';
 import LoadDialog from './features/workspace/LoadDialog';
 import { AuthDialog } from './features/workspace/AuthDialog';
-import { fetchCurrentUser, type AuthUser } from './api/auth';
-import { subscribeFirebaseAuth, saveUserPreferencesToFirestore, type AuthUserSummary } from './lib/firebase';
+import { fetchCurrentUser, logoutAccount, type AuthUser } from './api/auth';
+import { subscribeFirebaseAuth, saveUserPreferencesToFirestore, signOutFirebase, type AuthUserSummary } from './lib/firebase';
 import { computeGuestStatus, formatRemaining, readGuestRecord, type GuestStatus } from './lib/guestSession';
 import { useArduinoStore } from './store/arduinoStore';
 import { useSimulationStore } from './store/simulationStore';
@@ -80,6 +80,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<AuthUserSummary | null>(null);
   const [authResolved, setAuthResolved] = useState(false);
@@ -336,28 +337,82 @@ export default function App() {
         </nav>
         <div className="studio-actions relative" ref={settingsRef}>
           <a className="studio-tool" href="/" title="SimuIDE Learn · 30 interactive labs"><BookOpen /><span>Learn</span></a>
-          <button
-            className="studio-tool"
-            onClick={() => setAuthDialogOpen(true)}
-            title={
-              firebaseUser
-                ? `Signed in as ${firebaseUser.displayName || firebaseUser.email}`
-                : authUser
-                  ? `Signed in as @${authUser.username}`
-                  : 'Sign in or 1h Guest pass'
-            }
-          >
-            <User />
-            <span>
-              {firebaseUser
-                ? (firebaseUser.displayName?.split(' ')[0] || 'Google')
-                : authUser
-                  ? `@${authUser.username}`
-                  : guestStatus.active
-                    ? `Guest · ${formatRemaining(guestStatus.remainingMs)}`
-                    : 'Sign In'}
-            </span>
-          </button>
+          <div className="relative">
+            <button
+              className="studio-tool"
+              onClick={() => {
+                if (firebaseUser || authUser || guestStatus.active) setProfileMenuOpen((o) => !o);
+                else setAuthDialogOpen(true);
+              }}
+              title={
+                firebaseUser
+                  ? `Signed in as ${firebaseUser.displayName || firebaseUser.email}`
+                  : authUser
+                    ? `Signed in as @${authUser.username}`
+                    : guestStatus.active
+                      ? `Guest · ${formatRemaining(guestStatus.remainingMs)} left`
+                      : 'Sign in or 1h Guest pass'
+              }
+            >
+              {firebaseUser?.photoURL ? (
+                <img src={firebaseUser.photoURL} alt="" className="w-5 h-5 rounded-full object-cover" referrerPolicy="no-referrer" />
+              ) : guestStatus.active && !firebaseUser && !authUser ? (
+                <span className="w-5 h-5 rounded-full bg-[#e05315] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">G</span>
+              ) : (
+                <User />
+              )}
+              <span>
+                {firebaseUser
+                  ? (firebaseUser.displayName?.split(' ')[0] || 'Google')
+                  : authUser
+                    ? `@${authUser.username}`
+                    : guestStatus.active
+                      ? 'Guest'
+                      : 'Sign In'}
+              </span>
+            </button>
+            {profileMenuOpen && (firebaseUser || authUser || guestStatus.active) && (
+              <div className={`absolute right-0 top-full mt-1.5 w-[224px] rounded-xl shadow-xl z-[110] p-2 border ${dm ? 'bg-[#1f232a] border-white/15 text-[#f1f4f9]' : 'bg-white border-[#e1e3e2] text-[#191e25]'}`}>
+                <div className="flex items-center gap-2.5 px-2 py-2">
+                  {firebaseUser?.photoURL ? (
+                    <img src={firebaseUser.photoURL} alt="" className="w-8 h-8 rounded-full object-cover shrink-0" referrerPolicy="no-referrer" />
+                  ) : guestStatus.active && !firebaseUser && !authUser ? (
+                    <span className="w-8 h-8 rounded-full bg-[#e05315] text-white text-[13px] font-bold inline-flex items-center justify-center shrink-0">G</span>
+                  ) : (
+                    <User size={20} className="shrink-0 opacity-70" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[12.5px] font-bold truncate">
+                      {firebaseUser?.displayName || (authUser ? `@${authUser.username}` : 'Guest')}
+                    </div>
+                    <div className="text-[11px] opacity-65 truncate">
+                      {firebaseUser?.email || authUser?.email || `${formatRemaining(guestStatus.remainingMs)} left · 1h/24h pass`}
+                    </div>
+                  </div>
+                </div>
+                <div className={`h-px my-1 ${dm ? 'bg-white/10' : 'bg-[#e1e3e2]'}`} />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setProfileMenuOpen(false);
+                    if (firebaseUser) await signOutFirebase();
+                    if (authUser) { logoutAccount(); setAuthUser(null); }
+                    if (!firebaseUser && !authUser && guestStatus.active) {
+                      const rec = readGuestRecord();
+                      if (rec) {
+                        rec.expiresAt = Date.now() - 1;
+                        localStorage.setItem('simuide.guest.v1', JSON.stringify(rec));
+                        setGuestStatus(computeGuestStatus(rec));
+                      }
+                    }
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12.5px] font-semibold text-[#dc2626] hover:bg-[#dc2626]/10"
+                >
+                  <LogOut size={14} /> Sign out
+                </button>
+              </div>
+            )}
+          </div>
           <button id="studioTheme" role="switch" aria-label="Dark mode" aria-checked={dm} className="studio-tool" onClick={toggleDarkMode} title={dm ? 'Switch to light mode' : 'Switch to dark mode'}>
             <Sun /><Moon />
           </button>
