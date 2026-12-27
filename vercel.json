@@ -3,7 +3,7 @@
   "buildCommand": "npm run build && cp dist/index.html dist/sandbox.html && cp dist/learn.html dist/index.html",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://YOUR-SERVICE.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://simuide-learn.onrender.com/api/:path*" },
     { "source": "/sandbox", "destination": "/sandbox.html" },
     { "source": "/sandbox/:path*", "destination": "/sandbox.html" }
   ]
