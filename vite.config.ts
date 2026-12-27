@@ -6,9 +6,21 @@ import { classifyVendorChunk } from "./src/lib/viteChunks";
 export default defineConfig({
   plugins: [react()],
   resolve: {
+    dedupe: ["react", "react-dom"],
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
+  },
+  optimizeDeps: {
+    include: [
+      "react",
+      "react-dom",
+      "zustand",
+      "lucide-react",
+      "firebase/app",
+      "firebase/auth",
+      "firebase/firestore",
+    ],
   },
   build: {
     rollupOptions: {
