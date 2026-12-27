@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Grid3X3, Moon, Settings, Sun, BookOpen, Code2, CircuitBoard, User } from 'lucide-react';
 import './styles/studio.css';
@@ -9,6 +10,12 @@ import { AIPanel } from './features/ai-tutor/AIPanel';
 import { AboutDialog, ExamplesDialog } from './features/workspace/HelpDialogs';
 import { StatusBar } from './features/workspace/StatusBar';
 import { BottomPanel } from './features/editor/BottomPanel';
+declare global {
+  interface Window {
+    themeWave: (button: HTMLElement | null, update: () => void) => void;
+  }
+}
+
 const Editor = lazy(() => import('./features/editor/Editor').then((m) => ({ default: m.Editor })));
 import { Sidebar } from './features/editor/Sidebar';
 import type { FileNode, OpenTab } from './features/editor/types';
@@ -63,12 +70,13 @@ export default function App() {
   const partSearchRef = useRef<HTMLInputElement>(null);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('simuide-theme') === 'dark');
   const toggleDarkMode = useCallback(() => {
-    setDarkMode((prev) => {
-      const next = !prev;
-      localStorage.setItem('simuide-theme', next ? 'dark' : 'light');
-      return next;
+    window.themeWave(document.getElementById('studioTheme'), () => {
+      flushSync(() => setDarkMode(prev => !prev));
     });
   }, []);
+  useEffect(() => {
+    localStorage.setItem('simuide-theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
@@ -344,8 +352,8 @@ export default function App() {
                     : 'Sign In'}
             </span>
           </button>
-          <button className="studio-tool" onClick={toggleDarkMode} title={dm ? 'Switch to light mode' : 'Switch to dark mode'}>
-            {dm ? <Sun /> : <Moon />}
+          <button id="studioTheme" role="switch" aria-label="Dark mode" aria-checked={dm} className="studio-tool" onClick={toggleDarkMode} title={dm ? 'Switch to light mode' : 'Switch to dark mode'}>
+            <Sun /><Moon />
           </button>
           <button className="studio-tool" onClick={() => setSettingsOpen((s) => !s)} aria-expanded={settingsOpen} title="Settings">
             <Settings />

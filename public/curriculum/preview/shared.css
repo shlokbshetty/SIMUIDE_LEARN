@@ -54,3 +54,33 @@
 .path-art[data-part=led]::after { background-position:0 100%; inset:43% -7% -9% 41%; rotate:12deg; }
 :root { --pico-panel:#e3eaf3; --pico-line:#c9d4e3; }
 :root[data-theme=dark],.studio.dark { --pico-panel:#182231; --pico-line:#36465b; }
+
+/* One switch across the static lessons and the React workbench. */
+body :is(#themeToggle,#studioTheme)[role=switch] {
+  --disc:26px; display:inline-flex; align-items:center; justify-content:space-around;
+  position:relative; isolation:isolate; flex:none; gap:0!important; padding:3px!important;
+  height:calc(var(--disc) + 8px); width:calc(2 * var(--disc) + 8px); border-radius:99px;
+  border:1px solid #dce1e4; background:#f1f3f5; color:#687381; cursor:pointer;
+}
+body :is(#themeToggle,#studioTheme)[aria-checked=true] { background:#111820; border-color:#424d59; color:#a6b1c2; }
+:is(#themeToggle,#studioTheme)[role=switch]::before {
+  content:""; position:absolute; left:3px; top:3px; width:var(--disc); height:var(--disc);
+  background:white; box-shadow:0 1px 4px #17243726; border-radius:50%; z-index:-1;
+  transition:transform .3s var(--ease);
+}
+:is(#themeToggle,#studioTheme)[aria-checked=true]::before { transform:translateX(100%); background:#364357; }
+body :is(#themeToggle,#studioTheme)[role=switch] svg { display:block; width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+:is(#themeToggle,#studioTheme)[aria-checked=false] svg:first-child { color:#b5470b; }
+:is(#themeToggle,#studioTheme)[aria-checked=true] svg:last-child { color:#e3efff; }
+body :is(#themeToggle,#studioTheme)[role=switch]:hover { border-color:#87919e; }
+@media(max-width:600px) {
+  body :is(#themeToggle,#studioTheme)[role=switch] { --disc:23px; }
+}
+@media(max-width:440px) {
+  body :is(#themeToggle,#studioTheme)[role=switch] { width:32px; }
+  body :is(#themeToggle,#studioTheme)[aria-checked=false] svg:last-child,
+  body :is(#themeToggle,#studioTheme)[aria-checked=true] svg:first-child,
+  body :is(#themeToggle,#studioTheme)[role=switch]::before { display:none; }
+}
+::view-transition-old(root),::view-transition-new(root) { animation:none; mix-blend-mode:normal; }
+::view-transition-new(root) { z-index:1; }

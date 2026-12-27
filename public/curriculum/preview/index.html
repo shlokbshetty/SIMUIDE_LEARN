@@ -1382,7 +1382,7 @@
       <div class="topbar-actions">
         <button class="btn" id="learnAuthBtn" type="button" title="Google Sign-In or 1h Guest pass">Sign in</button>
         <a class="btn" href="../../index.html" title="Open Free Sandbox">Sandbox <svg class="icon" aria-hidden="true"><use href="assets/tools.svg#ArrowUpRight"/></svg></a>
-        <button class="btn" id="themeToggle" type="button" aria-label="Toggle light or dark theme" style="width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;"></button>
+        <button class="btn" id="themeToggle" type="button" aria-label="Toggle light or dark theme"></button>
         <div class="lab-status">
           <span class="state-pill" id="execStatePill">Ready</span>
           <span class="meta-mono" id="simSpeedMeta">Idle</span>
@@ -1645,6 +1645,7 @@
   <script src="./vendor/wokwi-elements.bundle.min.js"></script>
   <script src="./lessons-bundle.js"></script>
   <script src="./wiring-check.js"></script>
+  <script src="./theme.js"></script>
   <script src="./pico.js"></script>
   <script src="./pico-coach.js"></script>
   <script src="./tutor.js"></script>
@@ -4879,28 +4880,6 @@
           el.tutorProgressBadge.title = tutor.statusLabel;
         }
       });
-
-      // Theme sync (shared with learn.html and sandbox)
-      (function initLabTheme() {
-        const btn = document.getElementById("themeToggle");
-        const sunSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-17.07 7.07 1.41-1.41m11.32-11.32 1.41-1.41"/></svg>';
-        const moonSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-        function applyTheme(t) {
-          document.documentElement.setAttribute("data-theme", t);
-          if (btn) {
-            btn.innerHTML = t === "dark" ? sunSvg : moonSvg;
-            btn.title = t === "dark" ? "Switch to light mode" : "Switch to dark mode";
-          }
-        }
-        applyTheme(localStorage.getItem("simuide-theme") || "light");
-        if (btn) {
-          btn.addEventListener("click", () => {
-            const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-            localStorage.setItem("simuide-theme", next);
-            applyTheme(next);
-          });
-        }
-      })();
 
       // Boot from URL ?lesson=...&guide=1 or last saved lab
       const params = new URLSearchParams(window.location.search);

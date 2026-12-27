@@ -304,3 +304,40 @@ dialog h2{margin:12px auto}
   .scene:has(.hero-pico:hover) .led { translate:7% -7%; }
   .scene:has(.hero-pico:hover) .resistor { translate:4% 6%; }
 }
+
+/* Pill Nav and Glass Surface patterns, adapted for the static landing page. */
+.site-head { position:sticky; top:0; z-index:12; padding:14px 0 4px; border:0; background:transparent; pointer-events:none; }
+.site-head .wrap {
+  position:relative; height:66px; padding:0 11px 0 20px; border:1px solid var(--line);
+  border-radius:48px; pointer-events:auto; background:var(--surface);
+  box-shadow:inset 0 1px 0 #ffffff38,0 5px 20px #1929370c,0 1px 3px #19293706;
+}
+@supports (backdrop-filter:blur(12px)) {
+  .site-head .wrap { background:color-mix(in srgb,var(--surface) 82%,transparent); backdrop-filter:blur(18px) saturate(135%); }
+}
+.site-head #openLab { border-radius:32px; }
+#lessons,#how { scroll-margin-top:86px; }
+@media(min-width:851px) {
+  .site-head #nav { gap:2px; }
+  #nav > * { position:relative; isolation:isolate; overflow:hidden; border-radius:30px; padding:10px clamp(8px,1.1vw,18px); white-space:nowrap; transition:color .2s; }
+  #nav > *::before { content:""; position:absolute; inset:0; z-index:-1; background:var(--charcoal); clip-path:circle(0 at 50% 120%); transition:clip-path .32s var(--ease); }
+  #nav > :is(:hover,:focus-visible) { color:var(--surface); }
+  #nav > :is(:hover,:focus-visible)::before { clip-path:circle(90% at 50% 120%); }
+}
+@media(min-width:851px) and (max-width:1010px) {
+  .site-head .wrap { width:98%; padding-left:12px; }
+  #nav > * { padding:9px 6px; font-size:13px; }
+  .head-actions { gap:5px; }
+}
+@media(max-width:850px) {
+  .site-head { padding-top:8px; }
+  .site-head .wrap { height:58px; width:95%; padding:0 10px 0 14px; }
+  #nav { top:calc(100% + 7px); border:1px solid var(--line); border-radius:20px; padding:10px 20px; }
+}
+@media(max-width:480px) {
+  .head-actions,.site-head .wrap { gap:4px; }
+  .site-head .wordmark { font-size:16px; gap:4px; }
+  .site-head .wordmark img { width:25px; }
+  .site-head #openLab { height:36px; padding:0 10px; }
+}
+@media(max-width:360px) { .site-head .wordmark img { display:none; } }
