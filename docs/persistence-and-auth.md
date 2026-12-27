@@ -26,7 +26,7 @@ Both **SimuIDE Learn** and **SimuIDE Sandbox** let learners click **Continue as 
 
 - Grants **1 hour** of access per device every **24 hours**.
 - Tracked on the client (`localStorage` key `simuide.guest.v1` + `simuide.deviceId.v1`) and on the server via an `HttpOnly`, `SameSite=Lax` signed cookie (`simuide_guest`) issued by `POST /api/auth/guest`.
-- Guest progress remains in the current browser.
+- Guest progress remains in the current browser, apart from that of any account. Someone who signs in after working as a guest is asked whether to add that work to the account.
 
 ---
 

@@ -3,6 +3,7 @@ import { useSimulationStore } from './simulationStore';
 import { useProjectStore } from '../project/projectStore';
 import { checkCircuit } from '../sim/engine';
 import { part, wire } from '../sim/testCircuits';
+import { starterProject } from '../project/starter';
 import { appendOutput, type SerialEntry } from './serialLog';
 import echoHex from '../sim/__fixtures__/serial_echo.hex?raw';
 import blinkHex from '../sim/__fixtures__/blink.hex?raw';
@@ -69,6 +70,35 @@ describe('serial log in the simulation store', () => {
     sim().clearSerial();
     sim().sendSerial('hello', '\n');
     expect(sim().serialLog).toEqual([]);
+  });
+});
+
+describe('opening another circuit', () => {
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  });
+  afterEach(() => { sim().stop(); vi.unstubAllGlobals(); });
+
+  it('stops the run and drops its problems', () => {
+    const { parts, wires } = starterProject();
+    const project = useProjectStore.getState();
+    for (const open of [() => project.newProject(), () => project.loadProject(starterProject()), () => project.replaceCircuit(parts, wires)]) {
+      sim().start(blinkHex);
+      sim().setProblems([{ level: 'warning', key: 'old', message: 'Old' }]);
+      open();
+      expect(sim().isRunning).toBe(false);
+      expect(sim().problems).toEqual([]);
+    }
+  });
+
+  it('keeps running while the circuit is edited', () => {
+    const project = useProjectStore.getState();
+    sim().start(blinkHex);
+    const led = project.addPart('led', 0, 0);
+    project.applyCircuitSnapshot([led], []);
+    project.undo();
+    expect(sim().isRunning).toBe(true);
   });
 });
 

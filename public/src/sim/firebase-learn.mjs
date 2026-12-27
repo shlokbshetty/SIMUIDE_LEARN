@@ -1,4 +1,4 @@
-import { fromCloudProgress, toCloudProgress } from "../../curriculum/preview/progress.mjs";
+import { fromCloudProgress, switchOwner, toCloudProgress } from "../../curriculum/preview/progress.mjs";
 
 const FIREBASE_CDN = "https://www.gstatic.com/firebasejs/11.4.0";
 
@@ -27,6 +27,14 @@ export async function initFirebaseLearn() {
   }
 }
 
+/** Put this learner's own progress in place. Pages that show progress listen for the event. */
+function showProgressOf(user) {
+  const switched = switchOwner(user?.uid ?? null, (lessons) => window.confirm(
+    `Add the work on ${lessons} lesson${lessons === 1 ? "" : "s"} done as a guest to this account?\n\nIf it isn't yours, choose Cancel. It is then kept for guests on this device.`
+  ));
+  if (switched) window.dispatchEvent(new Event("simuide-learn-switched"));
+}
+
 export async function signInLearnGoogle() {
   const s = await initFirebaseLearn();
   if (!s.configured) throw new Error("Firebase is not configured. Add VITE_FIREBASE_* keys to .env.");
@@ -35,6 +43,7 @@ export async function signInLearnGoogle() {
   const cred = await authMod.signInWithPopup(s.auth, provider);
   const u = cred.user;
   s.user = u;
+  showProgressOf(u);
   await fsMod.setDoc(
     fsMod.doc(s.db, "users", u.uid),
     {
@@ -81,6 +90,7 @@ export async function signInLearnEmail(email, password) {
     const cred = await authMod.signInWithEmailAndPassword(s.auth, String(email || "").trim(), String(password || ""));
     const u = cred.user;
     s.user = u;
+    showProgressOf(u);
     await fsMod.setDoc(
       fsMod.doc(s.db, "users", u.uid),
       { uid: u.uid, email: u.email, displayName: u.displayName || String(email).split("@")[0], lastLoginAt: fsMod.serverTimestamp() },
@@ -104,6 +114,7 @@ export async function signUpLearnEmail(name, email, password) {
     const u = cred.user;
     await authMod.updateProfile(u, { displayName: cleanName });
     s.user = u;
+    showProgressOf(u);
     await fsMod.setDoc(
       fsMod.doc(s.db, "users", u.uid),
       { uid: u.uid, email: u.email, displayName: cleanName, photoURL: null, lastLoginAt: fsMod.serverTimestamp() },
@@ -120,6 +131,7 @@ export async function signOutLearnGoogle() {
   if (s.auth && s.mods?.authMod) {
     await s.mods.authMod.signOut(s.auth);
     s.user = null;
+    showProgressOf(null);
   }
 }
 
@@ -136,6 +148,7 @@ export async function onLearnAuthChanged(cb) {
     let settled = false;
     const unsub = s.mods.authMod.onAuthStateChanged(s.auth, (u) => {
       s.user = u;
+      showProgressOf(u);
       cb(u ? { uid: u.uid, email: u.email, displayName: u.displayName, photoURL: u.photoURL } : null, true);
       if (!settled) {
         settled = true;

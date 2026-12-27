@@ -4,6 +4,8 @@
  */
 
 export const STORAGE_KEY = "simuide.learn.v1";
+/** Whose progress is under `STORAGE_KEY`: an account's uid, or "guest". */
+export const OWNER_KEY = "simuide.learn.owner";
 export const STEP_KEYS = ["theory", "calculate", "build", "measure", "explain", "fixFault", "challenge"];
 
 const FIRST_LESSON = "m1-l1-blink-external-led";
@@ -41,6 +43,50 @@ export function saveProgressStore(store) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
   } catch {}
+}
+
+/** The lessons a learner has done anything in. */
+export function lessonsWorkedOn(store) {
+  const { completedLabs, ...rest } = normalizeProgress(store);
+  return union(completedLabs, MAPS.flatMap((key) => Object.keys(rest[key]).map((id) => id.split("::")[0])));
+}
+
+const GUEST = "guest";
+const asideKey = (owner) => `${STORAGE_KEY}:${owner}`;
+
+/**
+ * Give each account on this device, and its guests, progress of their own.
+ * What the last one did is set aside until they are back.
+ * @param {string | null} uid the account that is signed in, or null for a guest
+ * @param {(lessons: number) => boolean} addGuestWork asked when there is work done as a guest
+ * @returns whether other progress is now in place
+ */
+export function switchOwner(uid, addGuestWork = () => false) {
+  const owner = uid || GUEST;
+  try {
+    const before = localStorage.getItem(OWNER_KEY);
+    if (before === owner) return false;
+    // Progress from before owners were kept belongs to whoever is using it.
+    if (before !== null) {
+      let own = localStorage.getItem(asideKey(owner));
+      const guestWork = before === GUEST ? loadProgressStore() : null;
+      const lessons = guestWork ? lessonsWorkedOn(guestWork).length : 0;
+      if (lessons > 0 && addGuestWork(lessons)) {
+        own = JSON.stringify(mergeLearnProgress(own ? JSON.parse(own) : {}, guestWork));
+      } else {
+        const current = localStorage.getItem(STORAGE_KEY);
+        if (current !== null) localStorage.setItem(asideKey(before), current);
+      }
+      if (own === null) localStorage.removeItem(STORAGE_KEY);
+      else localStorage.setItem(STORAGE_KEY, own);
+      localStorage.removeItem(asideKey(owner));
+    }
+    // Last, because other tabs reload when it changes.
+    localStorage.setItem(OWNER_KEY, owner);
+    return before !== null;
+  } catch {
+    return false;
+  }
 }
 
 export function markLessonComplete(store, lessonId, now = new Date()) {
@@ -84,13 +130,13 @@ const PIN = /^[^\s:<>"'&]{1,40}:[^\s:<>"'&]{1,40}$/;
 const COLOR = /^(?:[a-z]{1,20}|#[0-9a-f]{3,8})$/i;
 const partIds = (lesson) => new Set((lesson.rightPane.canvas.starterDiagram.parts || []).map((p) => p.id));
 
+const isWire = (wire) => Array.isArray(wire) && [wire[0], wire[1]].every((end) => typeof end === "string" && PIN.test(end));
+
 /** A saved wire as the canvas draws it, or null if it can't belong to these parts. */
 function cleanWire(wire, parts) {
-  if (!Array.isArray(wire)) return null;
+  if (!isWire(wire)) return null;
   const [from, to, color] = wire;
-  for (const end of [from, to]) {
-    if (typeof end !== "string" || !PIN.test(end) || !parts.has(end.split(":")[0])) return null;
-  }
+  if (![from, to].every((end) => parts.has(end.split(":")[0]))) return null;
   return [from, to, typeof color === "string" && COLOR.test(color) ? color : "green", []];
 }
 
@@ -175,8 +221,11 @@ const reject = (message) => { throw new BackupError(message); };
 const isDate = (value) => typeof value === "string" && value.length <= 40 && !Number.isNaN(Date.parse(value));
 
 /**
- * Check a backup file completely before any of it is used.
- * @returns {{ progress: object, exportedAt: string | null, skipped: number }} `skipped` counts lessons this course doesn't have
+ * Check a backup file completely before any of it is used. A damaged file is
+ * rejected as a whole. Work that is fine but no longer fits the course, because
+ * a lesson changed since, is left out.
+ * @returns {{ progress: object, exportedAt: string | null, skipped: number, changed: number }}
+ *   `skipped` counts lessons this course doesn't have, and `changed` those with something left out
  * @throws {Error} with a message for the learner
  */
 export function readBackup(text, lessons) {
@@ -195,6 +244,7 @@ export function readBackup(text, lessons) {
 
   const byId = new Map(lessons.map((l) => [l.id, l]));
   const unknown = new Set();
+  const changed = new Set();
   const known = (id) => byId.has(id) || (unknown.add(id), false);
   const progress = normalizeProgress(null);
 
@@ -204,7 +254,10 @@ export function readBackup(text, lessons) {
   progress.completedLabs = union(from.completedLabs.filter(known), []);
   if (byId.has(from.lastLessonId)) progress.lastLessonId = from.lastLessonId;
 
-  /** Copy one map, checking each value. Lessons that no longer exist are skipped. */
+  /**
+   * Copy one map, checking each value. Lessons that no longer exist are skipped.
+   * `check` returns what to keep, null to leave it out, or undefined if it is damaged.
+   */
   const copy = (key, what, check) => {
     if (from[key] === undefined) return;
     if (!isMap(from[key])) reject(`The ${what} in this backup are damaged.`);
@@ -214,17 +267,23 @@ export function readBackup(text, lessons) {
       const lesson = byId.get(lessonId);
       const checked = check(value, lesson, lang);
       if (checked === undefined) reject(`The ${what} for "${lesson.title}" are damaged.`);
-      progress[key][id] = checked;
+      if (checked === null) changed.add(lessonId);
+      else progress[key][id] = checked;
     }
   };
   const string = (value) => (typeof value === "string" ? value : undefined);
   const answer = (value) => (Number.isFinite(value) ? value : string(value));
   const isCount = (n) => Number.isInteger(n) && n >= 0;
 
-  copy("stepDoneByLesson", "finished steps", (steps) => (
-    Array.isArray(steps) && steps.every((s) => STEP_KEYS.includes(s)) ? union(steps, []) : undefined));
+  copy("stepDoneByLesson", "finished steps", (steps, lesson) => {
+    if (!Array.isArray(steps) || steps.some((s) => typeof s !== "string")) return undefined;
+    const kept = union(steps.filter((s) => STEP_KEYS.includes(s)), []);
+    if (steps.some((s) => !STEP_KEYS.includes(s))) changed.add(lesson.id);
+    return kept;
+  });
   copy("completedAtByLesson", "completion dates", (date) => (isDate(date) ? new Date(date).toISOString() : undefined));
-  copy("codeByKey", "sketches", (code, lesson, lang) => (lesson.supportedLanguages.includes(lang) ? string(code) : undefined));
+  copy("codeByKey", "sketches", (code, lesson, lang) => (
+    typeof code !== "string" ? undefined : lesson.supportedLanguages.includes(lang) ? code : null));
   copy("calcByLesson", "calculations", answer);
   copy("measureByLesson", "measurements", answer);
   copy("explainByLesson", "explanations", string);
@@ -235,12 +294,14 @@ export function readBackup(text, lessons) {
     return valid ? { misses: { ...practice.misses }, hints: practice.hints } : undefined;
   });
   copy("canvasByLesson", "wires", (canvas, lesson) => {
-    if (!isMap(canvas) || !Array.isArray(canvas.wires)) return undefined;
+    if (!isMap(canvas) || !Array.isArray(canvas.wires) || !canvas.wires.every(isWire)) return undefined;
     const cleaned = cleanCanvas(canvas, lesson);
-    return cleaned.wires.length === canvas.wires.length ? cleaned : undefined;
+    if (cleaned.wires.length < canvas.wires.length) changed.add(lesson.id);
+    // With none of its wires left, it would only clear the learner's present canvas.
+    return cleaned.wires.length === 0 && canvas.wires.length > 0 ? null : cleaned;
   });
 
-  return { progress, exportedAt: isDate(file.exportedAt) ? file.exportedAt : null, skipped: unknown.size };
+  return { progress, exportedAt: isDate(file.exportedAt) ? file.exportedAt : null, skipped: unknown.size, changed: changed.size };
 }
 
 /** Add a backup to the current progress. Where both have wires, code or answers for a lesson, the backup's are used. */
