@@ -1,8 +1,9 @@
 import type { Part, PinRef, Wire } from '../project/types';
 import { Atmega328p, CPU_HZ } from './avr';
+import { LogicCapture } from './logicCapture';
 import { Netlist } from './netlist';
 import type { LcdView } from './devices';
-import { isSupportedPart, PART_DEFS, POWER_PINS, sensorActive, UNO_DIGITAL, UNO_IO, type McuPinMode } from './parts';
+import { isSupportedPart, PART_DEFS, POWER_PINS, sensorActive, UNO_IO, type McuPinMode } from './parts';
 import { Peripherals, type OledView } from './peripherals';
 import { solve, type NetElement, type Solution } from './solver';
 
@@ -32,12 +33,10 @@ export interface SimView {
   modules: Record<string, { power: boolean; active: boolean }>;
   /** Onboard Arduino Uno indicator LEDs. */
   unos: Record<string, { power: boolean; l: boolean; tx: boolean; rx: boolean }>;
-  /** Digital pin levels and PWM duty-cycle statistics for the Logic Analyzer. */
-  pins: Record<string, { high: boolean; duty: number; edges: number }>;
 }
 
 export const EMPTY_VIEW: SimView = {
-  leds: {}, servos: {}, buzzers: {}, segments: {}, pixels: {}, lcds: {}, oleds: {}, modules: {}, unos: {}, pins: {},
+  leds: {}, servos: {}, buzzers: {}, segments: {}, pixels: {}, lcds: {}, oleds: {}, modules: {}, unos: {},
 };
 
 export const FRAME_CYCLES = Math.round(CPU_HZ / 60);
@@ -90,6 +89,9 @@ export class SimEngine {
   private lastTxCycle = -Infinity;
   private lastRxCycle = -Infinity;
 
+  /** Digital pin history for the Logic Analyzer. */
+  readonly logic = new LogicCapture();
+
   onSerial?: (char: string) => void;
 
   constructor(parts: Part[], wires: Wire[], hex: string | null) {
@@ -101,6 +103,7 @@ export class SimEngine {
         this.onSerial?.(c);
       };
       this.mcu.onPinEdge = (pin, high, cycle) => this.recordEdge(pin, high, cycle);
+      this.mcu.onPinLevel = (pin, high, cycle) => this.logic.record(pin, high, cycle);
       for (const pin of UNO_IO) {
         this.stats.set(pin, { high: false, lastEdge: 0, highCycles: 0, edges: 0, riseAt: 0, pulseUs: null, pulseAt: 0 });
       }
@@ -206,6 +209,7 @@ export class SimEngine {
     const frame = this.mcu ? this.mcu.cycles - this.frameStart : cycles;
     const snapshot = this.solveWith(new Map());
     this.writeInputs(snapshot);
+    if (this.mcu) this.logic.advance(this.mcu.cycles);
     this.checkDynamic(snapshot);
     return this.view(snapshot, frame);
   }
@@ -423,18 +427,8 @@ export class SimEngine {
       const rx = this.mcu !== null && this.mcu.cycles - this.lastRxCycle < CPU_HZ * 0.08;
       unos[this.uno.id] = { power: true, l, tx, rx };
     }
-    const pins: SimView['pins'] = {};
-    if (this.uno) {
-      for (const pin of UNO_DIGITAL) {
-        const s = this.stats.get(pin);
-        const duty = s && frame > 0 ? Math.min(1, Math.max(0, s.highCycles / frame)) : (v(this.unoNet(pin)) > 2.5 ? 1 : 0);
-        const edges = s?.edges ?? 0;
-        const high = v(this.unoNet(pin)) > 2.5 || duty >= 0.5;
-        pins[pin] = { high, duty, edges };
-      }
-    }
     const displays = this.peripherals?.view() ?? { pixels: {}, lcds: {}, oleds: {} };
-    return { leds, servos, buzzers, segments, modules, unos, pins, ...displays };
+    return { leds, servos, buzzers, segments, modules, unos, ...displays };
   }
 
   /** Uno pin wired straight to one of these pins of a part, if any. */

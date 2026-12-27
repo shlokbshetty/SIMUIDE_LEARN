@@ -1,34 +1,95 @@
 import { describe, expect, it } from 'vitest';
+import { CPU_HZ } from '../../sim/avr';
+import { LogicCapture } from '../../sim/logicCapture';
 import {
-  ALL_LOGIC_CHANNELS,
-  appendLogicSample,
-  buildStepWavePoints,
+  buildLogicPath,
+  cyclesOfMs,
   DEFAULT_LOGIC_CHANNELS,
+  DEFAULT_TIMEBASE_MS,
+  describeTrace,
   formatDutyPct,
+  formatFrequency,
+  formatTimebase,
+  stepTimebase,
+  TIMEBASES_MS,
+  viewEnd,
 } from './logicAnalyzer';
 
-describe('logicAnalyzer helpers', () => {
-  it('bounds logic sample ring buffer length', () => {
-    let samples = appendLogicSample([], { '13': { high: true, duty: 1, edges: 0 } }, 2);
-    samples = appendLogicSample(samples, { '13': { high: false, duty: 0, edges: 1 } }, 2);
-    samples = appendLogicSample(samples, { '13': { high: true, duty: 0.5, edges: 2 } }, 2);
-    expect(samples.length).toBe(2);
-    expect(samples[0]['13'].high).toBe(false);
-    expect(samples[1]['13'].duty).toBe(0.5);
+function capture(pin: string, hz: number, duty: number, periods: number): LogicCapture {
+  const c = new LogicCapture();
+  const period = CPU_HZ / hz;
+  for (let i = 0; i < periods; i++) {
+    c.record(pin, true, i * period);
+    c.record(pin, false, (i + duty) * period);
+  }
+  c.advance(periods * period);
+  return c;
+}
+
+describe('buildLogicPath', () => {
+  it('steps at the exact time of each transition', () => {
+    const c = new LogicCapture();
+    c.record('9', true, 250);
+    c.record('9', false, 500);
+    expect(buildLogicPath(c.trace('9')!, 0, 1000, 100, 20)).toBe('M0 17H25V3H50V17H100');
+    // A view that starts and ends between transitions keeps the right level.
+    expect(buildLogicPath(c.trace('9')!, 300, 400, 100, 20)).toBe('M0 3H100');
   });
 
-  it('builds stepped SVG polyline points for transitions', () => {
-    const pts = buildStepWavePoints([false, true, false], 100, 20);
-    expect(pts).toBe('0,17 50.0,17 50.0,3 100.0,3 100.0,17');
-    expect(buildStepWavePoints([], 100, 20)).toBe('');
-    expect(buildStepWavePoints([true], 100, 20)).toBe('0,3 100,3');
+  it('leaves time before the known history blank', () => {
+    const c = new LogicCapture();
+    c.advance(500);
+    c.clear();
+    expect(buildLogicPath(c.trace('9')!, 0, 1000, 100, 20)).toBe('M50 17H100');
+    expect(buildLogicPath(c.trace('9')!, 0, 400, 100, 20)).toBe('');
   });
 
-  it('formats duty cycles and defines Uno digital channels', () => {
-    expect(formatDutyPct(0.5)).toBe('50%');
-    expect(formatDutyPct(1.2)).toBe('100%');
-    expect(formatDutyPct(-0.2)).toBe('0%');
-    expect(DEFAULT_LOGIC_CHANNELS).toContain('13');
-    expect(ALL_LOGIC_CHANNELS.length).toBe(14);
+  it('stays small however fast the signal is, and ends on the right level', () => {
+    const c = capture('9', 1e5, 0.5, 2000);
+    const path = buildLogicPath(c.trace('9')!, 0, c.now, 100, 20);
+    expect(path.match(/V/g)!.length).toBeLessThanOrEqual(2 * 101);
+    expect(path).toMatch(/V17H100$/);
+  });
+});
+
+describe('viewEnd', () => {
+  it('lines a fast signal up on its latest rising edge', () => {
+    const c = capture('9', 500, 0.25, 50);
+    const t = c.trace('9')!;
+    expect(viewEnd([t], c.now, cyclesOfMs(20))).toBe(49 * 32000);
+    // Less than two periods fit, so there is nothing to line up.
+    expect(viewEnd([t], c.now, cyclesOfMs(2))).toBe(c.now);
+  });
+
+  it('lets slow and steady signals scroll', () => {
+    const c = capture('13', 0.5, 0.5, 3);
+    expect(viewEnd([c.trace('9')!, c.trace('13')!], c.now, cyclesOfMs(5000))).toBe(c.now);
+    expect(viewEnd([], 123, cyclesOfMs(20))).toBe(123);
+  });
+});
+
+describe('logic analyzer labels', () => {
+  it('steps through the timebases and stops at both ends', () => {
+    expect(TIMEBASES_MS).toContain(DEFAULT_TIMEBASE_MS);
+    expect(stepTimebase(20, -1)).toBe(10);
+    expect(stepTimebase(20, 1)).toBe(50);
+    expect(stepTimebase(1, -1)).toBe(1);
+    expect(stepTimebase(5000, 1)).toBe(5000);
+    expect([formatTimebase(20), formatTimebase(2000)]).toEqual(['20 ms', '2 s']);
+  });
+
+  it('formats frequencies and duty cycles', () => {
+    expect([0.5, 490.2, 999.7, 1000, 38461, 2e6].map(formatFrequency))
+      .toEqual(['0.5 Hz', '490 Hz', '1 kHz', '1 kHz', '38.5 kHz', '2 MHz']);
+    expect([0.5, 1.2, -0.2].map(formatDutyPct)).toEqual(['50%', '100%', '0%']);
+  });
+
+  it('describes toggling and steady pins', () => {
+    const c = capture('9', 490, 0.25, 50);
+    c.record('2', true, 0);
+    expect(describeTrace(c.trace('9')!, c.now)).toBe('490 Hz · 25%');
+    expect(describeTrace(c.trace('2')!, c.now)).toBe('HIGH');
+    expect(describeTrace(c.trace('4')!, c.now)).toBe('LOW');
+    for (const pin of DEFAULT_LOGIC_CHANNELS) expect(c.trace(pin)).toBeDefined();
   });
 });
