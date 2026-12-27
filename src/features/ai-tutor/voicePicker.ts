@@ -7,8 +7,8 @@ export interface VoiceLike {
 const MALE_VOICE_RE = /\b(David|Mark|Guy|Ryan|Andrew|Brian|Christopher|Eric|Roger|Steffan|Daniel|George|Thomas|Oliver|Liam|William|James|Arthur|Ravi|Prabhat|Rishi|Male)\b/i;
 
 const RANKED_FEMALE_PATTERNS: Array<[RegExp, number]> = [
-  [/\bAva\b.*(Natural|Online)|AvaMultilingual/i, 120],
-  [/\bAria\b.*(Natural|Online)/i, 118],
+  [/\bAria\b.*(Natural|Online)/i, 125],
+  [/\bAva\b.*(Natural|Online)|AvaMultilingual/i, 118],
   [/\bJenny\b.*(Natural|Online)/i, 116],
   [/\bEmma\b.*(Natural|Online)/i, 114],
   [/\bSonia\b.*(Natural|Online)/i, 110],

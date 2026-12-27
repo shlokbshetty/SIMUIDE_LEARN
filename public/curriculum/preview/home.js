@@ -156,26 +156,62 @@
   const label = hear.querySelector('span');
   const synth = window.speechSynthesis;
   let line = null;
+  let audioEl = null;
+  let audioUrl = null;
+  let reqCtrl = null;
 
   // Preview is opt-in and independent of the learner's lab mute setting.
   hear.hidden = !synth || !window.SpeechSynthesisUtterance;
   function resetPreview() {
     line = null;
+    if (audioEl) { audioEl.pause(); audioEl = null; }
+    if (audioUrl) { try { URL.revokeObjectURL(audioUrl); } catch {} audioUrl = null; }
+    if (reqCtrl) { reqCtrl.abort(); reqCtrl = null; }
     meet.classList.remove('speaking');
     label.textContent = 'Listen';
   }
   function stopPreview() {
-    if (!line) return;
+    if (!line && !audioEl && !reqCtrl) return;
     resetPreview();
-    synth.cancel();
+    try { synth?.cancel(); } catch {}
   }
-  hear.onclick = () => {
-    if (line) return stopPreview();
-    const speech = new SpeechSynthesisUtterance(PicoCoach.pronounce(text.textContent));
+  hear.onclick = async () => {
+    if (line || audioEl || reqCtrl) return stopPreview();
+    const spoken = PicoCoach.pronounce(text.textContent).slice(0, 400);
+    label.textContent = 'Stop';
+    const ctrl = new AbortController();
+    reqCtrl = ctrl;
+    const t = setTimeout(() => ctrl.abort(), 3000);
+    try {
+      const resp = await fetch('/api/tutor/speech', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: spoken }),
+        signal: ctrl.signal,
+      });
+      clearTimeout(t);
+      if (reqCtrl !== ctrl) return;
+      reqCtrl = null;
+      if (resp.ok) {
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        audioUrl = url;
+        const a = new Audio(url);
+        audioEl = a;
+        a.onplaying = () => { if (audioEl === a) meet.classList.add('speaking'); };
+        a.onended = a.onerror = () => { if (audioEl === a) resetPreview(); };
+        await a.play();
+        return;
+      }
+    } catch {
+      clearTimeout(t);
+      if (reqCtrl !== ctrl) return;
+      reqCtrl = null;
+    }
+    const speech = new SpeechSynthesisUtterance(spoken);
     line = speech;
     if (PicoCoach.applyVoice) PicoCoach.applyVoice(speech, synth, 'en-US');
     else { speech.lang = 'en-US'; speech.pitch = 1.0; }
-    label.textContent = 'Stop';
     speech.onstart = () => {
       if (line === speech) meet.classList.add('speaking');
     };

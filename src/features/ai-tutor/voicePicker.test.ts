@@ -6,6 +6,7 @@ describe('voicePicker', () => {
     const voices = [
       { name: 'Microsoft David - English (United States)', lang: 'en-US', localService: true },
       { name: 'Microsoft Zira - English (United States)', lang: 'en-US', localService: true },
+      { name: 'Microsoft Ava Online (Natural) - English (United States)', lang: 'en-US', localService: false },
       { name: 'Google UK English Female', lang: 'en-GB', localService: false },
       { name: 'Microsoft Aria Online (Natural) - English (United States)', lang: 'en-US', localService: false },
     ];

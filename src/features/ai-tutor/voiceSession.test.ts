@@ -64,12 +64,13 @@ describe('voiceSession (#20)', () => {
     expect(FakeRecognition.instances.length).toBe(1);
     FakeRecognition.instances[0].emitFinal('build a blink circuit');
 
-    await new Promise((r) => setTimeout(r, 70));
+    await vi.waitFor(() => {
+      expect(FakeRecognition.instances.length).toBeGreaterThanOrEqual(2);
+    }, { timeout: 1000 });
     expect(spoken).toEqual(['Built build a blink circuit']);
     expect(states).toContain('listening');
     expect(states).toContain('thinking');
     expect(states).toContain('speaking');
-    expect(FakeRecognition.instances.length).toBeGreaterThanOrEqual(2);
     session.end();
     expect(session.getSnapshot().state).toBe('idle');
   });

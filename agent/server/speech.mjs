@@ -1,10 +1,46 @@
-// Optional Gemini TTS rendering for short, verified instructions. The key never
-// reaches the browser. Unavailable or slow responses fall back to Web Speech.
+// Primary Aria Neural TTS (via local edge-tts) with Gemini TTS & Web Speech fallback.
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { TONES, VOICES } from '../core/voices.mjs';
 
+const execFileAsync = promisify(execFile);
 let pending = 0;
+let edgeTtsAvailable = null;
 
-export const speechEnabled = () => Boolean(process.env.GEMINI_API_KEY) && process.env.PICO_CLOUD_VOICE !== 'off';
+export const speechEnabled = () =>
+  process.env.PICO_CLOUD_VOICE !== 'off' && (Boolean(process.env.GEMINI_API_KEY) || edgeTtsAvailable !== false);
+
+export async function renderAriaEdgeSpeech(text) {
+  if (typeof text !== 'string' || !text.trim() || text.length > 400) return { status: 400 };
+  if (process.env.PICO_CLOUD_VOICE === 'off' || edgeTtsAvailable === false) return null;
+  if (pending >= 3) return { status: 429 };
+  pending++;
+  const dir = await mkdtemp(join(tmpdir(), 'simuide-aria-'));
+  const out = join(dir, 'pico.mp3');
+  try {
+    const voice = process.env.PICO_ARIA_VOICE || 'en-US-AriaNeural';
+    await execFileAsync(
+      process.env.PYTHON || 'python',
+      ['-m', 'edge_tts', '--voice', voice, '--text', text.trim(), '--write-media', out],
+      { timeout: 6000, windowsHide: true }
+    );
+    const mp3 = await readFile(out);
+    if (!mp3 || mp3.length === 0) return null;
+    edgeTtsAvailable = true;
+    return { status: 200, audio: mp3, contentType: 'audio/mpeg' };
+  } catch (err) {
+    if (err && (err.code === 'ENOENT' || /No module named edge_tts/i.test(String(err.stderr || err.message || '')))) {
+      edgeTtsAvailable = false;
+    }
+    return null;
+  } finally {
+    pending--;
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
 
 /** Wrap raw 16-bit signed little-endian PCM in a 44-byte RIFF/WAVE header. */
 export function pcm16ToWav(pcmBuffer, sampleRate = 24000, channels = 1) {
@@ -87,6 +123,12 @@ export async function renderSpeech(input, send = fetch) {
 }
 
 export async function sendSpeech(res, body) {
+  const aria = await renderAriaEdgeSpeech(body?.text);
+  if (aria?.status === 200 && aria.audio) {
+    res.writeHead(200, { 'Content-Type': aria.contentType, 'Cache-Control': 'no-store' });
+    res.end(aria.audio);
+    return;
+  }
   const { status, wav } = await renderSpeech(body);
   res.writeHead(status, { 'Content-Type': wav ? 'audio/wav' : 'text/plain', 'Cache-Control': 'no-store' });
   res.end(wav);
