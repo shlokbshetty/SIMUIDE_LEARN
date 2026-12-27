@@ -15,10 +15,10 @@ learnhardware/
 ├── curriculum/                    # 30 structured lessons (M0–M9), schema, scripts & tests
 │   ├── lessons/                   # index.json + m0-l1..m9-l3 lesson JSONs
 │   ├── schema/                    # lesson.schema.json
-│   └── scripts/                   # validate-lessons, build-preview-data, tutor/voice/wiring tests
+│   └── scripts/                   # validate-lessons, build-preview-data, tutor/voice/wiring/progress tests
 ├── public/                        # Static SimuIDE Learn dashboard & lesson simulator
 │   ├── learn.html                 # SimuIDE Learn landing page
-│   ├── curriculum/preview/        # Interactive lab (index.html, pico-coach, tutor, voice-tutor, styles, assets, vendor)
+│   ├── curriculum/preview/        # Interactive lab (index.html, progress, certificate, pico-coach, tutor, voice-tutor, styles, assets, vendor)
 │   └── src/sim/                   # Headless Learn simulator/grader/checker & phase1–5 tests
 ├── server/                        # Node.js / Express backend (port 3000)
 │   ├── index.js                   # Entry point (.env, optional MongoDB, listen)

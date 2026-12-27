@@ -1,0 +1,43 @@
+/* The certificate is always light: it is a sheet of paper. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #eceeec; color: var(--charcoal); font: 16px/1.5 var(--body); }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 24px; background: var(--paper); border-bottom: 1px solid var(--line); }
+.controls a { color: var(--charcoal); font-weight: 600; text-decoration: none; }
+.controls form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.controls label { font-size: 14px; color: var(--text); }
+.controls input { width: 240px; padding: 9px 12px; border: 1px solid #b9bfc4; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+.controls button { padding: 10px 18px; border: 0; border-radius: 999px; background: #c84b14; color: #fff; font: 700 15px var(--body); cursor: pointer; }
+
+#notEarned { max-width: 640px; margin: 48px auto; padding: 0 24px; }
+#notEarned h1 { font: 800 28px/1.2 var(--display); letter-spacing: -.03em; }
+#notEarned a { color: #ae3f0f; }
+
+/* Sizes are in cqw, 1% of the sheet's width, so it looks the same on screen and on any paper. */
+main { container-type: inline-size; max-width: 1120px; margin: 0 auto; }
+#certificate { margin-block: 32px; }
+.certificate {
+  position: relative; display: flex; flex-direction: column; aspect-ratio: 297 / 210;
+  padding: 5.5cqw 7cqw 4.5cqw; overflow: hidden;
+  background: #fff; border-top: 1.1cqw solid var(--orange);
+}
+.certificate .wordmark { font-size: 2.2cqw; gap: .9cqw; }
+.certificate .wordmark img { width: 3.6cqw; }
+.certificate .kind { margin: 4.2cqw 0 0; font: 600 1.7cqw var(--body); color: var(--text); }
+.certificate h1 { margin: .4cqw 0 0; font: 800 5cqw/1.12 var(--display); letter-spacing: -.045em; overflow-wrap: anywhere; }
+.certificate .for { margin: 1.2cqw 0 0; font-size: 2cqw; }
+.modules { flex: 1; align-content: start; display: grid; grid-template-columns: repeat(auto-fit, minmax(24cqw, 1fr)); gap: 1.3cqw 3cqw; margin: 3cqw 0 0; padding: 2.2cqw 0 0; border-top: 1px solid var(--line); list-style: none; }
+.modules strong { display: block; font: 700 1.35cqw/1.35 var(--body); }
+.modules span { display: block; margin-top: .3cqw; font-size: 1.2cqw; line-height: 1.35; color: var(--text); }
+.certificate footer { display: flex; justify-content: space-between; align-items: end; font: 700 1.6cqw var(--body); }
+
+@page { size: landscape; margin: 0; }
+@media print {
+  html, body { background: #fff; }
+  .controls { display: none; }
+  main { max-width: none; }
+  #certificate { margin: 0; }
+  .certificate { aspect-ratio: auto; height: 100vh; break-inside: avoid; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
