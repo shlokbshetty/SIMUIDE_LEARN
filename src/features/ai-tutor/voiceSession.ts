@@ -170,9 +170,9 @@ export function createVoiceSession(opts: VoiceSessionOptions) {
           if (activeUrl === url) { URL.revokeObjectURL(url); activeUrl = null; }
           return;
         }
-        cloudRetryAfter = Date.now() + 60_000;
+        cloudRetryAfter = Date.now() + 1500;
       } catch {
-        cloudRetryAfter = Date.now() + 60_000;
+        cloudRetryAfter = Date.now() + 1500;
       }
     }
 

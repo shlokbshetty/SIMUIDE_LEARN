@@ -109,6 +109,44 @@
     let enabled = localStorage.getItem('simuide-pico-voice') !== 'off';
     let last = '', sequence = 0, cloud = true, request, audio, utterance, timer, retryAfter = 0;
     const synth = window.speechSynthesis;
+    const clipCache = new Map();
+    const inflightClips = new Map();
+    async function fetchAriaBlob(spokenText, signal) {
+      const key = pronounce(spokenText).slice(0,400);
+      if (!key) return null;
+      if (clipCache.has(key)) return clipCache.get(key);
+      if (inflightClips.has(key) && !signal) return inflightClips.get(key);
+      const req = (async () => {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const result = await fetch('/api/tutor/speech',{
+            method:'POST',headers:{'content-type':'application/json'},
+            body:JSON.stringify({text:key}),signal
+          });
+          if (result.status === 429 && attempt === 0) {
+            await new Promise(r => setTimeout(r, 250));
+            continue;
+          }
+          if (!result.ok) {
+            const err = new Error('Voice unavailable');
+            err.status = result.status;
+            throw err;
+          }
+          const blob = await result.blob();
+          if (clipCache.size >= 40) clipCache.delete(clipCache.keys().next().value);
+          clipCache.set(key, blob);
+          return blob;
+        }
+        throw new Error('Voice unavailable');
+      })();
+      if (!signal) inflightClips.set(key, req);
+      try { return await req; } finally { inflightClips.delete(key); }
+    }
+    function prefetch(text) {
+      if (!enabled || !cloud || !text) return;
+      const key = pronounce(text).slice(0,400);
+      if (!key || clipCache.has(key) || inflightClips.has(key)) return;
+      fetchAriaBlob(text).catch(() => {});
+    }
     function paint(label) {
       button.setAttribute('aria-pressed',String(enabled));
       button.title = enabled ? 'Mute Pico' : 'Unmute Pico';
@@ -156,23 +194,18 @@
       async function remote() {
         const controller = new AbortController();
         request = controller;
-        const timeout = setTimeout(() => controller.abort(),4000);
+        const timeout = setTimeout(() => controller.abort(),9000);
         try {
-          const result = await fetch('/api/tutor/speech',{
-            method:'POST',headers:{'content-type':'application/json'},
-            body:JSON.stringify({text:pronounce(text).slice(0,400)}),signal:controller.signal
-          });
-          if (!result.ok) throw Error('Voice unavailable');
-          const wav = await result.blob();
+          const wav = await fetchAriaBlob(text, controller.signal);
           if (!current()) return;
           audio = new Audio(URL.createObjectURL(wav));
           audio.onplaying = started;
           audio.onended = done;
           await audio.play();
           if (current()) audio.onerror = blocked;
-        } catch {
+        } catch (err) {
           if (!current()) return;
-          retryAfter = Date.now()+60000;
+          if (err?.status === 503) retryAfter = Date.now()+1500;
           if (audio) { URL.revokeObjectURL(audio.src); audio = null; }
           local();
         } finally { clearTimeout(timeout); }
@@ -195,7 +228,7 @@
     window.addEventListener('pagehide',stop);
     document.addEventListener('visibilitychange',() => { if (document.hidden) stop(); });
     paint();
-    return {stop,speak,repeat,setCloud(value) { cloud = value; },remember(text) { last = text; paint(); }};
+    return {stop,speak,prefetch,repeat,setCloud(value) { cloud = value; },remember(text) { last = text; paint(); }};
   }
 
   function mount() {
@@ -226,6 +259,8 @@
         current = key;
         tries = 0;
         tell(direction(step,from,index),from && index ? 'pass' : 'talk');
+        if (from) voice.prefetch(direction(step,false,index));
+        if (reason) voice.prefetch(reason);
       }
       const size = get('pet').offsetWidth;
       const best = place(board.clientWidth,board.clientHeight,target,partner,size,bubble.offsetWidth,bubble.offsetHeight);

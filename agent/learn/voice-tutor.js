@@ -56,7 +56,7 @@
       lang = (typeof navigator !== "undefined" && navigator.language) || "en-US",
       silenceMs = 900,
       resumeDelayMs = 200,
-      ttsTimeoutMs = 3000,
+      ttsTimeoutMs = 9000,
       ttsWatchdogMs = 15000,
       enableMicMeter = true,
       onAsk = async () => ({ text: "" }),
@@ -70,7 +70,7 @@
     let active = false;
     let paused = false;
     let muted = false;
-    let cloudVoice = false;
+    let cloudVoice = opts.cloudVoice ?? true;
     let cloudRetryAfter = 0;
     let interim = "";
     let finalBuffer = "";
@@ -311,7 +311,7 @@
               if (settled || !isCurrent()) return;
               onSpeakingChange(false);
               clearTimeout(ttsTimer);
-              cloudRetryAfter = Date.now() + 60000;
+              cloudRetryAfter = Date.now() + 1500;
               activeAudio = null;
               if (activeObjectUrl) { try { URL.revokeObjectURL(activeObjectUrl); } catch {} activeObjectUrl = null; }
               runLocal();
@@ -323,7 +323,7 @@
             clearTimeout(reqTimer);
             ttsAbort = null;
             if (!isCurrent()) { finish(); return; }
-            cloudRetryAfter = Date.now() + 60000;
+            cloudRetryAfter = Date.now() + 1500;
             runLocal();
           }
         };

@@ -9,6 +9,8 @@ import { TONES, VOICES } from '../core/voices.mjs';
 const execFileAsync = promisify(execFile);
 let pending = 0;
 let edgeTtsAvailable = null;
+const ariaCache = new Map();
+const ariaInflight = new Map();
 
 export const speechEnabled = () =>
   process.env.PICO_CLOUD_VOICE !== 'off' && (Boolean(process.env.GEMINI_API_KEY) || edgeTtsAvailable !== false);
@@ -16,30 +18,43 @@ export const speechEnabled = () =>
 export async function renderAriaEdgeSpeech(text) {
   if (typeof text !== 'string' || !text.trim() || text.length > 400) return { status: 400 };
   if (process.env.PICO_CLOUD_VOICE === 'off' || edgeTtsAvailable === false) return null;
-  if (pending >= 3) return { status: 429 };
-  pending++;
-  const dir = await mkdtemp(join(tmpdir(), 'simuide-aria-'));
-  const out = join(dir, 'pico.mp3');
-  try {
-    const voice = process.env.PICO_ARIA_VOICE || 'en-US-AriaNeural';
-    await execFileAsync(
-      process.env.PYTHON || 'python',
-      ['-m', 'edge_tts', '--voice', voice, '--text', text.trim(), '--write-media', out],
-      { timeout: 6000, windowsHide: true }
-    );
-    const mp3 = await readFile(out);
-    if (!mp3 || mp3.length === 0) return null;
-    edgeTtsAvailable = true;
-    return { status: 200, audio: mp3, contentType: 'audio/mpeg' };
-  } catch (err) {
-    if (err && (err.code === 'ENOENT' || /No module named edge_tts/i.test(String(err.stderr || err.message || '')))) {
-      edgeTtsAvailable = false;
+  const clean = text.trim();
+  const voice = process.env.PICO_ARIA_VOICE || 'en-US-AriaNeural';
+  const cacheKey = `${voice}:${clean}`;
+  const cached = ariaCache.get(cacheKey);
+  if (cached) return { status: 200, audio: cached, contentType: 'audio/mpeg' };
+  if (ariaInflight.has(cacheKey)) return ariaInflight.get(cacheKey);
+  if (pending >= 8) return { status: 429 };
+
+  const task = (async () => {
+    pending++;
+    const dir = await mkdtemp(join(tmpdir(), 'simuide-aria-'));
+    const out = join(dir, 'pico.mp3');
+    try {
+      await execFileAsync(
+        process.env.PYTHON || 'python',
+        ['-m', 'edge_tts', '--voice', voice, '--text', clean, '--write-media', out],
+        { timeout: 9000, windowsHide: true }
+      );
+      const mp3 = await readFile(out);
+      if (!mp3 || mp3.length === 0) return null;
+      edgeTtsAvailable = true;
+      if (ariaCache.size >= 300) ariaCache.delete(ariaCache.keys().next().value);
+      ariaCache.set(cacheKey, mp3);
+      return { status: 200, audio: mp3, contentType: 'audio/mpeg' };
+    } catch (err) {
+      if (err && (err.code === 'ENOENT' || /No module named edge_tts/i.test(String(err.stderr || err.message || '')))) {
+        edgeTtsAvailable = false;
+      }
+      return null;
+    } finally {
+      pending--;
+      ariaInflight.delete(cacheKey);
+      await rm(dir, { recursive: true, force: true }).catch(() => {});
     }
-    return null;
-  } finally {
-    pending--;
-    await rm(dir, { recursive: true, force: true }).catch(() => {});
-  }
+  })();
+  ariaInflight.set(cacheKey, task);
+  return task;
 }
 
 /** Wrap raw 16-bit signed little-endian PCM in a 44-byte RIFF/WAVE header. */
