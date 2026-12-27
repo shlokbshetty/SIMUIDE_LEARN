@@ -352,8 +352,9 @@ dialog h2{margin:12px auto}
 @supports (backdrop-filter:blur(12px)) {
   .site-head .wrap { background:color-mix(in srgb,var(--surface) 82%,transparent); backdrop-filter:blur(18px) saturate(135%); }
 }
-.site-head :is(#openLab,#homeAuthBtn) { border-radius:32px; }
-.site-head #homeAuthBtn { display:block; max-width:148px; overflow:hidden; text-overflow:ellipsis; }
+.site-head :is(#openLab,#homeAuthBtn) { border-radius:999px; }
+.site-head #homeAuthBtn { display:inline-flex; align-items:center; justify-content:center; gap:8px; max-width:180px; padding:0 16px; }
+.site-head #homeAuthBtn span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #lessons,#how { scroll-margin-top:86px; }
 @media(min-width:851px) {
   .site-head #nav { gap:2px; }
