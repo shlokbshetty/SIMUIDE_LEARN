@@ -11,6 +11,10 @@ services:
       - "3000:3000"
     environment:
       NODE_ENV: production
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      ENABLE_CLOUD_SAVE: ${ENABLE_CLOUD_SAVE:-false}
+      MONGODB_URI: ${MONGODB_URI:-}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/health"]
