@@ -113,6 +113,18 @@ Other entries listed in `ComponentPanel.tsx` are hidden from the palette until m
 
 **Format Code** (*Tools* menu) uses clang-format compiled to WebAssembly. It is 2.7 MB, so it loads on first use. The style is in `formatCode.ts`.
 
+## Learn Progress
+
+`public/curriculum/preview/progress.mjs` holds everything about a learner's progress, with tests in `curriculum/scripts/learn-progress.test.mjs`. It is kept in `localStorage` under `simuide.learn.v1`.
+
+**Wires:** each lesson's wires, part positions, rotations, resistor values and LED colours are saved whenever they change, and come back when the lesson is opened. The circuit and code of the *Fix fault* step are never saved over the learner's own, which return when they leave the step.
+
+**Cloud:** for signed-in learners, the cloud copy is merged into the local one first and only then updated, every 15 seconds if something changed. Nothing finished on either device is lost, and the newer canvas of a lesson is used. Firestore can't store lists inside lists, so the canvases are one JSON string (`canvasJson`).
+
+**Backup:** *Course map > Export progress* saves a JSON file and *Import progress* reads one. The whole file is checked before anything changes. If the format changes, raise `BACKUP_VERSION` and keep reading the older ones.
+
+**Certificates:** `certificate.html?for=beginner` (or `intermediate`, `advanced`, `course`) is a page to print or save as PDF, once every lesson in it is complete. It is a reward rather than proof, since progress is stored in the learner's own browser.
+
 ## Keyboard Shortcuts
 
 - **Global:** `Ctrl+S` (Save), `Ctrl+Shift+S` (Save As), `Ctrl+O` (Open), `Ctrl+N` (New Project), `Ctrl+R` (Verify/Compile), `Ctrl+U` (Upload), `Ctrl+,` (Preferences), `Ctrl+Shift+M` (Serial Monitor), `Shift+Alt+F` (Format Code, in the Code view), `Ctrl+G` (Toggle Grid), `F5` (Simulate), `F6` (Stop Simulation).

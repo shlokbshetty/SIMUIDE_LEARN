@@ -124,6 +124,7 @@ html:has(dialog[open]){overflow:hidden}
 #catalog{width:min(680px,94vw);padding:0;overflow:hidden;text-align:left}
 #catalog[open]{display:grid;grid-template-rows:auto minmax(0,1fr);max-height:82dvh}
 #catalog .section-head{padding:20px 4.5% 16px;margin:0;border-bottom:1px solid var(--line)}
+#catalogCertificate{margin-left:auto;margin-right:14px}
 #closeCatalog,#closeMeet{width:40px;height:40px;font-size:27px;border-radius:50%;line-height:1;flex:none}
 #closeCatalog:hover,#closeMeet:hover{background:var(--line)}
 #lessonList{overflow:auto;overscroll-behavior:contain;padding:0 4.5% 24px}

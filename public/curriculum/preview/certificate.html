@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Certificate · SimuIDE Learn</title>
+  <link rel="icon" href="assets/mark.svg">
+  <link rel="stylesheet" href="shared.css">
+  <link rel="stylesheet" href="certificate.css">
+</head>
+<body>
+  <header class="controls">
+    <a href="/">← SimuIDE Learn</a>
+    <form id="nameForm">
+      <label for="nameInput">Name on the certificate</label>
+      <input id="nameInput" maxlength="60" autocomplete="name" placeholder="Your name" required>
+      <button type="submit">Print / Save as PDF</button>
+    </form>
+  </header>
+
+  <main>
+    <section id="notEarned" hidden>
+      <h1 id="notEarnedTitle"></h1>
+      <p id="notEarnedText"></p>
+      <ul id="remaining"></ul>
+    </section>
+
+    <article class="certificate" id="certificate" hidden>
+      <div class="wordmark"><img src="assets/mark.svg" alt=""><span>SimuIDE <b>Learn</b></span></div>
+      <p class="kind">Certificate of completion</p>
+      <h1 id="learner"></h1>
+      <p class="for">completed <strong id="lessonCount"></strong> of <strong id="course"></strong></p>
+      <ul class="modules" id="modules"></ul>
+      <footer>
+        <span id="level"></span>
+        <time id="date"></time>
+      </footer>
+    </article>
+  </main>
+
+  <script src="lessons-bundle.js"></script>
+  <script type="module">
+    import { certificateStatus, completionDate, loadProgressStore, saveProgressStore } from "./progress.mjs";
+    import { onLearnAuthChanged } from "/src/sim/firebase-learn.mjs";
+
+    const $ = (id) => document.getElementById(id);
+    const lessons = window.SIMUIDE_CURRICULUM?.lessons || [];
+    const store = loadProgressStore();
+    const status = certificateStatus(new URLSearchParams(location.search).get("for"), lessons, store);
+
+    /** An element holding text, never markup: the name is typed by the learner. */
+    function make(tag, text) {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      return node;
+    }
+
+    function showName() {
+      $("learner").textContent = $("nameInput").value.trim() || "Your name";
+    }
+
+    if (status?.earned) {
+      const covered = status.modules.flatMap((m) => m.lessons);
+      const date = completionDate(store, covered);
+      saveProgressStore(store);
+
+      $("lessonCount").textContent = `all ${status.total} lessons`;
+      $("course").textContent = status.title;
+      $("level").textContent = status.level;
+      $("date").dateTime = date.toISOString().slice(0, 10);
+      $("date").textContent = date.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+      for (const { number, title, lessons: inModule } of status.modules) {
+        const item = make("li", "");
+        item.append(make("strong", `Module ${number} · ${title}`));
+        // The full course has 30 lessons, too many to name on one page.
+        if (status.id !== "course") item.append(...inModule.map((l) => make("span", l.title)));
+        $("modules").append(item);
+      }
+      $("certificate").hidden = false;
+      showName();
+
+      $("nameInput").addEventListener("input", showName);
+      $("nameForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!$("nameInput").value.trim()) { $("nameInput").focus(); return; }
+        document.title = `${status.level} certificate - ${$("nameInput").value.trim()}`; // the suggested file name
+        window.print();
+      });
+      void onLearnAuthChanged((user) => {
+        if (!user?.displayName || $("nameInput").value) return;
+        $("nameInput").value = user.displayName.slice(0, 60);
+        showName();
+      });
+    } else {
+      $("nameForm").hidden = true;
+      $("notEarned").hidden = false;
+      $("notEarnedTitle").textContent = status ? `${status.level} certificate: ${status.done} of ${status.total} lessons done` : "There is no such certificate";
+      $("notEarnedText").textContent = status ? "Complete all seven steps of these lessons to earn it:" : "Open your certificates from the course map.";
+      for (const lesson of status?.remaining || []) {
+        const link = make("a", lesson.title);
+        link.href = `index.html?lesson=${encodeURIComponent(lesson.id)}`;
+        const item = document.createElement("li");
+        item.append(link);
+        $("remaining").append(item);
+      }
+    }
+  </script>
+</body>
+</html>
