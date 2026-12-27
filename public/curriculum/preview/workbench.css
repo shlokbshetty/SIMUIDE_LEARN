@@ -7,7 +7,7 @@
 .topbar { height:64px; padding:0 20px; gap:16px; }
 .topbar .btn, .right-toolbar .btn, .seg-btn, .more-tools summary, .canvas-zoom .btn {
   display:inline-flex; align-items:center; justify-content:center; gap:7px; font-size:13px;
-  font-weight:550; padding:0 10px; height:34px; border-radius:8px; white-space:nowrap;
+  font-weight:550; padding:0 12px; height:34px; border-radius:999px; white-space:nowrap;
 }
 .topbar .btn:not(.btn-primary), .right-toolbar .btn:not(.btn-tutorial,#simRunBtn), .canvas-zoom .btn {
   border:1px solid transparent; background:transparent; color:var(--ink-2); text-decoration:none;
@@ -376,7 +376,7 @@
 }
 .voice-call-controls { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .voice-call-controls .btn {
-  height:25px; padding:0 9px; font-size:11.5px; border-radius:7px;
+  height:25px; padding:0 9px; font-size:11.5px; border-radius:999px;
   border:1px solid var(--border-strong); background:var(--bg); color:var(--ink);
 }
 .voice-call-controls .btn:hover { border-color:var(--accent); color:var(--accent); }
