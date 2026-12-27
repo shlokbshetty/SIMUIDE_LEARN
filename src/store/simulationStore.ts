@@ -143,8 +143,14 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   },
 }));
 
-// Faults found before a run stay marked until the wiring is fixed.
 useProjectStore.subscribe((s, prev) => {
+  if (s.replaced !== prev.replaced) {
+    // What is running, and the problems found, belong to the circuit that was here before.
+    useSimulationStore.getState().stop();
+    useSimulationStore.setState({ problems: [], wiringFaults: [] });
+    return;
+  }
+  // Faults found before a run stay marked until the wiring is fixed.
   if (s.parts === prev.parts && s.wires === prev.wires) return;
   const { isRunning, wiringFaults } = useSimulationStore.getState();
   if (isRunning || wiringFaults.length === 0) return;

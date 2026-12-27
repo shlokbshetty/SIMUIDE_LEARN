@@ -6,7 +6,7 @@
 import { normalizePinName } from '../../agent/toolkit/circuit';
 import { drawnSize, partSize, WOKWI_MAP } from '../features/canvas/partVisuals';
 import { ensureTypePins, pinPosition, rotateLocalPoint, wireColorFor } from '../features/canvas/pins';
-import { projectRoute } from '../features/canvas/projectRoute';
+import { projectRoutes } from '../features/canvas/projectRoute';
 import { findWireColor } from '../features/canvas/wireColors';
 import { isLed, isSupportedPart, ledColor, parseOhms, PART_DEFS } from '../sim/parts';
 import { newId } from './ids';
@@ -186,15 +186,15 @@ export function toWokwi({ parts, wires }: { parts: Part[]; wires: Wire[] }): { d
     };
   });
 
+  // Only bent wires are written with their corners, but every wire has a say in where they run.
+  const bent = wires.some((w) => w.bends);
+  if (bent) parts.forEach((p) => ensureTypePins(p.type));
+  const routes = bent ? projectRoutes(wires, parts) : null;
+
   const connections = wires.flatMap((w): WokwiConnection[] => {
     const a = byId.get(w.from.partId), b = byId.get(w.to.partId);
     if (!a || !b) return [];
-    let moves: string[] = [];
-    if (w.bends) {
-      ensureTypePins(a.type);
-      ensureTypePins(b.type);
-      moves = movesAlong(projectRoute(w, parts)?.points ?? []);
-    }
+    const moves = w.bends ? movesAlong(routes?.get(w)?.points ?? []) : [];
     return [[
       `${ids.get(a.id)}:${toWokwiPin(a.type, w.from.pin)}`, `${ids.get(b.id)}:${toWokwiPin(b.type, w.to.pin)}`,
       findWireColor(w.color)?.name.toLowerCase() ?? w.color, moves,

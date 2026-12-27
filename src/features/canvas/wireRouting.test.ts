@@ -3,7 +3,7 @@ import type { Part, Point } from '../../project/types';
 import { drawnPartBounds, generateBreadboardPins } from './pins';
 import { snapBend } from './useBendDrag';
 import { findWireColor, WIRE_COLORS, wireOutline } from './wireColors';
-import { nearestOnRoute, routeWire, segCrossesRect, type Rect, type Route } from './wireRouting';
+import { nearestOnRoute, routeWire, routeWires, segCrossesRect, WireLines, type Rect, type Route } from './wireRouting';
 
 const at = (x: number, y: number) => ({ pin: { x, y }, rect: null });
 const segments = ({ points }: Route) => points.slice(1).map((b, i) => [points[i], b] as const);
@@ -12,6 +12,12 @@ const expectStraight = (route: Route) => {
   expect(route.bendsBefore).toHaveLength(route.points.length - 1);
 };
 const crosses = (route: Route, r: Rect) => segments(route).some(([a, b]) => segCrossesRect(a, b, r));
+/** How far two wires run along the same line. */
+const shared = (a: Pick<Route, 'points'>, b: Pick<Route, 'points'>) => {
+  const lines = new WireLines();
+  lines.add(a.points);
+  return lines.shared(b.points);
+};
 /** Whether any segment goes back over the one before it. */
 const doublesBack = (route: Route) => segments(route).some(([a, b], i, all) => {
   if (i === 0) return false;
@@ -104,14 +110,76 @@ describe('routeWire', () => {
       const r = rects[i % 25];
       return { pin: { x: r.x + 20 + (i % 9) * 9, y: side ? r.y + r.h : r.y }, rect: r };
     };
+    const wires = Array.from({ length: 60 }, (_, i) => ({ from: pin(i, i % 2), to: pin(i * 7 + 12, (i + 1) % 2), bends: [] }));
     const run = () => {
       const start = performance.now();
-      for (let i = 0; i < 60; i++) routeWire(pin(i, i % 2), pin(i * 7 + 12, (i + 1) % 2), [], rects);
+      routeWires(wires, rects);
       return performance.now() - start;
     };
     const times = Array.from({ length: 8 }, run);
     // The aim is 16 ms. CI machines are slower.
     expect(Math.min(...times)).toBeLessThan(120);
+  });
+});
+
+describe('routeWires', () => {
+  // The starter circuit: a resistor and an LED to the upper right of the Uno.
+  const uno = { x: 100, y: 160, w: 280, h: 200 }, resistor = { x: 420, y: 100, w: 59, h: 11 }, led = { x: 580, y: 60, w: 40, h: 50 };
+  const parts = [uno, resistor, led];
+  const starter = [
+    { from: { pin: { x: 215.5, y: 169 }, rect: uno }, to: { pin: { x: 420, y: 105.65 }, rect: resistor }, bends: [] as Point[] },
+    { from: { pin: { x: 478.8, y: 105.65 }, rect: resistor }, to: { pin: { x: 605, y: 102 }, rect: led }, bends: [] as Point[] },
+    { from: { pin: { x: 595, y: 102 }, rect: led }, to: { pin: { x: 206, y: 169 }, rect: uno }, bends: [] as Point[] },
+  ];
+
+  it('keeps wires off each other', () => {
+    const alone = starter.map((w) => routeWire(w.from, w.to, w.bends, parts));
+    expect(shared(alone[1], alone[2]), 'the case this is for').toBeGreaterThan(50);
+
+    const routes = routeWires(starter, parts);
+    for (const route of routes) {
+      expectStraight(route);
+      expect(doublesBack(route)).toBe(false);
+    }
+    for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) expect(shared(routes[i], routes[j]), `wires ${i} and ${j}`).toBe(0);
+  });
+
+  it('spreads out wires that take the same way', () => {
+    const wires = Array.from({ length: 4 }, (_, i) => ({ from: at(i * 10, 0), to: at(300 + i * 10, 0), bends: [] }));
+    const wall = { x: 100, y: -50, w: 40, h: 100 };
+    const routes = routeWires(wires, [wall]);
+    routes.forEach((a, i) => {
+      expect(crosses(a, wall)).toBe(false);
+      // At its pins a wire has no choice: they are on one line here.
+      routes.slice(i + 1).forEach((b) => expect(shared(a, b)).toBeLessThanOrEqual(60));
+    });
+  });
+
+  it('leaves wires with bends where they are, and returns routes in order', () => {
+    const bends = [{ x: 150, y: 40 }];
+    const wires = [{ from: at(0, 0), to: at(300, 40), bends: [] as Point[] }, { from: at(0, 40), to: at(300, 80), bends }];
+    const routes = routeWires(wires, []);
+    expect(routes[1]).toEqual(routeWire(wires[1].from, wires[1].to, bends, []));
+    expect(routes[1].points).toContainEqual(bends[0]);
+    expect(routes[0].points[0]).toEqual({ x: 0, y: 0 });
+    expect(shared(routes[0], routes[1])).toBe(0);
+  });
+
+  it('would sooner share a line than go through a part', () => {
+    // One gap, only wide enough for a single line.
+    const walls = [{ x: 100, y: -200, w: 40, h: 190 }, { x: 100, y: 10, w: 40, h: 190 }];
+    const routes = routeWires([{ from: at(0, 0), to: at(300, 0), bends: [] }, { from: at(0, 20), to: at(300, 20), bends: [] }], walls);
+    for (const route of routes) for (const wall of walls) expect(crosses(route, wall)).toBe(false);
+  });
+
+  it('counts only what lies on one line', () => {
+    const line = (x1: number, y1: number, x2: number, y2: number) => ({ points: [{ x: x1, y: y1 }, { x: x2, y: y2 }] });
+    expect(shared(line(0, 0, 100, 0), line(60, 0, 200, 0))).toBe(40);
+    expect(shared(line(0, 0, 100, 0), line(200, 3, 60, 3))).toBe(40);
+    expect(shared(line(0, 4, 100, 4), line(0, 6, 100, 6)), 'in different bands').toBe(100);
+    expect(shared(line(0, 0, 100, 0), line(0, 8, 100, 8))).toBe(0);
+    expect(shared(line(0, 0, 100, 0), line(50, -50, 50, 50))).toBe(0);
+    expect(shared(line(5, 0, 5, 30), line(5, 20, 5, 90))).toBe(10);
   });
 });
 

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import {
-  CERTIFICATES, applyBackup, certificateStatus, completionDate, createBackup, fromCloudProgress, loadProgressStore, markLessonComplete,
-  mergeLearnProgress, normalizeProgress, readBackup, saveCanvas, savedCanvas, saveProgressStore, toCloudProgress,
+  CERTIFICATES, applyBackup, certificateStatus, completionDate, createBackup, fromCloudProgress, lessonsWorkedOn, loadProgressStore,
+  markLessonComplete, mergeLearnProgress, normalizeProgress, readBackup, saveCanvas, savedCanvas, saveProgressStore, switchOwner, toCloudProgress,
 } from '../../public/curriculum/preview/progress.mjs';
 
 const dir = new URL('../lessons/', import.meta.url);
@@ -49,6 +49,71 @@ test('damaged storage falls back to empty progress', () => {
   } finally {
     delete globalThis.localStorage;
   }
+});
+
+// ── Whose progress it is ──
+
+/** Runs with an empty localStorage. */
+function onDevice(run) {
+  const saved = new Map();
+  globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => { saved.set(k, String(v)); }, removeItem: (k) => { saved.delete(k); } };
+  try { run(saved); } finally { delete globalThis.localStorage; }
+}
+const finish = (id) => { const store = loadProgressStore(); markLessonComplete(store, id); saveProgressStore(store); };
+const done = () => loadProgressStore().completedLabs;
+const never = () => assert.fail('asked about guest work');
+
+test('accounts on one device keep their progress apart, and find it again', () => onDevice(() => {
+  switchOwner('ana', never);
+  finish('m0-l1-breadboard');
+  assert.equal(switchOwner('ana', never), false, 'still the same learner');
+  assert.equal(switchOwner(null, never), true);
+  assert.deepEqual(done(), [], 'a guest starts afresh');
+  assert.equal(switchOwner('ben', never), true);
+  assert.deepEqual(done(), []);
+  finish('m0-l2-complete-circuit');
+  switchOwner('ana', never);
+  assert.deepEqual(done(), ['m0-l1-breadboard']);
+  switchOwner('ben', never);
+  assert.deepEqual(done(), ['m0-l2-complete-circuit']);
+}));
+
+test('work done as a guest is only added to an account that accepts it', () => onDevice(() => {
+  switchOwner(null, never);
+  finish('m0-l1-breadboard');
+  const asked = [];
+  switchOwner('ana', (n) => { asked.push(n); return false; });
+  assert.deepEqual([asked, done()], [[1], []]);
+  finish('m0-l2-complete-circuit');
+
+  switchOwner(null, never);
+  assert.deepEqual(done(), ['m0-l1-breadboard'], 'kept for guests');
+  switchOwner('ana', () => true);
+  assert.deepEqual([...done()].sort(), ['m0-l1-breadboard', 'm0-l2-complete-circuit']);
+  switchOwner(null, never);
+  assert.deepEqual(done(), [], 'it now belongs to the account');
+}));
+
+test('progress from before owners were kept stays with whoever is using it', () => onDevice(() => {
+  finish('m0-l1-breadboard');
+  assert.equal(switchOwner('ana', never), false);
+  assert.deepEqual(done(), ['m0-l1-breadboard']);
+  switchOwner('ben', never);
+  assert.deepEqual(done(), []);
+}));
+
+test('nothing is lost when the storage is full', () => onDevice((saved) => {
+  switchOwner('ana', never);
+  finish('m0-l1-breadboard');
+  localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  assert.equal(switchOwner('ben', never), false);
+  assert.deepEqual(done(), ['m0-l1-breadboard']);
+  assert.equal(saved.get('simuide.learn.owner'), 'ana');
+}));
+
+test('any kind of work in a lesson counts, once', () => {
+  assert.deepEqual(lessonsWorkedOn(null), []);
+  assert.deepEqual(lessonsWorkedOn(progress({ calcByLesson: { a: '1' } })).sort(), ['a', 'm0-l1-breadboard', blink.id].sort());
 });
 
 // ── Wires ──
@@ -155,21 +220,49 @@ test('files that are not backups are rejected with a reason', () => {
   ]) assert.throws(() => read(file), reason);
 });
 
+test('work that no longer fits a changed lesson is left out, and the rest is imported', () => {
+  const renamed = structuredClone(lessons);
+  const lesson = renamed.find((l) => l.id === blink.id);
+  lesson.rightPane.canvas.starterDiagram.parts.find((p) => p.id === 'led1').id = 'led2';
+  const backup = JSON.stringify(createBackup(progress(), lessons));
+  const found = readBackup(backup, renamed);
+  assert.equal(found.changed, 1);
+  assert.deepEqual(found.progress.completedLabs, ['m0-l1-breadboard']);
+  assert.deepEqual(found.progress.canvasByLesson[blink.id].wires, [WIRES[0]]);
+  assert.equal(found.progress.codeByKey[CODE_KEY], 'void setup() {}');
+
+  // With no wires left, the canvas the learner has now stays.
+  for (const p of lesson.rightPane.canvas.starterDiagram.parts) p.id = `new-${p.id}`;
+  const none = readBackup(backup, renamed);
+  assert.deepEqual([none.changed, none.progress.canvasByLesson], [1, {}]);
+
+  for (const [change, check] of [
+    [(p) => { p.codeByKey[`${blink.id}::cobol`] = 'x'; }, (p) => assert.deepEqual(Object.keys(p.codeByKey), [CODE_KEY])],
+    [(p) => { p.stepDoneByLesson[blink.id].push('retired'); }, (p) => assert.deepEqual(p.stepDoneByLesson[blink.id], ['theory', 'build'])],
+    [(p) => { p.canvasByLesson[blink.id].wires.push(['nope:1', 'uno:8', 'red', []]); }, (p) => assert.deepEqual(p.canvasByLesson[blink.id].wires, WIRES)],
+  ]) {
+    const result = read(damaged(change));
+    assert.equal(result.changed, 1);
+    check(result.progress);
+  }
+  assert.equal(read(damaged(() => {})).changed, 0);
+});
+
 test('a backup with any damaged part is rejected as a whole', () => {
   for (const [change, reason] of [
     [(p) => { p.completedLabs = 'all'; }, /completed lessons/],
     [(p) => { p.completedLabs = [1]; }, /completed lessons/],
     [(p) => { p.stepDoneByLesson = []; }, /finished steps/],
-    [(p) => { p.stepDoneByLesson[blink.id] = ['cheat']; }, /finished steps for "Blink/],
+    [(p) => { p.stepDoneByLesson[blink.id] = [1]; }, /finished steps for "Blink/],
     [(p) => { p.completedAtByLesson[blink.id] = 'yesterday'; }, /completion dates/],
     [(p) => { p.codeByKey[CODE_KEY] = 5; }, /sketches/],
-    [(p) => { p.codeByKey[`${blink.id}::cobol`] = ''; }, /sketches/],
+    [(p) => { p.codeByKey[`${blink.id}::cobol`] = 5; }, /sketches/],
     [(p) => { p.explainByLesson[blink.id] = {}; }, /explanations/],
     [(p) => { p.practiceByLesson[blink.id] = { misses: { compile: 'x' }, hints: 0 }; }, /practice records for "Blink/],
     [(p) => { p.practiceByLesson[blink.id] = { misses: { '<b>': 1 }, hints: 0 }; }, /practice records/],
     [(p) => { p.canvasByLesson[blink.id] = {}; }, /wires for "Blink/],
     [(p) => { p.canvasByLesson[blink.id].wires.push(['uno:8']); }, /wires/],
-    [(p) => { p.canvasByLesson[blink.id].wires.push(['nope:1', 'uno:8', 'red', []]); }, /wires/],
+    [(p) => { p.canvasByLesson[blink.id].wires.push(['uno:<b>', 'r1:1', 'red', []]); }, /wires/],
   ]) assert.throws(() => read(damaged(change)), reason);
 });
 

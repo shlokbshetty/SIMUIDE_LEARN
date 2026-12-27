@@ -100,7 +100,7 @@
   }
   $('allLabs').onclick = () => show();
   $('closeCatalog').onclick = () => $('catalog').close();
-  window.addEventListener('pageshow', () => {
+  function showResume() {
     if (!lessons.length) return;
     const learn = readLearnStore();
     const lastId = learn?.lastLessonId || read('last');
@@ -109,7 +109,9 @@
     if ($('startLearning')) $('startLearning').href = targetUrl;
     if ($('openLab')) $('openLab').href = targetUrl;
     $('startLearning').querySelector('span').textContent = last ? 'Resume lesson' : 'Start learning';
-  });
+  }
+  window.addEventListener('pageshow', showResume);
+  window.addEventListener('simuide-learn-switched', showResume);
 
   const mascot = document.querySelector('.scene .pico');
   document.addEventListener('pointermove', e => Pico.look(mascot,e.clientX,e.clientY));

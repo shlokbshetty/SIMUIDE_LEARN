@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { elementAttrs } from '../features/canvas/partVisuals';
 import { pinPosition, recordTypePins } from '../features/canvas/pins';
-import { projectRoute } from '../features/canvas/projectRoute';
+import { projectRoutes } from '../features/canvas/projectRoute';
 import { isLed, ledColor, PART_DEFS } from '../sim/parts';
 import type { Part, Wire } from './types';
 import { fromWokwi, isWokwiDiagram, toWokwi } from './wokwi';
@@ -15,6 +15,7 @@ const part = (type: string, label: string, extra: Partial<Part> = {}): Part =>
 const wire = (a: Part, from: string, b: Part, to: string, extra: Partial<Wire> = {}): Wire =>
   ({ id: `${from}-${to}`, from: { partId: a.id, pin: from }, to: { partId: b.id, pin: to }, color: '#1b9e1b', ...extra });
 const roundTrip = (parts: Part[], wires: Wire[] = []) => fromWokwi(JSON.parse(JSON.stringify(toWokwi({ parts, wires }).diagram)));
+const route = (w: Wire, parts: Part[]) => projectRoutes([w], parts).get(w)!;
 const ends = (parts: Part[], w: Wire) => [w.from, w.to].map((e) => `${parts.find((p) => p.id === e.partId)?.label}:${e.pin}`);
 
 describe('SimuIDE to Wokwi and back', () => {
@@ -66,7 +67,7 @@ describe('SimuIDE to Wokwi and back', () => {
       const a = points[i - 1], b = points[i + 1];
       return !a || !b || !((a.x === p.x && b.x === p.x) || (a.y === p.y && b.y === p.y));
     });
-    expect(corners(projectRoute(back.wires[0], back.parts)!.points)).toEqual(corners(projectRoute(w, [u, d])!.points));
+    expect(corners(route(back.wires[0], back.parts).points)).toEqual(corners(route(w, [u, d]).points));
     expect(back.wires[1]).not.toHaveProperty('bends');
   });
 
@@ -123,7 +124,7 @@ describe('reading Wokwi diagrams', () => {
     ]);
     // The wire turns where Wokwi turns, even this close to the part.
     const short = { ...wires[0], bends: [{ x: from.x + 5, y: from.y }, { x: from.x + 5, y: from.y + 60 }] };
-    expect(projectRoute(short, parts)!.points[1]).toEqual(short.bends[0]);
+    expect(route(short, parts).points[1]).toEqual(short.bends[0]);
   });
 
   it('keeps parts it does not know, and warns about what differs', () => {
