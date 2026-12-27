@@ -149,7 +149,6 @@ li h3{margin-bottom:5px;font-size:21px}
 li p,dialog p,#reply{color:var(--text)}
 /* Moving hardware stays above the question so a swipe can't select an answer. */
 .scene a.part { pointer-events:auto; border-radius:32%; }
-.scene a.part.led { clip-path:none; }
 .scene a.part:is(:hover,:focus-visible) { translate:0 -5%; }
 .scene a.part:focus-visible { outline-offset:0; }
 #practice {
