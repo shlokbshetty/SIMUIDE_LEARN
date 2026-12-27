@@ -12,7 +12,7 @@ SIMUIDE_LEARN/
 │   ├── header.svg                 # Animated IC chip logo, title & tagline header
 │   ├── index.svg                  # Staggered animated index banner
 │   ├── cover.png                  # README cover made from the landing page
-│   ├── first-circuit.svg          # D8 to ground wiring diagram
+│   ├── first-circuit.png          # Running D8 lesson in the simulator
 │   ├── architecture.svg           # System architecture diagram
 │   ├── architecture.mmd           # Editable Mermaid source
 │   ├── architecture.png           # Slide image (3200 × 1800)
