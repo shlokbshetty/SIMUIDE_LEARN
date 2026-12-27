@@ -40,6 +40,11 @@ function createApp({ env = process.env, store = createStorageStore() } = {}) {
         res.status(404).json({ success: false, error: "API route not found" });
     });
 
+    // The Learn page loads its half of the tutor straight from agent/.
+    for (const part of ["core", "learn"]) {
+        app.use(`/agent/${part}`, express.static(path.join(__dirname, "../agent", part)));
+    }
+
     if (isProduction) {
         const distPath = path.join(__dirname, "../dist");
         app.get("/", (_req, res) => res.sendFile(path.join(distPath, "learn.html")));

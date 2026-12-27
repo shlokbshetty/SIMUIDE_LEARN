@@ -6,7 +6,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       // The server has its own node:test suite.
-      include: ["src/**/*.test.ts"],
+      include: ["src/**/*.test.ts", "agent/**/*.test.ts"],
       environment: "node",
     },
   })

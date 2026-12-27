@@ -3,7 +3,7 @@ import { solveCircuitState, probeVoltageDifference } from "../../src/sim/circuit
 import { evaluateStaticDcBehaviour, evaluateEsp32StaticLab } from "../../src/sim/behaviour-grader.mjs";
 import { Esp32PreviewRunner } from "../../src/sim/esp32-preview-runner.mjs";
 import { PushbuttonModel, PotentiometerModel, LdrSensorModel, PirModel, GasSensorModel } from "../../src/sim/part-models.mjs";
-import { createHttpCompiler, createWorkerSimulator, createLocalTutor } from "../../src/sim/interfaces.mjs";
+import { createHttpCompiler, createWorkerSimulator } from "../../src/sim/interfaces.mjs";
 
 const STORAGE_KEY = "simuide.learn.v1";
 
@@ -101,7 +101,9 @@ export function loadProgressStore() {
     codeByKey: {},
     calcByLesson: {},
     measureByLesson: {},
-    explainByLesson: {}
+    explainByLesson: {},
+    // What went wrong and how many hints it took; see agent/learn/mastery.mjs.
+    practiceByLesson: {}
   };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -326,7 +328,6 @@ export async function pushProgressToServer(token, progress, fetchFn = fetch) {
 export const SimuEngine = {
   createCompiler: createHttpCompiler,
   createSimulator: createWorkerSimulator,
-  createTutor: createLocalTutor,
   PushbuttonModel,
   PotentiometerModel,
   LdrSensorModel,

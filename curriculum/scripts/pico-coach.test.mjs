@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../../public/curriculum/preview/pico-coach.js';
-import { renderSpeech } from '../../server/services/pico-speech.mjs';
+import { renderSpeech } from '../../agent/server/speech.mjs';
 import { createCompilerAppServer } from '../../server/services/compiler-server.mjs';
 
 const { prediction, direction, pronounce, place } = globalThis.PicoCoach;

@@ -42,6 +42,7 @@ RUN apt-get update \
 # Copy built application and server code
 COPY --from=builder /app/dist ./dist
 COPY server/ ./server/
+COPY agent/ ./agent/
 COPY package.json package-lock.json* ./
 
 # Install root production dependencies (vite build tooling not included via --omit=dev)

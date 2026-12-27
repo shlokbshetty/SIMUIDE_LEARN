@@ -14,7 +14,7 @@ function loadLearnCompiler() {
 
 /**
  * Exposes SimuIDE Learn endpoints (`/api/compile`, `/api/tutor`, `/api/health`)
- * backed by the hardened `arduino-cli` compiler service and optional Gemini tutor.
+ * backed by the hardened `arduino-cli` compiler service and the tutor in agent/server.
  */
 function learnRoutes() {
     const router = express.Router();
@@ -34,14 +34,20 @@ function learnRoutes() {
     });
 
     router.post("/tutor/speech", async (req, res) => {
-        const { sendSpeech } = await import("../services/pico-speech.mjs");
+        const { sendSpeech } = await import("../../agent/server/speech.mjs");
         await sendSpeech(res, req.body);
     });
 
     router.post("/tutor", async (req, res) => {
-        const mod = await loadLearnCompiler();
-        const result = await mod.requestGeminiTutor(req.body || {});
-        res.status(result.status).json(result.payload);
+        const { sendTutor } = await import("../../agent/server/tutor.mjs");
+        await sendTutor(req, res, req.body || {});
+    });
+
+    // What the last tutor requests did. Only exists while PICO_DEBUG=1.
+    router.get("/tutor/trace", async (_req, res, next) => {
+        const { recentTraces, traceEnabled } = await import("../../agent/server/trace.mjs");
+        if (!traceEnabled()) return next();
+        res.json(recentTraces());
     });
 
     router.get("/learn/progress", (req, res) => {

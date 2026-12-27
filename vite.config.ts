@@ -1,11 +1,35 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { cpSync, existsSync, readFileSync } from "fs";
 import path from "path";
 import { classifyVendorChunk } from "./src/lib/viteChunks";
+
+/** The parts of the tutor that the Learn page loads as they are, outside the bundle. */
+const TUTOR_FILES = /^\/agent\/(?:core|learn)\/[\w-]+\.m?js$/;
 
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: "simuide-tutor-files",
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const file = decodeURI((req.url ?? "").split("?")[0]);
+          const onDisk = path.join(__dirname, file);
+          if (!TUTOR_FILES.test(file) || !existsSync(onDisk)) { next(); return; }
+          res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+          res.setHeader("Cache-Control", "no-cache");
+          res.end(readFileSync(onDisk));
+        });
+      },
+      writeBundle({ dir }) {
+        for (const part of ["core", "learn"]) {
+          cpSync(path.join(__dirname, "agent", part), path.join(dir!, "agent", part), {
+            recursive: true, filter: (file) => !file.includes(".test."),
+          });
+        }
+      },
+    },
     {
       name: "simuide-routes",
       configureServer(server) {

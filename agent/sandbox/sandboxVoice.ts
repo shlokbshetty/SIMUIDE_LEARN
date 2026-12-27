@@ -1,3 +1,6 @@
+import { TONES } from '../core/voices.mjs';
+import { DEFAULT_VOICE, type VoiceSettings } from './voiceSettings';
+
 export type VoiceState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'paused';
 
 export interface VoiceSnapshot {
@@ -37,6 +40,8 @@ export interface SpeechUtteranceLike {
   onstart?: (() => void) | null;
   text: string;
   lang: string;
+  rate?: number;
+  pitch?: number;
   onend: (() => void) | null;
   onerror: (() => void) | null;
 }
@@ -53,6 +58,7 @@ export interface AudioLike {
   play(): Promise<void> | void;
   pause(): void;
   currentTime?: number;
+  playbackRate?: number;
 }
 
 export interface SandboxVoiceOptions {
@@ -67,6 +73,8 @@ export interface SandboxVoiceOptions {
   silenceMs?: number;
   resumeDelayMs?: number;
   useCloudTts?: boolean;
+  /** Read before each reply, so a change applies from the next sentence on. */
+  getSettings?: () => VoiceSettings;
   onAsk: (transcript: string) => Promise<string | null>;
   onStateChange?: (snapshot: VoiceSnapshot) => void;
 }
@@ -137,6 +145,7 @@ export function createSandboxVoiceSession(opts: SandboxVoiceOptions): SandboxVoi
   const silenceMs = opts.silenceMs ?? 900;
   const resumeDelayMs = opts.resumeDelayMs ?? 200;
   const useCloudTts = opts.useCloudTts ?? true;
+  const getSettings = opts.getSettings ?? (() => DEFAULT_VOICE);
 
   let state: VoiceState = 'idle';
   let playing = false;
@@ -215,6 +224,9 @@ export function createSandboxVoiceSession(opts: SandboxVoiceOptions): SandboxVoi
     try {
       const utter = new UtteranceCtor(text);
       utter.lang = lang;
+      const { speed, tone } = getSettings();
+      utter.rate = speed;
+      utter.pitch = TONES[tone].pitch;
       utter.onstart = () => markPlaying(seq);
       utter.onend = utter.onerror = () => {
         utter.onstart = null;
@@ -232,12 +244,13 @@ export function createSandboxVoiceSession(opts: SandboxVoiceOptions): SandboxVoi
     if (!spoken) return;
 
     setState('speaking');
+    const { voice, tone, speed } = getSettings();
     if (useCloudTts && fetchFn) {
       try {
         const resp = await fetchFn('/api/tutor/speech', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: spoken }),
+          body: JSON.stringify({ text: spoken, voice, tone }),
         });
         if (seq !== turnSeq || !active || paused || muted) return;
         if (resp.ok && resp.headers.get('content-type')?.includes('audio')) {
@@ -248,6 +261,8 @@ export function createSandboxVoiceSession(opts: SandboxVoiceOptions): SandboxVoi
           await new Promise<void>((resolve) => {
             const audio = createAudio(url);
             activeAudio = audio;
+            // Browsers keep the pitch when they change the speed.
+            audio.playbackRate = speed;
             const done = () => {
               if (activeAudio === audio) stopAudio();
               resolve();

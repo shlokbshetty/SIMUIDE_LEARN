@@ -2,7 +2,7 @@
 
 An Arduino workspace in the browser: place parts on a breadboard, wire them to an Arduino Uno, write the sketch, then build it and run it in a simulated ATmega328P (`avr8js`).
 
-> **Being rebuilt.** The circuit engine and project model are being rewritten so that what you see in the simulator matches a real circuit. The AI assistant is switched off until that is done.
+> **Being rebuilt.** The circuit engine and project model are being rewritten so that what you see in the simulator matches a real circuit.
 
 ## What you need
 
@@ -52,11 +52,19 @@ npm run dev:full
 
 Open http://localhost:5173. This starts the Vite frontend (5173) and the Express server (3000); the frontend reaches the server through Vite's `/api` proxy.
 
+## Pico, the AI tutor
+
+Pico answers questions, builds and fixes circuits in the Sandbox, and gives hints in Learn. Put a Google AI Studio key in `.env` as `GEMINI_API_KEY` and restart the server. Without a key, hints, voltage readings and the simplest compiler fixes still work.
+
+All of its code is in [agent/](agent/README.md), which also explains how to debug it.
+
 ## Tests
 
 ```bash
 npm test                 # frontend and simulator (Vitest)
 npm test --prefix server # server (node:test)
+npm run test:learn       # Learn lessons and tutor (node:test)
+npm run eval:tutor       # try the tutor on golden cases (needs GEMINI_API_KEY)
 ```
 
 ## Common problems
@@ -86,6 +94,7 @@ docker run -p 3000:3000 simuide-web
 
 ## Documentation
 
+- [Pico, the AI tutor](agent/README.md)
 - [Project Structure](docs/project-structure.md)
 - [Architecture](docs/architecture.md)
 - [Frontend Guide](docs/frontend.md)

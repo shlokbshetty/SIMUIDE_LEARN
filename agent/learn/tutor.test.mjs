@@ -3,15 +3,15 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const source = filename => readFileSync(new URL("../" + filename, import.meta.url), "utf8");
+const source = filename => readFileSync(new URL("../../" + filename, import.meta.url), "utf8");
 const window = {};
 window.window = window;
-for (const file of ["wiring-check.js", "tutor.js"]) {
-  vm.runInNewContext(source("../public/curriculum/preview/" + file), window, { filename: file });
+for (const file of ["public/curriculum/preview/wiring-check.js", "agent/learn/tutor.js"]) {
+  vm.runInNewContext(source(file), window, { filename: file });
 }
 const { pinLabel, instruction, intro, reply } = window.SimuTutor;
-const lessons = JSON.parse(source("lessons/index.json")).lessons.map(({file}) =>
-  JSON.parse(source("lessons/" + file)));
+const lessons = JSON.parse(source("curriculum/lessons/index.json")).lessons.map(({file}) =>
+  JSON.parse(source("curriculum/lessons/" + file)));
 function context(lesson, fields = {}) {
   return {
     lesson, stepIndex: 2, wiringSteps: lesson.rightPane.canvas.wiringSteps,

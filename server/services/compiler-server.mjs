@@ -1,5 +1,7 @@
 import http from "node:http";
-import { sendSpeech, speechEnabled } from "./pico-speech.mjs";
+import { sendSpeech, speechEnabled } from "../../agent/server/speech.mjs";
+import { sendTutor } from "../../agent/server/tutor.mjs";
+import { geminiConfigured, geminiModel } from "../../agent/server/gemini.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -55,6 +57,8 @@ const HEADER_TO_LIB_INSTALL = {
   "Keypad.h": "Keypad",
   "PubSubClient.h": "PubSubClient"
 };
+
+const AGENT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../agent");
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -397,7 +401,6 @@ function readJsonBody(req, limitBytes = MAX_SOURCE_BYTES + 4096) {
 }
 
 export function getCompilerHealthPayload() {
-  const geminiModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const cli = resolveArduinoCliBinary();
   let cliOk = false;
   let coreOk = false;
@@ -417,102 +420,10 @@ export function getCompilerHealthPayload() {
     arduinoCli: cliOk,
     avrCore: coreOk,
     esp32Core: esp32CoreOk,
-    gemini: { configured: Boolean(process.env.GEMINI_API_KEY), model: geminiModel, speech: speechEnabled() },
+    gemini: { configured: geminiConfigured(), model: geminiModel(), speech: speechEnabled() },
     installCommand: !cliOk ? getInstallInstructions("arduino-cli") : (!coreOk ? getInstallInstructions("core") : null),
     esp32InstallCommand: !cliOk ? getInstallInstructions("arduino-cli") : (!esp32CoreOk ? getInstallInstructions("core", "", "esp32:esp32:esp32") : null)
   };
-}
-
-export async function requestGeminiTutor(body = {}, fetchFn = fetch) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  const geminiModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-  if (!apiKey) {
-    return { status: 503, payload: { ok: false, configured: false, reason: "GEMINI_API_KEY is not configured on the local compiler server." } };
-  }
-  const voiceMode = Boolean(body.voiceMode);
-  const isSandbox = body.lessonId === "sandbox";
-  const systemPrompt = [
-    "You are Pico, an agentic electronics and embedded C/Arduino lab tutor in SimuIDE Learn.",
-    "Never claim a circuit passes unless the deterministic wiring checker and avr8js simulator agree.",
-    "Keep prose short (2-4 plain sentences, clear engineering terms).",
-    "Reply ONLY with valid JSON: {\"text\": string, \"action\": null|\"guide\"|\"check\"|\"run_code\"|\"code\"|\"write_code\"|\"write_and_run\"|\"build_circuit\"|\"edit_circuit\"|\"build_and_run\"|\"hint\"|\"stop\", \"code\": null|string, \"circuit\": null|object}.",
-    "When the student asks (by voice or text) to write, generate, edit, or fix code for their current board/pins, set action=\"write_code\" (or \"write_and_run\" if they also asked to run/compile/test it) and return complete, compilable source in \"code\".",
-    "Respect stepIndex===6 (Challenge mode) or faultPlanted===true (Fix Fault mode): refuse write_code/write_and_run/build_circuit/edit_circuit/build_and_run and set action=\"hint\" instead.",
-    "You can build or edit the canvas circuit by returning \"circuit\" using ONLY part types and exact pin names from the active lesson parts or supportedParts:",
-    "circuit shape: {\"mode\": \"replace\"|\"patch\", \"parts\": [{\"id\": \"tempId\", \"type\": \"arduino-uno\", \"label\": \"U1\", \"x\": 100, \"y\": 160, \"rotation\": 0, \"attrs\": {}}], \"wires\": [{\"from\": {\"partId\": \"tempIdOrExistingIdOrLabel\", \"pin\": \"13\"}, \"to\": {\"partId\": \"r1\", \"pin\": \"1\"}, \"color\": \"#1b9e1b\"}], \"removePartIds\": [], \"removeWireIds\": [], \"updateParts\": [{\"id\": \"existingIdOrLabel\", \"attrs\": {\"value\": \"470\"}}]}.",
-    "Use action=\"build_circuit\" to replace/build a circuit, \"edit_circuit\" to patch existing parts/wires, or \"build_and_run\" when building/editing the circuit + complete compilable \"code\" and starting the simulation. Always include a current-limiting resistor (e.g. 220 Ω) in series with LEDs and wire GND properly.",
-    ...(voiceMode ? ["Voice conversation mode is active: respond in 1-3 short, natural spoken sentences with no markdown or code blocks in text; put any generated code only in the code field."] : [])
-  ].join(" ");
-  const sanitizedHistory = Array.isArray(body.history)
-    ? body.history
-        .filter((m) => m && (m.role === "user" || m.role === "model") && typeof m.text === "string" && m.text.trim())
-        .slice(-10)
-        .map((m) => ({ role: m.role, parts: [{ text: m.text.trim().slice(0, 600) }] }))
-    : [];
-  const userPrompt = JSON.stringify({
-    question: body.question || "",
-    lessonId: body.lessonId || "",
-    lessonTitle: body.lessonTitle || "",
-    board: body.board || "wokwi-arduino-uno",
-    language: body.language || "arduino-cpp",
-    pinPlan: Array.isArray(body.pinPlan) ? body.pinPlan.slice(0, 24) : [],
-    ...(Array.isArray(body.parts) ? { parts: body.parts.slice(0, 40) } : {}),
-    ...(Array.isArray(body.wires) ? { wires: body.wires.slice(0, 80) } : {}),
-    ...(Array.isArray(body.supportedParts) ? { supportedParts: body.supportedParts.slice(0, 40) } : {}),
-    stepIndex: body.stepIndex ?? 0,
-    faultPlanted: Boolean(body.faultPlanted),
-    wiringDiagnostics: body.wiringSummary || [],
-    compilerDiagnostics: body.compilerDiagnostics || [],
-    codeSnippet: String(body.code || "").slice(0, 4000)
-  });
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000);
-  try {
-    const apiResp = await fetchFn(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [...sanitizedHistory, { role: "user", parts: [{ text: userPrompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.25 }
-        })
-      }
-    );
-    if (!apiResp.ok) {
-      const errJson = await apiResp.json?.().catch(() => null);
-      const detail = errJson?.error?.message ? `: ${String(errJson.error.message).slice(0, 160)}` : "";
-      throw new Error(`Gemini API HTTP ${apiResp.status}${detail}`);
-    }
-    const json = await apiResp.json();
-    const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-    let parsed;
-    try { parsed = JSON.parse(rawText); } catch { parsed = { text: rawText, action: null, code: null, circuit: null }; }
-    const allowedActions = new Set([
-      "guide", "check", "run_code", "code", "write_code", "write_and_run",
-      "build_circuit", "edit_circuit", "build_and_run", "hint", "stop"
-    ]);
-    const action = allowedActions.has(parsed.action) ? parsed.action : null;
-    const generatedCode = typeof parsed.code === "string" && parsed.code.trim() ? parsed.code.slice(0, 16384) : null;
-    const rawCircuit = parsed.circuit;
-    const circuit = rawCircuit && typeof rawCircuit === "object" && !Array.isArray(rawCircuit)
-      ? {
-          ...(rawCircuit.mode === "replace" || rawCircuit.mode === "patch" ? { mode: rawCircuit.mode } : {}),
-          ...(Array.isArray(rawCircuit.parts) ? { parts: rawCircuit.parts.slice(0, 40) } : {}),
-          ...(Array.isArray(rawCircuit.wires) ? { wires: rawCircuit.wires.slice(0, 80) } : {}),
-          ...(Array.isArray(rawCircuit.removePartIds) ? { removePartIds: rawCircuit.removePartIds.slice(0, 40) } : {}),
-          ...(Array.isArray(rawCircuit.removeWireIds) ? { removeWireIds: rawCircuit.removeWireIds.slice(0, 80) } : {}),
-          ...(Array.isArray(rawCircuit.updateParts) ? { updateParts: rawCircuit.updateParts.slice(0, 40) } : {}),
-        }
-      : null;
-    return { status: 200, payload: { ok: true, configured: true, text: String(parsed.text || ""), action, code: generatedCode, circuit } };
-  } catch (err) {
-    return { status: 502, payload: { ok: false, configured: true, reason: err.message } };
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 export function createCompilerAppServer({
@@ -542,10 +453,13 @@ export function createCompilerAppServer({
     }
 
     if (req.method === "POST" && urlPath === "/api/tutor") {
-      const body = await readJsonBody(req);
-      const result = await requestGeminiTutor(body);
-      res.writeHead(result.status, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify(result.payload));
+      try {
+        await sendTutor(req, res, await readJsonBody(req));
+      } catch (err) {
+        if (res.headersSent) { res.end(); return; }
+        res.writeHead(err.statusCode || 500, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ ok: false, reason: err.message }));
+      }
       return;
     }
 
@@ -578,8 +492,11 @@ export function createCompilerAppServer({
 
     let relPath = urlPath === "/" ? "index.html" : decodeURIComponent(urlPath);
     if (relPath.startsWith("/")) relPath = relPath.slice(1);
-    const fullPath = path.resolve(rootDir, relPath);
-    const relative = path.relative(rootDir, fullPath);
+    // The browser half of the tutor lives in agent/, not public/.
+    const agentPart = /^agent\/(core|learn)\//.exec(relPath);
+    const baseDir = agentPart ? path.join(AGENT_DIR, agentPart[1]) : rootDir;
+    const fullPath = path.resolve(baseDir, agentPart ? relPath.slice(agentPart[0].length) : relPath);
+    const relative = path.relative(baseDir, fullPath);
     if (relative.startsWith("..") || path.isAbsolute(relative)) {
       res.writeHead(403, { "Content-Type": "text/plain" });
       res.end("Forbidden");

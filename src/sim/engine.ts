@@ -202,6 +202,17 @@ export class SimEngine {
     };
   }
 
+  /** Every pin joined to this one by wires or inside a part, as "partId:pin". */
+  connectedPins(partId: string, pin: string): string[] {
+    const net = this.netlist.net(partId, pin);
+    return net < 0 ? [] : this.netlist.members(net);
+  }
+
+  /** What the sketch is doing with an Uno pin now. Without a sketch every pin is an input. */
+  pinMode(pin: string): McuPinMode {
+    return this.mcuMode(pin, new Map());
+  }
+
   /**
    * Whether two pins are joined by wires, a part's internal links or closed
    * contacts. Equal voltages alone don't count: two LOW outputs both read 0 V.

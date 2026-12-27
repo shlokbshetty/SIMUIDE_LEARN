@@ -30,6 +30,8 @@ interface SimulationState {
   setInput: (partId: string, value: number, channel?: string) => void;
   probePin: (partId: string, pin: string) => { voltage: number; floating: boolean } | null;
   probeContinuity: (a: PinRef, b: PinRef) => boolean;
+  /** Read the running engine, or null when nothing is running. For the tutor's tools. */
+  inspect: <T>(read: (engine: SimEngine) => T) => T | null;
   setMonitorBaud: (baud: number) => void;
   sendSerial: (text: string, lineEnding: string) => void;
   clearSerial: () => void;
@@ -120,6 +122,8 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   probePin: (partId, pin) => engine?.probeNetVoltage(partId, pin) ?? null,
 
   probeContinuity: (a, b) => engine?.hasContinuity(a, b) ?? false,
+
+  inspect: (read) => (engine ? read(engine) : null),
 
   setMonitorBaud: (baud) => {
     set({ monitorBaud: baud });

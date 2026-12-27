@@ -165,6 +165,7 @@ export async function saveLearnProgressToFirestore(uid, store) {
       measureByLesson: store.measureByLesson || {},
       explainByLesson: store.explainByLesson || {},
       codeByKey: store.codeByKey || {},
+      practiceByLesson: store.practiceByLesson || {},
       updatedAt: fsMod.serverTimestamp(),
     },
     { merge: true }

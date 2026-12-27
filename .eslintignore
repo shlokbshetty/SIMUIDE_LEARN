@@ -4,4 +4,6 @@ build/
 public/
 curriculum/
 server/
+agent/learn/
+agent/server/
 **/*.min.js
