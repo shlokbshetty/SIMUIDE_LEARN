@@ -4,6 +4,7 @@ import { CPU_HZ } from '../sim/avr';
 import { nearestBaud } from '../sim/serial';
 import { useProjectStore } from '../project/projectStore';
 import { appendOutput, appendSent, type SerialEntry } from './serialLog';
+import { appendLogicSample, type LogicSample } from '../features/editor/logicAnalyzer';
 
 /** Most simulated time per tick, so a throttled or slow tab can't freeze the page. */
 const MAX_STEP_SECONDS = 0.25;
@@ -11,6 +12,7 @@ const MAX_STEP_SECONDS = 0.25;
 interface SimulationState {
   isRunning: boolean;
   serialLog: SerialEntry[];
+  logicSamples: LogicSample[];
   /** Speed chosen in the Serial Monitor. */
   monitorBaud: number;
   /** Speed the running sketch uses, or null if it has not started Serial. */
@@ -26,6 +28,7 @@ interface SimulationState {
   setMonitorBaud: (baud: number) => void;
   sendSerial: (text: string, lineEnding: string) => void;
   clearSerial: () => void;
+  clearLogicSamples: () => void;
 }
 
 let engine: SimEngine | null = null;
@@ -40,6 +43,7 @@ const mergeProblems = (a: Diagnostic[], b: Diagnostic[]) => {
 export const useSimulationStore = create<SimulationState>((set, get) => ({
   isRunning: false,
   serialLog: [],
+  logicSamples: [],
   monitorBaud: 9600,
   sketchBaud: null,
   view: EMPTY_VIEW,
@@ -71,7 +75,10 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       const seconds = last === null ? 1 / 60 : Math.min((now - last) / 1000, MAX_STEP_SECONDS);
       last = now;
       const view = e.step(Math.max(1, Math.round(seconds * CPU_HZ)) || FRAME_CYCLES);
-      const update: Partial<SimulationState> = { view };
+      const update: Partial<SimulationState> = {
+        view,
+        logicSamples: appendLogicSample(get().logicSamples, view.pins),
+      };
       if (pending.length > 0) {
         // Streaming: a multi-byte character can be split between frames.
         const text = decoder.decode(new Uint8Array(pending), { stream: true });
@@ -88,7 +95,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       set(update);
       frame = requestAnimationFrame(tick);
     };
-    set({ isRunning: true, serialLog: [], sketchBaud: null, view: EMPTY_VIEW });
+    set({ isRunning: true, serialLog: [], logicSamples: [], sketchBaud: null, view: EMPTY_VIEW });
     frame = requestAnimationFrame(tick);
   },
 
@@ -117,4 +124,5 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   },
 
   clearSerial: () => set({ serialLog: [] }),
+  clearLogicSamples: () => set({ logicSamples: [] }),
 }));

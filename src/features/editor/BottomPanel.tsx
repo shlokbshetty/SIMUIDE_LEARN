@@ -10,8 +10,14 @@ import {
 import { useSimulationStore } from "../../store/simulationStore";
 import { BAUD_RATES } from "../../sim/serial";
 import { extractPlotSeries } from "./serialPlotter";
+import {
+  ALL_LOGIC_CHANNELS,
+  buildStepWavePoints,
+  DEFAULT_LOGIC_CHANNELS,
+  formatDutyPct,
+} from "./logicAnalyzer";
 
-type PanelTab = "problems" | "output" | "serial" | "plotter";
+type PanelTab = "problems" | "output" | "serial" | "plotter" | "logic";
 
 interface BottomPanelProps {
   isVisible: boolean;
@@ -358,6 +364,105 @@ function SerialPlotterTab({ dm }: { dm: boolean }) {
   );
 }
 
+function LogicAnalyzerTab({ dm }: { dm: boolean }) {
+  const { logicSamples, clearLogicSamples, isRunning } = useSimulationStore();
+  const [channels, setChannels] = useState<string[]>(DEFAULT_LOGIC_CHANNELS);
+  const [paused, setPaused] = useState(false);
+  const [frozen, setFrozen] = useState(logicSamples);
+
+  const source = paused ? frozen : logicSamples;
+  const controlBg = dm ? "#1f232a" : "#fcfcfa";
+  const borderCol = dm ? "rgba(255,255,255,0.1)" : "#e1e3e2";
+  const textCol = dm ? "#e2e8f0" : "#191e25";
+  const mutedCol = dm ? "#94a3b8" : "#64748b";
+  const rowBg = dm ? "rgba(255,255,255,0.03)" : "#f8fafc";
+
+  const toggleChannel = (pin: string) => {
+    setChannels((prev) => (prev.includes(pin) ? prev.filter((c) => c !== pin) : [...prev, pin].sort((a, b) => Number(a) - Number(b))));
+  };
+
+  const togglePause = () => {
+    setPaused((prev) => {
+      if (!prev) setFrozen(logicSamples);
+      return !prev;
+    });
+  };
+
+  const traceColors = ["#c84b14", "#2563eb", "#16a34a", "#9333ea", "#ca8a04", "#0891b2"];
+
+  return (
+    <div className="flex flex-col flex-1 overflow-hidden">
+      <div
+        className="flex items-center gap-1.5 px-3 py-1.5 flex-shrink-0 overflow-x-auto"
+        style={{ borderBottom: `1px solid ${borderCol}`, background: controlBg }}
+      >
+        <button
+          onClick={togglePause}
+          className={`flex items-center gap-1 px-2 py-0.5 rounded border whitespace-nowrap ${dm ? "border-white/15 hover:bg-white/10" : "border-[#d0d5d3] hover:bg-[#eef0ef]"}`}
+          style={{ fontSize: "11px", color: textCol }}
+        >
+          {paused ? <Play size={11} /> : <Pause size={11} />}
+          {paused ? "Resume" : "Pause"}
+        </button>
+        {ALL_LOGIC_CHANNELS.map((pin) => {
+          const on = channels.includes(pin);
+          return (
+            <button
+              key={pin}
+              onClick={() => toggleChannel(pin)}
+              aria-pressed={on}
+              className="px-1.5 py-0.5 rounded font-mono text-[10.5px] border"
+              style={{
+                background: on ? "#c84b14" : "transparent",
+                borderColor: on ? "#c84b14" : borderCol,
+                color: on ? "#ffffff" : mutedCol,
+              }}
+            >
+              D{pin}
+            </button>
+          );
+        })}
+        <div className="flex-1" />
+        <button
+          onClick={() => { clearLogicSamples(); setFrozen([]); }}
+          className={`flex items-center gap-1 px-2 py-0.5 rounded whitespace-nowrap ${dm ? "hover:bg-white/10" : "hover:bg-[#eef0ef]"}`}
+          style={{ fontSize: "11px", color: mutedCol }}
+          title="Clear"
+        >
+          <Trash2 size={12} /> Clear
+        </button>
+      </div>
+      <div className="flex-1 overflow-y-auto px-3 py-1.5 space-y-1.5">
+        {channels.length === 0 ? (
+          <div className="py-6 text-center text-[12px]" style={{ color: mutedCol }}>Select one or more digital pins above to inspect waveforms.</div>
+        ) : source.length === 0 ? (
+          <div className="py-6 text-center text-[12px]" style={{ color: mutedCol }}>
+            {isRunning ? "Capturing digital pin states…" : "Start the simulation to capture digital pin waveforms and PWM duty cycles."}
+          </div>
+        ) : (
+          channels.map((pin, idx) => {
+            const values = source.map((s) => Boolean(s[pin]?.high));
+            const latest = source[source.length - 1]?.[pin];
+            const color = traceColors[idx % traceColors.length];
+            const pts = buildStepWavePoints(values, 560, 22);
+            return (
+              <div key={pin} className="flex items-center gap-2 px-2 py-1 rounded" style={{ background: rowBg, border: `1px solid ${borderCol}` }}>
+                <span className="font-mono text-[11px] font-semibold w-[36px] shrink-0" style={{ color }}>D{pin}</span>
+                <svg viewBox="0 0 560 22" className="flex-1 h-[22px]" preserveAspectRatio="none" role="img" aria-label={`Waveform for pin D${pin}`}>
+                  <polyline fill="none" stroke={color} strokeWidth="2" points={pts} vectorEffect="non-scaling-stroke" />
+                </svg>
+                <span className="font-mono text-[10.5px] w-[82px] text-right shrink-0" style={{ color: mutedCol }}>
+                  {latest?.high ? "HIGH" : "LOW"} · {formatDutyPct(latest?.duty ?? 0)}
+                </span>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function BottomPanel({
   isVisible,
   onClose,
@@ -377,6 +482,7 @@ export function BottomPanel({
     { id: "output", label: "Output" },
     { id: "serial", label: "Serial Monitor" },
     { id: "plotter", label: "Serial Plotter" },
+    { id: "logic", label: "Logic Analyzer" },
   ];
 
   return (
@@ -426,6 +532,7 @@ export function BottomPanel({
         {activeTab === "output" && <OutputTab logs={compileLogs} isCompiling={isCompiling} dm={dm} />}
         {activeTab === "serial" && <SerialMonitorTab dm={dm} />}
         {activeTab === "plotter" && <SerialPlotterTab dm={dm} />}
+        {activeTab === "logic" && <LogicAnalyzerTab dm={dm} />}
       </div>}
     </div>
   );

@@ -295,7 +295,7 @@ export function CircuitCanvas({
       return;
     }
     if (activeTool === 'select') actions().clearSelection();
-  }, [editing, activeTool, toCanvas, allPins, wireStart, finishWire, onStatusChange, placeType, actions, onPlaced]);
+  }, [editing, activeTool, toCanvas, allPins, wireStart, finishWire, onStatusChange, placeType, actions, onPlaced, nextProbe]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();

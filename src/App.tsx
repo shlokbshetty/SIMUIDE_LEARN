@@ -23,7 +23,7 @@ import { restoreAutosave, restoreCloudLink, useAutosave, useProjectFiles } from 
 import { useBuildActions } from './hooks/useBuildActions';
 import { useMenuActions, type ActiveView } from './hooks/useMenuActions';
 
-type BottomTab = 'problems' | 'output' | 'serial' | 'plotter';
+type BottomTab = 'problems' | 'output' | 'serial' | 'plotter' | 'logic';
 
 // Pick up where the last session left off.
 const restored = restoreAutosave();
