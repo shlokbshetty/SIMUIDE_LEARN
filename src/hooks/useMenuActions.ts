@@ -166,7 +166,8 @@ export function useMenuActions(d: MenuDeps) {
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     const target = e.target;
-    const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+    // A slider has no text to undo or copy, so the canvas shortcuts apply.
+    const typing = (target instanceof HTMLInputElement && target.type !== 'range') || target instanceof HTMLTextAreaElement
       || (target instanceof HTMLElement && target.isContentEditable);
     const interactive = typing || target instanceof HTMLButtonElement || target instanceof HTMLSelectElement
       || target instanceof HTMLAnchorElement;

@@ -43,6 +43,17 @@ describe('exportSpiceNetlist', () => {
     expect(netlist.trim().endsWith('.end')).toBe(true);
   });
 
+  it('writes capacitance with prefixes SPICE knows', () => {
+    const line = (value?: string) => exportSpiceNetlist({
+      name: 'C',
+      parts: [{ id: 'c1', type: 'capacitor', label: 'C1', x: 0, y: 0, rotation: 0, attrs: value ? { value } : {} }],
+      wires: [],
+    }).match(/^C_C1 .* (\S+)$/m)?.[1];
+    expect(line('10 µF')).toBe('10u');
+    expect(line('4.7 nF')).toBe('4.7n');
+    expect(line()).toBe('100n');
+  });
+
   it('exports battery and capacitor elements accurately', () => {
     const netlist = exportSpiceNetlist({
       name: 'RC Battery Test',

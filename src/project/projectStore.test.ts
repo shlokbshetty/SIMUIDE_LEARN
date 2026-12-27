@@ -59,6 +59,38 @@ describe('project store', () => {
     expect(store().past.length).toBe(before + 1);
   });
 
+  it('keeps edits of one gesture as one undo step', () => {
+    const s = store().addPart('dht22', 0, 0);
+    const steps = store().past.length;
+    const temperature = () => store().parts[0].attrs.temperature;
+    store().editPart(s.id, { attrs: { temperature: '10' } }, 'drag-1');
+    store().editPart(s.id, { attrs: { temperature: '20' } }, 'drag-1');
+    expect(store().past).toHaveLength(steps + 1);
+    store().editPart(s.id, { attrs: { temperature: '30' } }, 'drag-2');
+    expect(store().past).toHaveLength(steps + 2);
+    store().undo();
+    expect(temperature()).toBe('20');
+    store().undo();
+    expect(temperature()).toBeUndefined();
+  });
+
+  it('ends a gesture when the circuit changes in between', () => {
+    const s = store().addPart('dht22', 0, 0);
+    store().editPart(s.id, { attrs: { humidity: '10' } }, 'drag');
+    store().moveParts([s.id], 20, 0);
+    const steps = store().past.length;
+    store().editPart(s.id, { attrs: { humidity: '20' } }, 'drag');
+    expect(store().past).toHaveLength(steps + 1);
+  });
+
+  it('adds no undo step for an edit that changes nothing', () => {
+    const r = store().addPart('resistor', 0, 0, { value: '220' });
+    const { past } = store();
+    store().editPart(r.id, { label: r.label, rotation: 0, attrs: { value: '220' } });
+    store().editPart('missing', { label: 'X' });
+    expect(store().past).toBe(past);
+  });
+
   it('copies the selection, including wires inside it, and pastes new ids', () => {
     const a = store().addPart('resistor', 0, 0);
     const b = store().addPart('led', 0, 0);

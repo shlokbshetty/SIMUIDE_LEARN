@@ -21,6 +21,13 @@ export interface CloudLink {
   name: string;
 }
 
+/** Changes to one part's own properties. */
+export interface PartEdit {
+  label?: string;
+  rotation?: number;
+  attrs?: Record<string, string>;
+}
+
 export interface ProjectState extends Project {
   /** Not part of the project file: a file opened from disk has no cloud copy. */
   cloud: CloudLink | null;
@@ -35,7 +42,8 @@ export interface ProjectState extends Project {
   moveParts: (ids: string[], dx: number, dy: number) => void;
   /** Put parts at new positions, by part id. */
   placeParts: (positions: ReadonlyMap<string, { x: number; y: number }>) => void;
-  setPartAttrs: (id: string, attrs: Record<string, string>) => void;
+  /** Edits in a row that share a `gesture`, such as one slider drag, are one undo step. */
+  editPart: (id: string, edit: PartEdit, gesture?: string) => void;
   rotatePart: (id: string, degrees?: number) => void;
   rotateParts: (ids: string[], degrees?: number) => void;
   removeParts: (ids: string[]) => void;
@@ -93,6 +101,9 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       future: [],
     });
   };
+
+  /** The circuit the last edit with a gesture left behind. */
+  let lastEdit: (CircuitSnapshot & { gesture: string }) | null = null;
 
   /** Add copies of parts and the wires between them as one undo step, and select them. */
   const addCopies = ({ parts, wires }: Clipboard, offset: number): Clipboard => {
@@ -161,9 +172,20 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (moved) commit({ parts });
     },
 
-    setPartAttrs: (id, attrs) => {
+    editPart: (id, { label, rotation, attrs = {} }, gesture) => {
       const s = get();
-      commit({ parts: s.parts.map((p) => (p.id === id ? { ...p, attrs: { ...p.attrs, ...attrs } } : p)) });
+      const part = s.parts.find((p) => p.id === id);
+      if (!part) return;
+      const next: Part = { ...part, label: label ?? part.label, rotation: rotation ?? part.rotation, attrs: { ...part.attrs, ...attrs } };
+      const same = next.label === part.label && next.rotation === part.rotation
+        && Object.entries(attrs).every(([k, v]) => part.attrs[k] === v);
+      if (same) return;
+      const parts = s.parts.map((p) => (p === part ? next : p));
+      // Any other change to the circuit, including undo, replaces these arrays and ends the gesture.
+      const continues = gesture !== undefined && lastEdit?.gesture === gesture && lastEdit.parts === s.parts && lastEdit.wires === s.wires;
+      if (continues) set({ parts, future: [] });
+      else commit({ parts });
+      lastEdit = gesture === undefined ? null : { gesture, parts, wires: s.wires };
     },
 
     rotatePart: (id, degrees = 90) => {

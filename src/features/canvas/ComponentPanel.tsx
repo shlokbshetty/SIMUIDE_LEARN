@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Search, ChevronDown, ChevronRight, Zap, Cpu, Radio, Settings2, Star } from 'lucide-react';
 
-import { isSupportedPart } from '../../sim/parts';
+import { isLed, isSupportedPart } from '../../sim/parts';
 
 const FAVORITES_STORAGE_KEY = 'simuide-favorites';
 
@@ -116,6 +116,14 @@ const categories: ComponentCategory[] = [
     ],
   },
 ];
+
+const NAMES = new Map(categories.flatMap((c) => c.items.map((i) => [i.id, i.label] as const)));
+
+/** What to call a part whatever its value: an LED's colour and a battery's voltage can change. */
+export function partName(type: string): string {
+  if (isLed(type)) return 'LED';
+  return type === 'battery' ? 'Battery' : NAMES.get(type) ?? type;
+}
 
 // Small SVG component symbols for the panel
 function ComponentIcon({ type }: { type: string }) {

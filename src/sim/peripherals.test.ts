@@ -78,6 +78,19 @@ describe('pulse sensors', () => {
     }
   });
 
+  it('keeps a DHT22 reading intact while its values are being changed', () => {
+    const dht = part('dht22', { temperature: '24', humidity: '50' });
+    const wires = [...power(dht), ...connect(dht, { SDA: '7' })];
+    const sim = start([uno, dht], wires, dhtHex);
+    // Like dragging a slider: a new value on every frame, ending at 30.
+    for (let i = 47; i >= 0; i--) {
+      sim.engine.setCircuit([uno, { ...dht, attrs: { temperature: String(30 + Math.max(0, i - 6)), humidity: '50' } }], wires);
+      sim.run(1 / 60);
+    }
+    expect(sim.serial.trim()).toMatch(/^50\.0 \d+\.0$/);
+    expect(sim.serial.trim()).not.toBe('50.0 24.0');
+  });
+
   it('times an echo to the distance, and follows changes', () => {
     const sonar = part('hcsr04', { distance: '20' });
     const wires = [...power(sonar), ...connect(sonar, { TRIG: '9', ECHO: '10' })];

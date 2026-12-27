@@ -1,8 +1,14 @@
 import type { Part, Project } from './types';
 import { Netlist } from '../sim/netlist';
-import { isSupportedPart, ledColor, numberAttr, parseOhms } from '../sim/parts';
+import { isSupportedPart, ledColor, numberAttr, parseFarads, parseOhms } from '../sim/parts';
 
 const cleanRef = (label: string, fallback: string) => label.replace(/[^A-Za-z0-9_]/g, '_') || fallback;
+
+/** SPICE only knows ASCII prefixes, so µ is written as u. */
+function spiceFarads(farads: number): string {
+  const [prefix, size] = farads >= 1e-6 ? ['u', 1e-6] : farads >= 1e-9 ? ['n', 1e-9] : ['p', 1e-12];
+  return `${Number((farads / (size as number)).toPrecision(6))}${prefix}`;
+}
 
 function findGroundNets(parts: Part[], netlist: Netlist): Set<number> {
   const gndNets = new Set<number>();
@@ -57,7 +63,7 @@ export function exportSpiceNetlist(project: Pick<Project, 'name' | 'parts' | 'wi
       const ohms = parseOhms(part.attrs.value, 220);
       lines.push(`R_${ref} ${nodeOf(part.id, '1')} ${nodeOf(part.id, '2')} ${ohms}`);
     } else if (part.type === 'capacitor') {
-      const val = (part.attrs.value || '100n').replace(/\s+/g, '');
+      const val = spiceFarads(parseFarads(part.attrs.value, 1e-7));
       lines.push(`C_${ref} ${nodeOf(part.id, '1')} ${nodeOf(part.id, '2')} ${val}`);
     } else if (part.type === 'battery') {
       const volts = numberAttr(part, 'voltage', 9);
