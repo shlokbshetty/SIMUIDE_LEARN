@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 240" width="1320" height="240" role="img" aria-labelledby="first-circuit-title first-circuit-desc">
+  <title id="first-circuit-title">Blink an LED from Arduino Uno pin D8</title>
+  <desc id="first-circuit-desc">Pin D8 connects to a 220 ohm resistor, then the long LED leg. The short leg returns to GND.</desc>
+  <rect width="1320" height="240" fill="#fcfcfa"/>
+  <rect x="62" y="84" width="124" height="72" rx="8" fill="#191e25" stroke="#191e25" stroke-width="2"/>
+  <text x="124" y="131" fill="#ffffff" font-family="Consolas, monospace" font-size="31" font-weight="700" text-anchor="middle">D8</text>
+  <text x="124" y="199" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="middle">Uno output</text>
+  <rect x="1134" y="84" width="124" height="72" rx="8" fill="#191e25" stroke="#191e25" stroke-width="2"/>
+  <text x="1196" y="131" fill="#ffffff" font-family="Consolas, monospace" font-size="31" font-weight="700" text-anchor="middle">GND</text>
+  <text x="1196" y="199" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="middle">Uno ground</text>
+  <path d="M186 120H325M545 120H798" fill="none" stroke="#086c65" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
+  <path d="M878 120H1134" fill="none" stroke="#191e25" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
+  <circle cx="186" cy="120" r="8" fill="#fff" stroke="#086c65" stroke-width="5"/>
+  <circle cx="1134" cy="120" r="8" fill="#fff" stroke="#191e25" stroke-width="5"/>
+  <path d="M301 120H335M535 120H569" fill="none" stroke="#839092" stroke-linecap="round" stroke-linejoin="round" stroke-width="9"/>
+  <path d="M350 91Q332 91 332 120T350 149H370Q377 149 388 144H482Q493 149 500 149H520Q538 149 538 120T520 91H500Q493 91 482 96H388Q377 91 370 91Z" fill="#f1d4a1" stroke="#b59562" stroke-width="2"/>
+  <rect x="361" y="92" width="14" height="56" fill="#c33726"/>
+  <rect x="402" y="97" width="14" height="46" fill="#c33726"/>
+  <rect x="443" y="97" width="14" height="46" fill="#744021"/>
+  <rect x="502" y="92" width="14" height="56" fill="#b38a2e"/>
+  <text x="435" y="62" fill="#191e25" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="middle">220 Ω</text>
+  <text x="435" y="199" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="middle">Series resistor</text>
+  <path d="M798 84V156L878 120Z" fill="#e15a25" stroke="#b44719" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M878 82V158" fill="none" stroke="#191e25" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+  <path d="M838 78l32 -32" fill="none" stroke="#be440f" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <path d="M874 42l-5 18 -13 -13z" fill="#be440f"/>
+  <path d="M874 78l32 -32" fill="none" stroke="#be440f" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <path d="M910 42l-5 18 -13 -13z" fill="#be440f"/>
+  <text x="758" y="62" fill="#191e25" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="middle">LED</text>
+  <text x="728" y="199" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="middle">Long leg (+)</text>
+  <text x="958" y="199" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="400" text-anchor="middle">Short leg (−)</text>
+  <path d="M738 170V150Q738 142 746 142H786M945 170V150Q945 142 937 142H892" fill="none" stroke="#8b979e" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+</svg>

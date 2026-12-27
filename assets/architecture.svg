@@ -1,127 +1,84 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" role="img" aria-labelledby="arch-title arch-desc">
-  <title id="arch-title">SimuIDE System Architecture</title>
-  <desc id="arch-desc">Left-to-right flow from Browser UI and simulation engine through the Express API server to arduino-cli, AI providers, and optional persistence.</desc>
-  <defs>
-    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#ff762f" />
-    </marker>
-    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2dd4bf" />
-    </marker>
-    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#93c5fd" />
-    </marker>
-    <clipPath id="arch-clip">
-      <rect width="960" height="360" rx="16" />
-    </clipPath>
-  </defs>
-
-  <style>
-    .sans { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    .flow {
-      stroke-dasharray: 6 6;
-      animation: flowDash 1.8s linear infinite;
-    }
-    @keyframes flowDash {
-      to { stroke-dashoffset: -24; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .flow { animation: none !important; stroke-dasharray: none !important; }
-    }
-  </style>
-
-  <g clip-path="url(#arch-clip)">
-    <rect width="960" height="360" fill="#151921" />
-
-    <!-- Header label -->
-    <text class="sans" x="28" y="34" font-size="16" font-weight="800" fill="#f6f6f5">System Architecture</text>
-    <text class="mono" x="932" y="33" text-anchor="end" font-size="11.5" fill="#8b949e">BROWSER  →  SERVER  →  TOOLCHAIN &amp; SERVICES</text>
-    <line x1="28" y1="48" x2="932" y2="48" stroke="#28303e" stroke-width="1" />
-
-    <!-- Column 1: Browser -->
-    <g transform="translate(28, 66)">
-      <rect width="278" height="266" rx="12" fill="#1a202b" stroke="#f65b17" stroke-opacity="0.5" stroke-width="1.3" />
-      <text class="mono" x="16" y="25" font-size="11" font-weight="700" letter-spacing="1.2" fill="#ff9b68">BROWSER · VITE + REACT 18</text>
-
-      <!-- Box 1A -->
-      <rect x="14" y="38" width="250" height="72" rx="9" fill="#222937" stroke="#303846" />
-      <text class="sans" x="28" y="61" font-size="13.5" font-weight="700" fill="#f6f6f5">SimuIDE Learn  <tspan class="mono" font-size="11.5" fill="#ff9b68">(/)</tspan></text>
-      <text class="sans" x="28" y="81" font-size="11.5" fill="#adb8c4">30 guided lessons (M0–M9)</text>
-      <text class="sans" x="28" y="98" font-size="11.5" fill="#adb8c4">Local progress, backup &amp; certificates</text>
-
-      <!-- Box 1B -->
-      <rect x="14" y="122" width="250" height="128" rx="9" fill="#222937" stroke="#303846" />
-      <text class="sans" x="28" y="145" font-size="13.5" font-weight="700" fill="#f6f6f5">SimuIDE Sandbox  <tspan class="mono" font-size="11.5" fill="#ff9b68">(/sandbox)</tspan></text>
-      <text class="sans" x="28" y="167" font-size="11.5" fill="#adb8c4">• SVG canvas + 46 Wokwi parts</text>
-      <text class="sans" x="28" y="186" font-size="11.5" fill="#adb8c4">• Monaco editor + clang-format WASM</text>
-      <text class="sans" x="28" y="205" font-size="11.5" fill="#adb8c4">• avr8js + Nodal DC solver (pure TS)</text>
-      <text class="sans" x="28" y="224" font-size="11.5" fill="#adb8c4">• Meter, Logic Analyzer, Plotter</text>
-      <text class="sans" x="28" y="241" font-size="11.5" fill="#7dffe4">• Pico AI panel + 15 Sandbox tools</text>
-    </g>
-
-    <!-- Column 2: Express Server -->
-    <g transform="translate(362, 66)">
-      <rect width="262" height="266" rx="12" fill="#1a202b" stroke="#2dd4bf" stroke-opacity="0.5" stroke-width="1.3" />
-      <text class="mono" x="16" y="25" font-size="11" font-weight="700" letter-spacing="1.2" fill="#7dffe4">EXPRESS SERVER · PORT 3000</text>
-
-      <!-- Box 2A -->
-      <rect x="14" y="42" width="234" height="60" rx="9" fill="#222937" stroke="#303846" />
-      <text class="mono" x="26" y="65" font-size="12" font-weight="700" fill="#f6f6f5">/api/arduino/*  ·  /api/compile</text>
-      <text class="sans" x="26" y="86" font-size="11.5" fill="#adb8c4">Sketch validation &amp; FIFO build queue</text>
-
-      <!-- Box 2B -->
-      <rect x="14" y="118" width="234" height="60" rx="9" fill="#222937" stroke="#303846" />
-      <text class="mono" x="26" y="141" font-size="12" font-weight="700" fill="#f6f6f5">/api/tutor  ·  /api/tutor/speech</text>
-      <text class="sans" x="26" y="162" font-size="11.5" fill="#adb8c4">SSE streaming, tool calls, TTS proxy</text>
-
-      <!-- Box 2C -->
-      <rect x="14" y="194" width="234" height="60" rx="9" fill="#222937" stroke="#303846" />
-      <text class="mono" x="26" y="217" font-size="12" font-weight="700" fill="#f6f6f5">/api/auth/*  ·  /api/circuits</text>
-      <text class="sans" x="26" y="238" font-size="11.5" fill="#adb8c4">Guest, JWT auth &amp; progress sync</text>
-    </g>
-
-    <!-- Column 3: External Tooling & Services -->
-    <g transform="translate(680, 66)">
-      <rect width="252" height="266" rx="12" fill="#1a202b" stroke="#93c5fd" stroke-opacity="0.45" stroke-width="1.3" />
-      <text class="mono" x="16" y="25" font-size="11" font-weight="700" letter-spacing="1.2" fill="#bfdbfe">TOOLCHAIN &amp; SERVICES</text>
-
-      <!-- Box 3A -->
-      <rect x="14" y="42" width="224" height="60" rx="9" fill="#222937" stroke="#303846" />
-      <text class="sans" x="28" y="65" font-size="13.5" font-weight="700" fill="#f6f6f5">arduino-cli</text>
-      <text class="sans" x="28" y="86" font-size="11.5" fill="#adb8c4">arduino:avr + 10 libraries → HEX</text>
-
-      <!-- Box 3B -->
-      <rect x="14" y="118" width="224" height="60" rx="9" fill="#222937" stroke="#303846" />
-      <text class="sans" x="28" y="141" font-size="13.5" font-weight="700" fill="#f6f6f5">AI Providers (Optional)</text>
-      <text class="sans" x="28" y="162" font-size="11.5" fill="#adb8c4">Google Gemini · OpenAI · TTS</text>
-
-      <!-- Box 3C -->
-      <rect x="14" y="194" width="224" height="60" rx="9" fill="#222937" stroke="#303846" />
-      <text class="sans" x="28" y="217" font-size="13.5" font-weight="700" fill="#f6f6f5">Persistence (Optional)</text>
-      <text class="sans" x="28" y="238" font-size="11.5" fill="#adb8c4">Firebase / Firestore · MongoDB</text>
-    </g>
-
-    <!-- Non-crossing horizontal arrows Col 1 -> Col 2 -->
-    <line x1="306" y1="138" x2="372" y2="138" stroke="#ff762f" stroke-width="2" class="flow" marker-end="url(#arrow-orange)" />
-    <text class="mono" x="334" y="130" text-anchor="middle" font-size="9.5" fill="#ff9b68">HEX</text>
-
-    <line x1="306" y1="214" x2="372" y2="214" stroke="#2dd4bf" stroke-width="2" class="flow" marker-end="url(#arrow-teal)" />
-    <text class="mono" x="334" y="206" text-anchor="middle" font-size="9.5" fill="#7dffe4">SSE</text>
-
-    <line x1="306" y1="290" x2="372" y2="290" stroke="#93c5fd" stroke-width="2" class="flow" marker-end="url(#arrow-blue)" />
-    <text class="mono" x="334" y="282" text-anchor="middle" font-size="9.5" fill="#bfdbfe">JSON</text>
-
-    <!-- Non-crossing horizontal arrows Col 2 -> Col 3 -->
-    <line x1="612" y1="138" x2="690" y2="138" stroke="#ff762f" stroke-width="2" class="flow" marker-end="url(#arrow-orange)" />
-    <text class="mono" x="652" y="130" text-anchor="middle" font-size="9.5" fill="#ff9b68">spawn</text>
-
-    <line x1="612" y1="214" x2="690" y2="214" stroke="#2dd4bf" stroke-width="2" class="flow" marker-end="url(#arrow-teal)" />
-    <text class="mono" x="652" y="206" text-anchor="middle" font-size="9.5" fill="#7dffe4">HTTPS</text>
-
-    <line x1="612" y1="290" x2="690" y2="290" stroke="#93c5fd" stroke-width="2" class="flow" marker-end="url(#arrow-blue)" />
-    <text class="mono" x="652" y="282" text-anchor="middle" font-size="9.5" fill="#bfdbfe">opt.</text>
-  </g>
-
-  <rect x="0.75" y="0.75" width="958.5" height="358.5" rx="15.5" fill="none" stroke="#303846" stroke-width="1.5" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-labelledby="architecture-title architecture-desc">
+  <title id="architecture-title">SimuIDE Learn system architecture</title>
+  <desc id="architecture-desc">Learn and Sandbox run simulations in the browser. Express compiles sketches and connects Pico to optional model providers. Firebase connects directly to the browser.</desc>
+  <rect width="1600" height="900" fill="#fcfcfa"/>
+  <text x="54" y="79" fill="#191e25" font-family="Segoe UI, Arial, sans-serif" font-size="48" font-weight="700" text-anchor="start">System architecture</text>
+  <text x="1544" y="73" fill="#be440f" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="700" text-anchor="end">SimuIDE Learn</text>
+  <path d="M56 113H1544" fill="none" stroke="#cdd5d5" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+  <text x="56" y="175" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start">Browser</text>
+  <text x="656" y="175" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start">Node.js + Express</text>
+  <text x="1204" y="175" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start">Tools and services</text>
+  <path d="M472 262H652" fill="none" stroke="#086c65" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/>
+  <path d="M653 262l-12 -6v12z" fill="#086c65"/>
+  <path d="M472 282H652" fill="none" stroke="#086c65" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/>
+  <path d="M471 282l12 -6v12z" fill="#086c65"/>
+  <text x="562" y="247" fill="#086c65" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle">Sketch</text>
+  <text x="562" y="315" fill="#086c65" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle">Intel HEX</text>
+  <path d="M1020 262H1200" fill="none" stroke="#086c65" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/>
+  <path d="M1201 262l-12 -6v12z" fill="#086c65"/>
+  <path d="M1020 282H1200" fill="none" stroke="#086c65" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/>
+  <path d="M1019 282l12 -6v12z" fill="#086c65"/>
+  <text x="1110" y="247" fill="#086c65" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle">Source</text>
+  <text x="1110" y="315" fill="#086c65" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle">Firmware</text>
+  <path d="M472 424H652" fill="none" stroke="#086c65" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/>
+  <path d="M653 424l-12 -6v12z" fill="#086c65"/>
+  <path d="M472 444H652" fill="none" stroke="#086c65" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/>
+  <path d="M471 444l12 -6v12z" fill="#086c65"/>
+  <text x="562" y="409" fill="#086c65" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle">Context</text>
+  <text x="562" y="477" fill="#086c65" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle">Reply or tools</text>
+  <path d="M1020 424H1200" fill="none" stroke="#475660" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" stroke-dasharray="8 7"/>
+  <path d="M1201 424l-12 -6v12z" fill="#475660"/>
+  <path d="M1020 444H1200" fill="none" stroke="#475660" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" stroke-dasharray="8 7"/>
+  <path d="M1019 444l12 -6v12z" fill="#475660"/>
+  <text x="1110" y="409" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle">Request</text>
+  <text x="1110" y="477" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle">Model output</text>
+  <path d="M472 586H652" fill="none" stroke="#475660" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" stroke-dasharray="8 7"/>
+  <path d="M653 586l-12 -6v12z" fill="#475660"/>
+  <path d="M472 606H652" fill="none" stroke="#475660" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" stroke-dasharray="8 7"/>
+  <path d="M471 606l12 -6v12z" fill="#475660"/>
+  <text x="562" y="571" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle">Save or load</text>
+  <text x="562" y="639" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle">Circuit</text>
+  <path d="M1020 586H1200" fill="none" stroke="#475660" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" stroke-dasharray="8 7"/>
+  <path d="M1201 586l-12 -6v12z" fill="#475660"/>
+  <path d="M1020 606H1200" fill="none" stroke="#475660" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" stroke-dasharray="8 7"/>
+  <path d="M1019 606l12 -6v12z" fill="#475660"/>
+  <text x="1110" y="571" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle">Write</text>
+  <text x="1110" y="639" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="400" text-anchor="middle">Read</text>
+  <path d="M262 666V758Q262 770 274 770H1196" fill="none" stroke="#475660" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" stroke-dasharray="8 7"/>
+  <path d="M262 667l-6 12h12zM1201 770l-12 -6v12z" fill="#475660"/>
+  <text x="740" y="750" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="middle">Direct sign-in and sync via the Firebase SDK</text>
+  <rect x="56" y="203" width="412" height="138" rx="9" fill="#e7f4f1" stroke="#9ecbc5" stroke-width="2"/>
+  <text x="80" y="247" fill="#086c65" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start">Circuit simulation</text>
+  <text x="80" y="285" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start">Learn · avr8js worker</text>
+  <text x="80" y="315" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start">Sandbox · avr8js + DC solver</text>
+  <rect x="56" y="365" width="412" height="138" rx="9" fill="#fff0e4" stroke="#eab99b" stroke-width="2"/>
+  <text x="80" y="409" fill="#be440f" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start">Pico tutor</text>
+  <text x="80" y="447" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start">Learn · pin guidance</text>
+  <text x="80" y="477" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start">Sandbox · editing tools</text>
+  <rect x="56" y="527" width="412" height="138" rx="9" fill="white" stroke="#cdd5d5" stroke-width="2"/>
+  <text x="80" y="586" fill="#191e25" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start">Project state</text>
+  <text x="80" y="625" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start">Local progress and files</text>
+  <rect x="656" y="203" width="360" height="138" rx="9" fill="white" stroke="#cdd5d5" stroke-width="2"/>
+  <text x="680" y="262" fill="#191e25" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start">Compile API</text>
+  <text x="680" y="301" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start">Sketch validation</text>
+  <rect x="656" y="365" width="360" height="138" rx="9" fill="white" stroke="#cdd5d5" stroke-width="2"/>
+  <text x="680" y="424" fill="#191e25" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start">Tutor API</text>
+  <text x="680" y="463" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start">Chat, tools and speech</text>
+  <rect x="656" y="527" width="360" height="138" rx="9" fill="white" stroke="#cdd5d5" stroke-width="2"/>
+  <text x="680" y="586" fill="#191e25" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start">Accounts and projects</text>
+  <text x="680" y="625" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start">API for saved circuits</text>
+  <rect x="1204" y="203" width="340" height="138" rx="9" fill="#f1f4f4" stroke="#d8e0e0" stroke-width="2"/>
+  <text x="1228" y="262" fill="#191e25" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start">Arduino CLI</text>
+  <text x="1228" y="301" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start">Local AVR toolchain</text>
+  <rect x="1204" y="365" width="340" height="138" rx="9" fill="#f1f4f4" stroke="#d8e0e0" stroke-width="2"/>
+  <text x="1228" y="424" fill="#191e25" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start">Gemini or OpenAI</text>
+  <text x="1228" y="463" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start">Model providers</text>
+  <rect x="1204" y="527" width="340" height="138" rx="9" fill="#f1f4f4" stroke="#d8e0e0" stroke-width="2"/>
+  <text x="1228" y="586" fill="#191e25" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start">MongoDB</text>
+  <text x="1228" y="625" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start">Cloud projects</text>
+  <rect x="1204" y="701" width="340" height="138" rx="9" fill="#f1f4f4" stroke="#d8e0e0" stroke-width="2"/>
+  <text x="1228" y="760" fill="#191e25" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="700" text-anchor="start">Firebase</text>
+  <text x="1228" y="799" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" text-anchor="start">Auth and Firestore</text>
+  <path d="M56 849H119" fill="none" stroke="#475660" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" stroke-dasharray="8 7"/>
+  <text x="136" y="857" fill="#475660" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="400" text-anchor="start">Optional connection</text>
 </svg>

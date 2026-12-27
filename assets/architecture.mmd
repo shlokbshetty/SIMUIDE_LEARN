@@ -1,0 +1,51 @@
+---
+title: SimuIDE Learn — System architecture
+config:
+  theme: base
+  themeVariables:
+    fontFamily: "Arial, sans-serif"
+    fontSize: "17px"
+    primaryColor: "#ffffff"
+    primaryTextColor: "#191e25"
+    primaryBorderColor: "#aebcbe"
+    lineColor: "#475660"
+    clusterBkg: "#f5f7f6"
+    clusterBorder: "#d7dede"
+    edgeLabelBackground: "#fcfcfa"
+  flowchart:
+    htmlLabels: true
+    wrappingWidth: 264
+    curve: linear
+    nodeSpacing: 48
+    rankSpacing: 42
+---
+flowchart LR
+    subgraph browser["Browser"]
+        sim["Learn · avr8js worker<br/>Sandbox · avr8js + DC solver"]
+        pico["Pico tutor<br/>Pin guidance and tools"]
+        state["Project state<br/>Local progress and files"]
+    end
+
+    subgraph api["Node.js + Express"]
+        compiler["Compile API"]
+        tutor["Tutor API"]
+        projects["Account and circuit API"]
+    end
+
+    cli["Arduino CLI<br/>Local AVR toolchain"]
+    model["Gemini or OpenAI"]
+    mongo[("MongoDB")]
+    firebase["Firebase Auth + Firestore"]
+
+    sim <-->|Sketch / HEX| compiler
+    compiler <-->|Source / firmware| cli
+    pico <-->|Questions / replies| tutor
+    tutor <-.->|Text / tool calls| model
+    state <-.->|Cloud projects| projects
+    projects <-.->|Read / write| mongo
+    state <-.->|Direct sign-in and sync| firebase
+
+    classDef engine fill:#e7f4f1,stroke:#69aaa3,color:#075751
+    classDef coach fill:#fff0e4,stroke:#dc8956,color:#963408
+    class sim engine
+    class pico coach

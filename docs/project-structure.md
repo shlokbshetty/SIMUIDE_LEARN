@@ -7,11 +7,15 @@
 ---
 
 ```text
-learnhardware/
+SIMUIDE_LEARN/
 ├── assets/                        # Brand & documentation SVGs + real UI screenshots
 │   ├── header.svg                 # Animated IC chip logo, title & tagline header
 │   ├── index.svg                  # Staggered animated index banner
+│   ├── cover.png                  # README cover made from the landing page
+│   ├── first-circuit.svg          # D8 to ground wiring diagram
 │   ├── architecture.svg           # System architecture diagram
+│   ├── architecture.mmd           # Editable Mermaid source
+│   ├── architecture.png           # Slide image (3200 × 1800)
 │   ├── simulation-flow.svg        # 60 FPS avr8js + DC solver frame loop diagram
 │   ├── pico-agent-loop.svg        # Pico Sandbox native tool-calling loop diagram
 │   ├── screenshot-learn.png       # SimuIDE Learn landing page capture
@@ -30,6 +34,7 @@ learnhardware/
 │   └── scripts/                   # validate-lessons, build-preview-data & wiring/progress tests
 ├── docs/                          # Technical documentation
 │   ├── architecture.md            # System architecture, solver math & 46 supported parts
+│   ├── reference.md               # API routes, shortcuts, configuration and tests
 │   ├── docker.md                  # Dockerfile, Compose & Cloud Run deployment guide
 │   ├── frontend.md                # Learn & Sandbox frontend, stores, instruments & shortcuts
 │   ├── persistence-and-auth.md    # Local save, share links, Guest Mode, Firebase & MongoDB

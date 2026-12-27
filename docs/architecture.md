@@ -14,7 +14,13 @@ SimuIDE is a browser-based Arduino circuit simulator, IDE, and interactive curri
   <img src="../assets/architecture.svg" alt="SimuIDE System Architecture" width="100%" />
 </div>
 
-### Core Pillars
+[Mermaid source](../assets/architecture.mmd) · [Slide PNG](../assets/architecture.png) · [SVG](../assets/architecture.svg)
+
+### Where a sketch runs
+
+Learn posts one source file to [`/api/compile`](../server/routes/learn.js) and loads the returned Uno firmware into an avr8js worker. Sandbox posts sketch files to [`/api/arduino/compile`](../server/routes/arduino.js). Both paths use Arduino CLI on the server. The following frame loop describes the Sandbox engine. The ESP32 lessons use scripted previews.
+
+### Core components
 
 1. **Unified Project Model (`src/project/`)** — `useProjectStore` holds parts (`x`, `y`, `rotation`, `attrs`), wires (colors and bends), sketch files, selection, clipboard, and undo/redo history with atomic batch support for AI turns. `serialize.ts` reads and writes `.simuide.json` while importing legacy formats; `wokwi.ts` / `wokwiZip.ts` handle Wokwi interoperability; `shareLink.ts` encodes compressed projects in URL fragments.
 2. **Pure TypeScript Simulation Engine (`src/sim/`)** — Zero DOM dependency, shared by the browser canvas, Vitest tests, and Pico's headless verification runner.
@@ -91,11 +97,11 @@ Each 60 FPS frame advances $N_{\text{frame}} = \mathrm{round}(f_{\text{CPU}} / 6
 
 ## AI Tutor Integration
 
-Pico is active in both workspaces and routed exclusively through `server/routes/learn.js`:
+Pico runs local checks in the browser. Both workspaces send model requests through [the Express tutor routes](../server/routes/learn.js).
 
 - **Sandbox:** `agent/sandbox/AIPanel.tsx` drives `sandboxAgent.ts` against `POST /api/tutor` (`mode: "sandbox_tools"`), executing 15 native tools in the browser.
 - **Learn:** `public/curriculum/preview/pico-coach.js` uses `agent/learn/hints.mjs` and `/api/tutor` for guarded hint rewording.
-- **Voice:** `POST /api/tutor/speech` wraps Gemini TTS PCM audio into WAV, falling back gracefully to the browser Web Speech API.
+- **Voice:** `POST /api/tutor/speech` tries Aria Neural (MP3), then Gemini TTS (WAV). The browser can fall back to Web Speech.
 
 See [agent/README.md](../agent/README.md) for full details.
 
