@@ -155,6 +155,17 @@ export class SimEngine {
     return [...this.problems.values()];
   }
 
+  /** Probe the latest solved voltage and floating state of a part pin (for virtual multimeter). */
+  probeNetVoltage(partId: string, pin: string): { voltage: number; floating: boolean } | null {
+    const net = this.netlist.net(partId, pin);
+    if (net < 0) return null;
+    const sol = this.lastSolution ?? this.solveWith(new Map()).sol;
+    return {
+      voltage: sol.voltage[net] ?? 0,
+      floating: Boolean(sol.floating[net]),
+    };
+  }
+
   /** Run one frame of CPU time, then update the circuit. */
   step(cycles = FRAME_CYCLES): SimView {
     if (this.mcu) {

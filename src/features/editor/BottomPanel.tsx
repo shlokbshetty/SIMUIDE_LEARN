@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   ChevronDown, ChevronUp,
+  Pause, Play,
   Send,
   Trash2,
   AlertCircle,
@@ -8,8 +9,9 @@ import {
 } from "lucide-react";
 import { useSimulationStore } from "../../store/simulationStore";
 import { BAUD_RATES } from "../../sim/serial";
+import { extractPlotSeries } from "./serialPlotter";
 
-type PanelTab = "problems" | "output" | "serial";
+type PanelTab = "problems" | "output" | "serial" | "plotter";
 
 interface BottomPanelProps {
   isVisible: boolean;
@@ -253,6 +255,109 @@ function SerialMonitorTab({ dm }: { dm: boolean }) {
   );
 }
 
+function SerialPlotterTab({ dm }: { dm: boolean }) {
+  const { serialLog, clearSerial } = useSimulationStore();
+  const [paused, setPaused] = useState(false);
+  const [frozenLog, setFrozenLog] = useState(serialLog);
+
+  const sourceLog = paused ? frozenLog : serialLog;
+  const plot = extractPlotSeries(sourceLog, 120);
+
+  const controlBg = dm ? "#1f232a" : "#fcfcfa";
+  const borderCol = dm ? "rgba(255,255,255,0.1)" : "#e1e3e2";
+  const textCol = dm ? "#e2e8f0" : "#191e25";
+  const mutedCol = dm ? "#94a3b8" : "#64748b";
+  const gridCol = dm ? "rgba(255,255,255,0.08)" : "#e5e7eb";
+
+  const width = 640;
+  const height = 140;
+  const padX = 38;
+  const padY = 12;
+  const chartW = width - padX - 10;
+  const chartH = height - padY * 2;
+  const span = plot.max - plot.min || 1;
+
+  const togglePause = () => {
+    setPaused((prev) => {
+      if (!prev) setFrozenLog(serialLog);
+      return !prev;
+    });
+  };
+
+  return (
+    <div className="flex flex-col flex-1 overflow-hidden">
+      <div
+        className="flex items-center gap-2 px-3 py-1.5 flex-shrink-0"
+        style={{ borderBottom: `1px solid ${borderCol}`, background: controlBg }}
+      >
+        <button
+          onClick={togglePause}
+          className={`flex items-center gap-1 px-2 py-0.5 rounded border ${dm ? "border-white/15 hover:bg-white/10" : "border-[#d0d5d3] hover:bg-[#eef0ef]"}`}
+          style={{ fontSize: "11px", color: textCol }}
+        >
+          {paused ? <Play size={11} /> : <Pause size={11} />}
+          {paused ? "Resume" : "Pause"}
+        </button>
+        <div className="flex items-center gap-3 overflow-x-auto">
+          {plot.series.map((s) => {
+            const latest = [...s.values].reverse().find((v) => Number.isFinite(v));
+            return (
+              <span key={s.name} className="flex items-center gap-1 whitespace-nowrap" style={{ fontSize: "11px", color: textCol }}>
+                <span style={{ width: 8, height: 8, borderRadius: 99, background: s.color, display: "inline-block" }} />
+                {s.name}: <strong>{latest !== undefined ? latest.toFixed(2).replace(/\.00$/, "") : "—"}</strong>
+              </span>
+            );
+          })}
+        </div>
+        <div className="flex-1" />
+        <button
+          onClick={() => { clearSerial(); setFrozenLog([]); }}
+          className={`flex items-center gap-1 px-2 py-0.5 rounded ${dm ? "hover:bg-white/10" : "hover:bg-[#eef0ef]"}`}
+          style={{ fontSize: "11px", color: mutedCol }}
+          title="Clear"
+        >
+          <Trash2 size={12} /> Clear
+        </button>
+      </div>
+      <div className="flex-1 flex items-center justify-center overflow-hidden px-2 py-1">
+        {plot.series.length === 0 ? (
+          <span style={{ fontSize: "12px", color: mutedCol }}>
+            Print numbers from your sketch (e.g. <code>Serial.println(analogRead(A0))</code> or <code>temp:24.5,hum:60</code>) to plot live data.
+          </span>
+        ) : (
+          <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full" preserveAspectRatio="none" role="img" aria-label="Serial Plotter chart">
+            {[0, 0.5, 1].map((t) => {
+              const y = padY + t * chartH;
+              const val = plot.max - t * span;
+              return (
+                <g key={t}>
+                  <line x1={padX} y1={y} x2={width - 10} y2={y} stroke={gridCol} strokeWidth="1" />
+                  <text x={padX - 4} y={y + 3} textAnchor="end" fontSize="9" fill={mutedCol} fontFamily="monospace">
+                    {val.toFixed(1).replace(/\.0$/, "")}
+                  </text>
+                </g>
+              );
+            })}
+            {plot.series.map((s) => {
+              const count = Math.max(1, s.values.length - 1);
+              const d = s.values
+                .map((v, idx) => {
+                  if (!Number.isFinite(v)) return null;
+                  const x = padX + (idx / count) * chartW;
+                  const y = padY + ((plot.max - v) / span) * chartH;
+                  return `${x.toFixed(1)},${y.toFixed(1)}`;
+                })
+                .filter((pt): pt is string => pt !== null)
+                .join(" ");
+              return <polyline key={s.name} fill="none" stroke={s.color} strokeWidth="2" points={d} vectorEffect="non-scaling-stroke" />;
+            })}
+          </svg>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function BottomPanel({
   isVisible,
   onClose,
@@ -271,6 +376,7 @@ export function BottomPanel({
     { id: "problems", label: problemCount ? `Problems (${problemCount})` : "Problems" },
     { id: "output", label: "Output" },
     { id: "serial", label: "Serial Monitor" },
+    { id: "plotter", label: "Serial Plotter" },
   ];
 
   return (
@@ -319,6 +425,7 @@ export function BottomPanel({
         {activeTab === "problems" && <ProblemsTab logs={compileLogs} circuit={circuitProblems} dm={dm} />}
         {activeTab === "output" && <OutputTab logs={compileLogs} isCompiling={isCompiling} dm={dm} />}
         {activeTab === "serial" && <SerialMonitorTab dm={dm} />}
+        {activeTab === "plotter" && <SerialPlotterTab dm={dm} />}
       </div>}
     </div>
   );
