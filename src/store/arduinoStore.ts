@@ -86,7 +86,11 @@ export const useArduinoStore = create<ArduinoStore>((set, get) => ({
             set((s) => ({ outputLog: [...s.outputLog, ...makeLines(text, type)] }));
 
         try {
-            await ensureArduinoServerReachable();
+            const { hardware } = await ensureArduinoServerReachable();
+            if (!hardware) {
+                set({ ports: [], portsLoading: false });
+                return;
+            }
             const res = await fetchPorts();
             if (res.success) {
                 set({ ports: res.ports, portsLoading: false });

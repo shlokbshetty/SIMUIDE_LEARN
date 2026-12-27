@@ -21,13 +21,13 @@ test("GET /api/health and /health return ok and cloudSave capability", async () 
         for (const p of ["/api/health", "/health"]) {
             const res = await fetch(base + p);
             assert.equal(res.status, 200);
-            assert.deepEqual(await res.json(), { ok: true, cloudSave: false });
+            assert.deepEqual(await res.json(), { ok: true, cloudSave: false, hardware: true });
         }
     });
     await withServer({ ENABLE_CLOUD_SAVE: "true" }, async (base) => {
         const res = await fetch(`${base}/api/health`);
         assert.equal(res.status, 200);
-        assert.deepEqual(await res.json(), { ok: true, cloudSave: true });
+        assert.deepEqual(await res.json(), { ok: true, cloudSave: true, hardware: true });
     });
 });
 
@@ -48,6 +48,8 @@ test("upload and ports are not served in production", async () => {
         assert.equal(up.status, 404);
         const ports = await fetch(`${base}/api/arduino/ports`);
         assert.equal(ports.status, 404);
+        const health = await fetch(`${base}/api/health`);
+        assert.equal((await health.json()).hardware, false);
     });
 });
 

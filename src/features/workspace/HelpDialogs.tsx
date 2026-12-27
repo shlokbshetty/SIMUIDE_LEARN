@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CIRCUIT_TEMPLATES, EXAMPLE_SKETCHES, type CircuitTemplate, type ExampleSketch } from '../../project/examples';
 
 interface DialogProps {
@@ -9,29 +9,29 @@ interface DialogProps {
 }
 
 export function Dialog({ title, onClose, darkMode, children }: DialogProps) {
-  // Kept in a ref so the listener stays put: other Escape handlers can re-render the app before this one runs.
-  const close = useRef(onClose);
-  useEffect(() => { close.current = onClose; });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+  const ref = useRef<HTMLDialogElement>(null);
+  // The browser keeps focus inside. Closing before the element goes away returns focus to where it was.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
   }, []);
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-label={title}
-        onClick={(e) => e.stopPropagation()}
-        className={`w-[480px] max-w-[92vw] rounded-xl shadow-2xl border ${darkMode ? 'bg-[#1f232a] border-white/10 text-[#f1f4f9]' : 'bg-white border-[#e1e3e2] text-[#191e25]'}`}
-      >
-        <div className={`flex items-center justify-between px-4 py-3 border-b text-[13.5px] font-bold ${darkMode ? 'border-white/10' : 'border-[#e1e3e2]'}`} style={{ fontFamily: "'Manrope', 'DM Sans', sans-serif" }}>
-          {title}
-          <button autoFocus onClick={onClose} title="Close" className="px-1.5 text-[16px] leading-none opacity-60 hover:opacity-100">×</button>
-        </div>
-        <div className="p-4 text-[12.5px] leading-relaxed">{children}</div>
+    <dialog
+      ref={ref}
+      aria-label={title}
+      // Escape
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      // The backdrop: everything inside the dialog is a child of it.
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className={`m-auto p-0 backdrop:bg-black/50 w-[480px] max-w-[92vw] rounded-xl shadow-2xl border ${darkMode ? 'bg-[#1f232a] border-white/10 text-[#f1f4f9]' : 'bg-white border-[#e1e3e2] text-[#191e25]'}`}
+    >
+      <div className={`flex items-center justify-between px-4 py-3 border-b text-[13.5px] font-bold ${darkMode ? 'border-white/10' : 'border-[#e1e3e2]'}`} style={{ fontFamily: "'Manrope', 'DM Sans', sans-serif" }}>
+        {title}
+        <button autoFocus onClick={onClose} title="Close" className="px-1.5 text-[16px] leading-none opacity-70 hover:opacity-100">×</button>
       </div>
-    </div>
+      <div className="p-4 text-[12.5px] leading-relaxed">{children}</div>
+    </dialog>
   );
 }
 
@@ -59,10 +59,10 @@ export function ExamplesDialog({
     <Dialog title="Templates & examples" onClose={onClose} darkMode={darkMode}>
       {onPickTemplate && (
         <div className="flex gap-1.5 mb-3">
-          <button type="button" className={tabBtn(tab === 'templates')} onClick={() => setTab('templates')}>
+          <button type="button" aria-pressed={tab === 'templates'} className={tabBtn(tab === 'templates')} onClick={() => setTab('templates')}>
             Circuit Templates
           </button>
-          <button type="button" className={tabBtn(tab === 'sketches')} onClick={() => setTab('sketches')}>
+          <button type="button" aria-pressed={tab === 'sketches'} className={tabBtn(tab === 'sketches')} onClick={() => setTab('sketches')}>
             Code-Only Sketches
           </button>
         </div>

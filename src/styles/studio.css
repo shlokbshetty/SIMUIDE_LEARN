@@ -231,3 +231,9 @@
 @media(max-width:819px) {
   .part-inspector,.part-inspector[data-side=left],.part-inspector[data-side=left][data-below-button] {top:auto;bottom:18px;left:10px;right:18px;width:auto;max-height:48%}
 }
+
+/* Parts on the canvas */
+.canvas-part:focus {outline:none}
+.canvas-part:focus-visible>.part-focus {stroke:var(--accent);stroke-width:2.5px;vector-effect:non-scaling-stroke}
+.studio .part-label {fill:var(--muted)}
+.canvas-empty {color:var(--muted)}

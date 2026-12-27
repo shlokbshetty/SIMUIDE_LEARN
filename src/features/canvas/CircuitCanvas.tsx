@@ -12,6 +12,7 @@ import { findWireColor, WIRE_COLORS } from './wireColors';
 import { snapBend, useBendDrag } from './useBendDrag';
 import { isBreadboard, wireEnd } from './projectRoute';
 import { partsInRect, rectBetween } from './arrange';
+import { CANVAS_ID, isDialogOpen, isPartControl, keepFocusOnCanvas, nudge, panToShow } from './keyboard';
 import { SelectionBar } from './SelectionBar';
 import { FaultOverlay, SimOverlay } from './SimOverlay';
 import { evaluateMultimeter, type ProbeTarget } from './multimeter';
@@ -247,6 +248,7 @@ export function CircuitCanvas({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isDialogOpen()) return;
       if (e.key === 'Escape' && wireStart) cancelWire('Wire drawing cancelled');
       if (e.key === 'Escape' && (redProbe || blackProbe)) {
         clearProbes();
@@ -286,6 +288,7 @@ export function CircuitCanvas({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isDialogOpen()) return;
       if (e.key === 'Escape' && selectedWireId && !isBending) { actions().selectWire(null); return; }
       const el = e.target;
       const typing = el instanceof HTMLElement && (el.isContentEditable || el.matches('input:not([type=range]), textarea, select'));
@@ -485,17 +488,75 @@ export function CircuitCanvas({
     setDrag({ ids, startX: raw.x, startY: raw.y, dx: 0, dy: 0, moved: false, inspecting: inspectorOpen && sel.length === 1 });
   }, [activeTool, actions, toCanvas, inspectorOpen]);
 
-  const handlePartContextMenu = useCallback((id: string) => {
-    if (activeTool !== 'select' && activeTool !== 'pan') return;
+  /** Opens a part's properties with its value ready to edit, or its label if `orLabel` and it has none. */
+  const editProperties = useCallback((id: string, orLabel: boolean) => {
     actions().select([id]);
     onInspectorOpenChange(true);
     // Once the drawer is on screen.
     requestAnimationFrame(() => {
-      const field = inspectorRef.current?.querySelector<HTMLInputElement>('[data-value-field]');
+      const drawer = inspectorRef.current;
+      const field = drawer?.querySelector<HTMLInputElement>('[data-value-field]') ?? (orLabel ? drawer?.querySelector('input') : null);
       field?.focus();
       if (field?.type === 'text') field.select();
     });
-  }, [activeTool, actions, onInspectorOpenChange]);
+  }, [actions, onInspectorOpenChange]);
+
+  const handlePartContextMenu = useCallback((id: string) => {
+    if (activeTool === 'select' || activeTool === 'pan') editProperties(id, false);
+  }, [activeTool, editProperties]);
+
+  // ── Keyboard ──────────────────────────────────────────────────────────────
+  /** Whether focus is moving because of a key. A click selects parts by its own rules. */
+  const byKey = useRef(false);
+  useEffect(() => {
+    const onKey = () => { byKey.current = true; };
+    const onPress = () => { byKey.current = false; };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('mousedown', onPress, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('mousedown', onPress, true);
+    };
+  }, []);
+
+  const showPart = useCallback((id: string) => {
+    const part = actions().parts.find((p) => p.id === id);
+    if (!part) return;
+    const view = { width: containerSize.width - SCROLLBAR_SIZE, height: containerSize.height - SCROLLBAR_SIZE };
+    setPan((p) => panToShow(partRect(part), p, scale, view));
+  }, [actions, containerSize, scale]);
+
+  const handlePartFocus = useCallback((id: string) => {
+    if (!byKey.current) return;
+    if (!actions().selectedIds.includes(id)) actions().select([id]);
+    showPart(id);
+  }, [actions, showPart]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const canvas = containerRef.current;
+      const onCanvas = e.target === document.body || (e.target instanceof Node && canvas?.contains(e.target));
+      if (!onCanvas || drag || isPartControl(e) || isDialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+      const ids = actions().selectedIds;
+      if (ids.length === 0) return;
+      if (e.key === 'Enter' && ids.length === 1 && (activeTool === 'select' || activeTool === 'pan')) {
+        e.preventDefault();
+        editProperties(ids[0], true);
+        return;
+      }
+      const by = nudge(e.key, e.shiftKey, step);
+      if (!by) return;
+      e.preventDefault();
+      actions().moveParts(ids, by.dx, by.dy, `nudge-${ids.join()}`);
+      const focused = e.target instanceof Element ? e.target.getAttribute('data-part-id') : null;
+      const shown = actions().parts.find((p) => p.id === (focused && ids.includes(focused) ? focused : ids[0]));
+      if (!shown) return;
+      showPart(shown.id);
+      onStatusChange(ids.length === 1 ? `Moved ${shown.label} to (${shown.x}, ${shown.y})` : `Moved ${ids.length} parts`);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [actions, activeTool, drag, editProperties, onStatusChange, showPart, step]);
 
   const handleWireClick = useCallback((wireId: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -638,6 +699,7 @@ export function CircuitCanvas({
         dx={o.dx}
         dy={o.dy}
         passThrough={activeTool === 'wire' || activeTool === 'probe'}
+        onFocus={handlePartFocus}
         onClick={handlePartClick}
         onMouseDown={handlePartMouseDown}
         onContextMenu={handlePartContextMenu}
@@ -684,8 +746,10 @@ export function CircuitCanvas({
           belowButton={isSimulating}
           onClose={() => {
             onInspectorOpenChange(false);
-            onStatusChange('Right-click a part to edit its properties');
+            onStatusChange('Right-click a part, or press Enter on it, to edit its properties');
+            keepFocusOnCanvas();
           }}
+          onLeave={() => containerRef.current?.querySelector<SVGElement>(`[data-part-id="${CSS.escape(inspectedPart.id)}"]`)?.focus()}
           onEdit={(edit, summary, gesture) => {
             actions().editPart(inspectedPart.id, edit, gesture);
             onStatusChange(summary);
@@ -693,8 +757,12 @@ export function CircuitCanvas({
         />
       )}
       <div
-        id="circuit-canvas-container"
+        id={CANVAS_ID}
         ref={containerRef}
+        role="application"
+        aria-label="Circuit canvas"
+        aria-describedby="canvas-keys"
+        tabIndex={-1}
         className={`flex-1 overflow-hidden relative ${cursorClass}`}
         onMouseMove={handleMouseMove}
         onMouseDownCapture={() => {
@@ -712,6 +780,10 @@ export function CircuitCanvas({
         onDragOver={(e) => e.preventDefault()}
         onDrop={handleDrop}
       >
+        <p id="canvas-keys" className="sr-only">
+          Tab moves between parts. Arrow keys move the selected part, and Shift with an arrow moves it further.
+          Enter edits its properties, R rotates it and Delete removes it.
+        </p>
         <svg width="100%" height="100%" style={{ display: 'block', userSelect: 'none' }} onMouseDown={startMarquee}>
           <defs>
             <pattern id="smallGrid" width={GRID * scale} height={GRID * scale} patternUnits="userSpaceOnUse" x={pan.x - GRID * scale / 2} y={pan.y - GRID * scale / 2}>
@@ -837,12 +909,12 @@ export function CircuitCanvas({
                   Clear
                 </button>
               </div>
-              <div className={`font-mono text-[20px] font-bold mb-1.5 ${meter.deltaText === 'FLOAT' ? 'text-[#d97706]' : 'text-[#c84b14]'}`}>
+              <div className={`font-mono text-[20px] font-bold mb-1.5 ${meter.deltaText === 'FLOAT' ? 'text-[#d97706]' : darkMode ? 'text-[#ff9b68]' : 'text-[#c84b14]'}`}>
                 {isSimulating ? meter.deltaText : 'Stopped'}
               </div>
               <div className="space-y-0.5 font-mono text-[10.5px]">
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#dc2626] font-semibold">V+ {redProbe?.label ?? '—'}</span>
+                  <span className={`font-semibold ${darkMode ? 'text-[#f87171]' : 'text-[#dc2626]'}`}>V+ {redProbe?.label ?? '—'}</span>
                   <span>{meter.redText}</span>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -859,7 +931,7 @@ export function CircuitCanvas({
 
         {parts.length === 0 && (
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <p className="text-[#bbb] text-[14px]">Drag parts here</p>
+            <p className="canvas-empty text-[14px]">Drag parts here</p>
           </div>
         )}
 

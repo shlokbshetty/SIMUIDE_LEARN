@@ -23,14 +23,16 @@ function createApp({ env = process.env, store = createStorageStore() } = {}) {
     app.use(express.json({ limit: "2mb" }));
 
     const cloudSave = env.ENABLE_CLOUD_SAVE === "true";
-    const health = (_req, res) => res.json({ ok: true, cloudSave });
+    // Serial ports and upload need a board plugged into this machine, never a hosted server.
+    const hardware = !isProduction;
+    const health = (_req, res) => res.json({ ok: true, cloudSave, hardware });
     app.get("/api/health", health);
     app.get("/health", health); // Docker HEALTHCHECK
 
     app.use("/api/auth", authRoutes({ store, secret: authSecret, requireAuth, env }));
     app.use("/api/learn/progress", progressRoutes({ store, requireAuth }));
     app.use("/api", learnRoutes());
-    app.use("/api/arduino", arduinoRoutes({ allowHardware: !isProduction }));
+    app.use("/api/arduino", arduinoRoutes({ allowHardware: hardware }));
 
     if (cloudSave) {
         app.use("/api/circuits", circuitRoutes({ store, requireAuth }));

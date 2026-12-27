@@ -68,8 +68,8 @@ async function fetchWithOfflineHandling(url: string, init?: RequestInit): Promis
     }
 }
 
-/** Probe backend reachability before compile/upload operations */
-export async function ensureArduinoServerReachable(): Promise<void> {
+/** Check that the server is up. `hardware` is false on a hosted server, which has no serial ports. */
+export async function ensureArduinoServerReachable(): Promise<{ hardware: boolean }> {
     const res = await fetchWithOfflineHandling(HEALTH);
     if (!res.ok) {
         throw offlineError(res.status);
@@ -79,6 +79,7 @@ export async function ensureArduinoServerReachable(): Promise<void> {
     if (!payload || typeof payload !== "object" || payload.ok !== true) {
         throw new Error(`Unexpected response from server: ${body.slice(0, 120)}`);
     }
+    return { hardware: payload.hardware !== false };
 }
 
 /** Fetch available serial ports */

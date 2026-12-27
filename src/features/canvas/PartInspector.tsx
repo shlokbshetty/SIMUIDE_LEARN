@@ -26,11 +26,13 @@ interface PartInspectorProps {
   belowButton: boolean;
   onEdit: (edit: PartEdit, summary: string, gesture?: string) => void;
   onClose: () => void;
+  /** Escape, with no edit to cancel: go back to the part. */
+  onLeave: () => void;
 }
 
 /** The selected part's properties, floating over the side of the canvas. Changes apply as they are made. */
 export const PartInspector = forwardRef<HTMLElement, PartInspectorProps>(function PartInspector(
-  { part, parts, side, belowButton, onEdit, onClose }, ref
+  { part, parts, side, belowButton, onEdit, onClose, onLeave }, ref
 ) {
   const value = VALUES[part.type];
   const rotation = ((part.rotation % 360) + 360) % 360;
@@ -42,6 +44,8 @@ export const PartInspector = forwardRef<HTMLElement, PartInspectorProps>(functio
       data-below-button={belowButton || undefined}
       aria-label={`${part.label} properties`}
       onKeyDown={(e) => {
+        // The fields prevent the default when Escape cancels an edit.
+        if (e.key === 'Escape' && !e.defaultPrevented) onLeave();
         // Keys like Delete and R are canvas shortcuts. Ctrl shortcuts and function keys work everywhere.
         if (!e.ctrlKey && !e.metaKey && !/^F\d/.test(e.key)) e.stopPropagation();
       }}
@@ -109,7 +113,7 @@ function LabelField({ part, parts, onEdit }: { part: Part; parts: Part[]; onEdit
         id={id} type="text" value={draft ?? part.label} maxLength={LABEL_MAX} autoComplete="off" spellCheck={false}
         aria-invalid={error !== null} aria-describedby={error ? `${id}-error` : undefined}
         onChange={(e) => { setDraft(e.target.value); setError(null); }}
-        onKeyDown={(e) => { if (e.key === 'Enter') commit(); else if (e.key === 'Escape') reset(); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit(); else if (e.key === 'Escape' && draft !== null) { e.preventDefault(); reset(); } }}
         onBlur={commit}
       />
       {error && <p id={`${id}-error`} role="alert" className="field-error">{error}</p>}
@@ -142,7 +146,7 @@ function ValueField({ part, property, onEdit }: { part: Part; property: ValuePro
         className="part-value"
         // Going from the number to its unit is still the same edit.
         onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) commit(); }}
-        onKeyDown={(e) => { if (e.key === 'Escape') reset(); }}
+        onKeyDown={(e) => { if (e.key === 'Escape' && draft) { e.preventDefault(); reset(); } }}
       >
         <input
           id={id} type="text" inputMode="decimal" data-value-field value={shown.value} autoComplete="off"

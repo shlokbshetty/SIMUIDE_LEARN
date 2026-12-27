@@ -140,17 +140,21 @@ export function Editor({ tabs, activeTabId, onTabSelect, onTabClose, onContentCh
                   <circle cx="5" cy="5" r="4" />
                 </svg>
               </span>
-              <span
-                className="truncate font-mono"
+              {/* Clicks reach the tab around it. */}
+              <button
+                type="button"
+                aria-current={isActive || undefined}
+                className="truncate font-mono text-left"
                 style={{ fontSize: "12.5px", fontWeight: isActive ? 600 : 400, color: isActive ? (dm ? "#f1f4f9" : "#191e25") : (dm ? "#94a3b8" : "#64748b"), flex: 1 }}
               >
                 {tab.isDirty && (
                   <span style={{ color: "#c84b14", marginRight: "3px" }}>●</span>
                 )}
                 {tab.name}
-              </span>
+              </button>
               <button
-                className={`flex items-center justify-center rounded opacity-0 group-hover:opacity-100 transition-all flex-shrink-0 ${dm ? 'hover:bg-white/10' : 'hover:bg-[#eef0ef]'}`}
+                title={`Close ${tab.name}`}
+                className={`flex items-center justify-center rounded opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all flex-shrink-0 ${dm ? 'hover:bg-white/10' : 'hover:bg-[#eef0ef]'}`}
                 style={{ width: "16px", height: "16px" }}
                 onClick={(e) => {
                   e.stopPropagation();

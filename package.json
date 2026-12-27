@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run --passWithNoTests",
+    "test:e2e": "npm run build && playwright test",
     "validate:lessons": "node curriculum/scripts/validate-lessons.mjs",
     "build:lessons": "node curriculum/scripts/build-preview-data.mjs",
     "test:learn": "node --test --test-concurrency=1 curriculum/scripts/*.test.mjs public/src/sim/phase*.test.mjs",
@@ -29,6 +30,7 @@
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@typescript-eslint/eslint-plugin": "^8.57.0",

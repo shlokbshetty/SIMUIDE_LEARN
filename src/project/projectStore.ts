@@ -42,7 +42,8 @@ export interface ProjectState extends Project {
 
   // Parts and wires (each call is one undo step)
   addPart: (type: string, x: number, y: number, attrs?: Record<string, string>) => Part;
-  moveParts: (ids: string[], dx: number, dy: number) => void;
+  /** Moves in a row that share a `gesture`, such as arrow key presses, are one undo step. */
+  moveParts: (ids: string[], dx: number, dy: number, gesture?: string) => void;
   /** Put parts at new positions, by part id. */
   placeParts: (positions: ReadonlyMap<string, { x: number; y: number }>) => void;
   /** Edits in a row that share a `gesture`, such as one slider drag, are one undo step. */
@@ -123,6 +124,16 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   /** The circuit the last edit with a gesture left behind. */
   let lastEdit: (CircuitSnapshot & { gesture: string }) | null = null;
 
+  /** Like `commit`, but edits in a row that share a gesture are one undo step. */
+  const commitGesture = (next: Partial<CircuitSnapshot>, gesture?: string) => {
+    const s = get();
+    // Any other change to the circuit, including undo, replaces these arrays and ends the gesture.
+    const continues = gesture !== undefined && lastEdit?.gesture === gesture && lastEdit.parts === s.parts && lastEdit.wires === s.wires;
+    if (continues) set({ ...next, future: [] });
+    else commit(next);
+    lastEdit = gesture === undefined ? null : { gesture, ...snapshot(get()) };
+  };
+
   /** Add copies of parts and the wires between them as one undo step, and select them. */
   const addCopies = ({ parts, wires }: Clipboard, offset: number): Clipboard => {
     const s = get();
@@ -174,14 +185,14 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       return part;
     },
 
-    moveParts: (ids, dx, dy) => {
+    moveParts: (ids, dx, dy, gesture) => {
       if (ids.length === 0 || (dx === 0 && dy === 0)) return;
       const move = new Set(ids);
       const s = get();
-      commit({
+      commitGesture({
         parts: s.parts.map((p) => (move.has(p.id) ? { ...p, x: p.x + dx, y: p.y + dy } : p)),
         wires: wiresAfterMove(new Map(ids.map((id) => [id, { dx, dy }]))),
-      });
+      }, gesture);
     },
 
     placeParts: (positions) => {
@@ -203,12 +214,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const same = next.label === part.label && next.rotation === part.rotation
         && Object.entries(attrs).every(([k, v]) => part.attrs[k] === v);
       if (same) return;
-      const parts = s.parts.map((p) => (p === part ? next : p));
-      // Any other change to the circuit, including undo, replaces these arrays and ends the gesture.
-      const continues = gesture !== undefined && lastEdit?.gesture === gesture && lastEdit.parts === s.parts && lastEdit.wires === s.wires;
-      if (continues) set({ parts, future: [] });
-      else commit({ parts });
-      lastEdit = gesture === undefined ? null : { gesture, parts, wires: s.wires };
+      commitGesture({ parts: s.parts.map((p) => (p === part ? next : p)) }, gesture);
     },
 
     rotatePart: (id, degrees = 90) => {

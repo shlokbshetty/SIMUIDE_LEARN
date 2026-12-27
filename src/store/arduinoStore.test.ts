@@ -4,7 +4,8 @@ import { useArduinoStore } from "./arduinoStore";
 
 vi.mock("../api/arduino", async (original) => ({
     ...(await original<typeof import("../api/arduino")>()),
-    ensureArduinoServerReachable: vi.fn(async () => {}),
+    ensureArduinoServerReachable: vi.fn(async () => ({ hardware: true })),
+    fetchPorts: vi.fn(async () => ({ success: true, ports: [] })),
     compileSketch: vi.fn(),
     uploadSketch: vi.fn(),
 }));
@@ -20,6 +21,17 @@ const GCC = [
     "   ^~~",
     "Error during build: exit status 1",
 ].join("\r\n");
+
+describe("serial ports", () => {
+    it("asks for ports only where a board can be plugged in", async () => {
+        vi.mocked(api.ensureArduinoServerReachable).mockResolvedValueOnce({ hardware: false });
+        await useArduinoStore.getState().refreshPorts();
+        expect(api.fetchPorts).not.toHaveBeenCalled();
+        expect(useArduinoStore.getState().portsLoading).toBe(false);
+        await useArduinoStore.getState().refreshPorts();
+        expect(api.fetchPorts).toHaveBeenCalledOnce();
+    });
+});
 
 describe("build log", () => {
     beforeEach(() => useArduinoStore.setState({ outputLog: [], selectedPort: "COM3" }));

@@ -57,6 +57,8 @@ Open http://localhost:5173. This starts the Vite frontend (5173) and the Express
 ```bash
 npm test                 # frontend and simulator (Vitest)
 npm test --prefix server # server (node:test)
+npx playwright install --only-shell chromium # once, for the browser tests
+npm run test:e2e         # build, then smoke test it in a browser (Playwright)
 ```
 
 ## Common problems
