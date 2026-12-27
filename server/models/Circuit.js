@@ -7,6 +7,9 @@ const mongoose = require("mongoose");
  * migrated in the browser.
  */
 const circuitSchema = new mongoose.Schema({
+    ownerId: { type: String, index: true },
+    shareId: { type: String, unique: true, sparse: true, index: true },
+    isPublic: { type: Boolean, default: false },
     projectName: { type: String, required: true, maxlength: 200 },
     schemaVersion: { type: Number, default: 1 },
     project: { type: mongoose.Schema.Types.Mixed, required: true },

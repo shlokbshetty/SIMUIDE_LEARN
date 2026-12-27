@@ -37,7 +37,7 @@ function Dialog({ title, onClose, darkMode, children }: DialogProps) {
 
 export function ExamplesDialog({ onPick, onClose, darkMode }: { onPick: (example: ExampleSketch) => void; onClose: () => void; darkMode: boolean }) {
   return (
-    <Dialog title="Example sketches" onClose={onClose} darkMode={darkMode}>
+    <Dialog title="Starter circuit templates" onClose={onClose} darkMode={darkMode}>
       <div className="flex flex-col gap-1.5">
         {EXAMPLE_SKETCHES.map((ex) => (
           <button
@@ -45,7 +45,10 @@ export function ExamplesDialog({ onPick, onClose, darkMode }: { onPick: (example
             onClick={() => onPick(ex)}
             className={`block w-full text-left px-3 py-2 rounded-lg border transition-colors ${darkMode ? 'border-white/10 bg-[#252a32] hover:border-[#f65b17]' : 'border-[#e1e3e2] bg-[#fcfcfa] hover:border-[#c84b14] hover:bg-[#fff1ea]/40'}`}
           >
-            <span className="font-semibold text-[13px]">{ex.name}</span>
+            <span className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[13px]">{ex.name}</span>
+              {ex.parts?.length ? <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#c84b14]/15 text-[#c84b14]">Pre-wired</span> : null}
+            </span>
             <span className="block text-[11.5px] opacity-70">{ex.description}</span>
           </button>
         ))}

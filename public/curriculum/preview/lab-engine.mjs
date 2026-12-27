@@ -1,6 +1,7 @@
 import { checkCircuitNetlist, computeLedCurrentMa, normalizeRenderedPin } from "../../src/sim/wiring-checker.mjs";
 import { solveCircuitState, probeVoltageDifference } from "../../src/sim/circuit-solver.mjs";
 import { evaluateStaticDcBehaviour, evaluateEsp32StaticLab } from "../../src/sim/behaviour-grader.mjs";
+import { Esp32PreviewRunner } from "../../src/sim/esp32-preview-runner.mjs";
 import { PushbuttonModel, PotentiometerModel, LdrSensorModel, PirModel, GasSensorModel } from "../../src/sim/part-models.mjs";
 import { createHttpCompiler, createWorkerSimulator, createLocalTutor } from "../../src/sim/interfaces.mjs";
 
@@ -114,6 +115,39 @@ export function loadProgressStore() {
 export function saveProgressStore(store) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  } catch {}
+}
+
+export async function syncProgressFromServer(store) {
+  try {
+    const resp = await fetch("/api/learn/progress");
+    if (!resp.ok) return store;
+    const data = await resp.json();
+    if (!data?.authenticated || !data?.progress) return store;
+    const merged = {
+      ...store,
+      completedLabs: [...new Set([...(store.completedLabs || []), ...(data.progress.completedLabs || [])])],
+      codeByKey: { ...(data.progress.codeByLesson || {}), ...(store.codeByKey || {}) },
+      teacherMode: Boolean(store.teacherMode || data.progress.teacherMode)
+    };
+    saveProgressStore(merged);
+    return merged;
+  } catch {
+    return store;
+  }
+}
+
+export async function pushProgressToServer(store) {
+  try {
+    await fetch("/api/learn/progress", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        completedLabs: store.completedLabs || [],
+        codeByLesson: store.codeByKey || {},
+        teacherMode: Boolean(store.teacherMode)
+      })
+    });
   } catch {}
 }
 
@@ -287,11 +321,14 @@ export const SimuEngine = {
   probeVoltageDifference,
   evaluateStaticDcBehaviour,
   evaluateEsp32StaticLab,
+  Esp32PreviewRunner,
   computeLedCurrentMa,
   describePin,
   highlightCpp,
   loadProgressStore,
   saveProgressStore,
+  syncProgressFromServer,
+  pushProgressToServer,
   getLessonStatus,
   createBlinkMonitor,
   createTrafficMonitor,

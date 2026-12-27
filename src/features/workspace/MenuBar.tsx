@@ -32,6 +32,8 @@ const menuData: MenuGroup[] = [
       { type: 'separator' },
       { label: 'Export Project as ZIP...' },
       { label: 'Export Circuit (SVG)...' },
+      { label: 'Export KiCad Netlist (.net)...' },
+      { label: 'Export Fritzing (.fz)...' },
       { type: 'separator' },
       { label: 'Close Project' },
     ],

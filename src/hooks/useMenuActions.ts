@@ -27,6 +27,8 @@ interface MenuDeps {
     exportZip: () => void;
     exportSvg: () => void;
     exportBom: () => void;
+    exportNetlist: () => void;
+    exportFritzing: () => void;
     saveToCloud: () => void;
   };
   build: { verify: () => void; upload: () => void; simulate: () => void; stopSimulation: () => void; checkWiring: () => void };
@@ -93,6 +95,8 @@ export function useMenuActions(d: MenuDeps) {
       case 'Open from Cloud...': d.openCloudDialog(); break;
       case 'Export Project as ZIP...': d.files.exportZip(); break;
       case 'Export Circuit (SVG)...': d.files.exportSvg(); break;
+      case 'Export KiCad Netlist (.net)...': d.files.exportNetlist(); break;
+      case 'Export Fritzing (.fz)...': d.files.exportFritzing(); break;
       case 'Generate BOM...': d.files.exportBom(); break;
       case 'Undo': undo(); break;
       case 'Redo': redo(); break;

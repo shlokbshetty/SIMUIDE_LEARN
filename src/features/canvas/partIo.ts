@@ -43,6 +43,14 @@ function inputHandlers(part: Part, el: WokwiEl, setInput: SetInput): Record<stri
       };
       return { 'button-press': key(1), 'button-release': key(0) };
     }
+    case 'ir-remote':
+      return {
+        'button-press': (e: Event) => {
+          const code = (e as CustomEvent<{ code?: number }>).detail?.code ?? 1;
+          set(code, 'code');
+        },
+        'button-release': () => set(0, 'code'),
+      };
     default:
       return {};
   }
@@ -130,7 +138,8 @@ export function showOutputs(part: Part, element: HTMLElement, view: SimView): vo
     case 'buzzer':
       el.hasSignal = (view.buzzers[part.id] ?? 0) > 0;
       break;
-    case 'arduino-uno': {
+    case 'arduino-uno':
+    case 'arduino-nano': {
       const u = view.unos[part.id];
       el.ledPower = Boolean(u?.power);
       el.led13 = Boolean(u?.l);

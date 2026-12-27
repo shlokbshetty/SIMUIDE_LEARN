@@ -5,7 +5,7 @@ import { checkCircuit } from '../../sim/engine';
 describe('aiCircuit', () => {
   it('describes all supported parts with pins', () => {
     const summary = describeSupportedParts();
-    expect(summary.length).toBe(35);
+    expect(summary.length).toBe(46);
     expect(summary.find((p) => p.type === 'arduino-uno')?.pins).toContain('13');
     expect(summary.find((p) => p.type === 'breadboard')?.pins).toContain('a1..eN');
   });

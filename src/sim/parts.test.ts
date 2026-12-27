@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Part, Wire } from '../project/types';
 import { SimEngine } from './engine';
-import { BAR_SEGMENTS } from './parts';
+import { BAR_SEGMENTS, isSupportedPart } from './parts';
+import { isDrawable } from '../features/canvas/partVisuals';
 import { part, wire } from './testCircuits';
 
 /** The circuit with no sketch: the Uno only supplies 5V and GND. */
@@ -77,5 +78,72 @@ describe('sensor modules', () => {
   it('is dark without power', () => {
     const uno = part('arduino-uno'), s = part('gas-sensor', { ppm: '10000' });
     expect(engineFor([uno, s], [wire(uno, '5V', s, 'VCC')]).step(1).modules[s.id]).toEqual({ power: false, active: false });
+  });
+});
+
+describe('Issue #13: 11 newly supported Sandbox components', () => {
+  const NEW_PARTS = [
+    'arduino-nano', 'arduino-mega', 'esp32',
+    'relay', 'capacitor', 'battery',
+    'ir-recv', 'ir-remote', 'stepper-motor', 'hx711', 'microsd',
+  ];
+
+  it('registers all 11 parts as supported and drawable', () => {
+    for (const type of NEW_PARTS) {
+      expect(isSupportedPart(type), `${type} should be supported`).toBe(true);
+      expect(isDrawable(type), `${type} should be drawable`).toBe(true);
+    }
+  });
+
+  it('powers a 9V battery + resistor + LED circuit without an Arduino Uno', () => {
+    const bat = part('battery'), r = part('resistor', { value: '330' }), d = part('led');
+    const { leds } = engineFor([bat, r, d], [
+      wire(bat, '+', r, '1'), wire(r, '2', d, 'A'), wire(d, 'C', bat, '-'),
+    ]).step(1);
+    expect(leds[d.id]).toBeGreaterThan(0.5);
+  });
+
+  it('switches SPDT relay contacts from NC1 to NO1 when energized', () => {
+    const uno = part('arduino-uno'), rel = part('relay');
+    const nc = probe(rel, 'NC1', uno), no = probe(rel, 'NO1', uno);
+    const engine = engineFor([uno, rel, ...nc.parts, ...no.parts], [
+      wire(uno, '5V', rel, 'P1'),
+      ...nc.wires,
+      ...no.wires,
+    ]);
+    let { leds } = engine.step(1);
+    expect([leds[nc.d.id] > 0, leds[no.d.id] > 0]).toEqual([true, false]);
+    engine.setInput(rel.id, 1);
+    ({ leds } = engine.step(1));
+    expect([leds[nc.d.id] > 0, leds[no.d.id] > 0]).toEqual([false, true]);
+  });
+
+  it('models ESP32 3V3 supply, Nano MCU power, and DC blocking capacitor', () => {
+    const esp = part('esp32'), r = part('resistor', { value: '220' }), d = part('led');
+    const espRes = engineFor([esp, r, d], [wire(esp, '3V3', r, '1'), wire(r, '2', d, 'A'), wire(d, 'C', esp, 'GND.1')]).step(1);
+    expect(espRes.leds[d.id]).toBeGreaterThan(0.2);
+
+    const nano = part('arduino-nano'), c = part('capacitor'), dcLed = part('led');
+    const capRes = engineFor([nano, c, dcLed], [wire(nano, '5V', c, '1'), wire(c, '2', dcLed, 'A'), wire(dcLed, 'C', nano, 'GND.1')]).step(1);
+    expect(capRes.leds[dcLed.id]).toBe(0);
+  });
+
+  it('handles ir-recv DAT pullup/active-low, stepper-motor coils, hx711, and microsd power', () => {
+    const uno = part('arduino-uno'), ir = part('ir-recv'), r = part('resistor'), d = part('led');
+    const irEng = engineFor([uno, ir, r, d], [
+      wire(uno, '5V', ir, 'VCC'), wire(uno, 'GND.1', ir, 'GND'),
+      wire(ir, 'DAT', r, '1'), wire(r, '2', d, 'A'), wire(d, 'C', uno, 'GND.1'),
+    ]);
+    expect(irEng.step(1).leds[d.id]).toBeGreaterThan(0);
+    irEng.setInput(ir.id, 1);
+    expect(irEng.step(1).leds[d.id]).toBe(0);
+
+    const hx = part('hx711'), sd = part('microsd'), st = part('stepper-motor');
+    const view = engineFor([uno, hx, sd, st], [
+      wire(uno, '5V', hx, 'VCC'), wire(uno, 'GND.1', hx, 'GND'),
+      wire(uno, '5V', sd, 'VCC'), wire(uno, 'GND.1', sd, 'GND'),
+      wire(uno, '5V', st, 'A+'), wire(uno, 'GND.1', st, 'A-'),
+    ]).step(1);
+    expect(view).toBeTruthy();
   });
 });

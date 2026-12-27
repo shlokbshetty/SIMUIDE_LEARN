@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import JSZip from 'jszip';
 import { useProjectStore, type CloudLink } from '../project/projectStore';
+import type { Project } from '../project/types';
 import { fromJSON, parseProject, PROJECT_FILE_EXTENSION, stringifyProject, toJSON, type LoadResult } from '../project/serialize';
 import { loadCircuit, saveCircuit } from '../api/circuits';
 import { downloadBlob, downloadText, fileNameFor, pickTextFile } from '../lib/browserFiles';
@@ -64,6 +65,52 @@ export async function saveProjectToCloud(name: string): Promise<'updated' | 'cre
   return id === existing?.id ? 'updated' : 'created';
 }
 
+/** Build a KiCad-compatible S-expression netlist (.net) from project parts & wires. */
+export function buildKicadNetlist(project: Pick<Project, 'name' | 'parts' | 'wires'>): string {
+  const partMap = new Map(project.parts.map((p) => [p.id, p]));
+  const compLines = project.parts.map(
+    (p) => `    (comp (ref "${p.label}") (value "${p.attrs?.value || p.type}") (footprint "SimuIDE:${p.type}"))`
+  );
+  const netLines = project.wires.map((w, i) => {
+    const a = partMap.get(w.from.partId)?.label || w.from.partId;
+    const b = partMap.get(w.to.partId)?.label || w.to.partId;
+    return `    (net (code "${i + 1}") (name "Net-${a}-${w.from.pin}") (node (ref "${a}") (pin "${w.from.pin}")) (node (ref "${b}") (pin "${w.to.pin}")))`;
+  });
+  return [
+    `(export (version "E")`,
+    `  (design (source "${project.name}") (tool "SimuIDE"))`,
+    `  (components`,
+    ...compLines,
+    `  )`,
+    `  (nets`,
+    ...netLines,
+    `  )`,
+    `)`,
+  ].join('\n');
+}
+
+/** Build a Fritzing-compatible XML sketch/module netlist (.fz) from project parts & wires. */
+export function buildFritzingExport(project: Pick<Project, 'name' | 'parts' | 'wires'>): string {
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const instances = project.parts.map(
+    (p) => `    <instance moduleIdRef="${esc(p.type)}" modelIndex="${esc(p.id)}" path="${esc(p.label)}"><title>${esc(p.label)}</title><views><breadboardView><geometry x="${p.x}" y="${p.y}" /></breadboardView></views></instance>`
+  );
+  const conns = project.wires.map(
+    (w) => `    <wire from="${esc(w.from.partId)}:${esc(w.from.pin)}" to="${esc(w.to.partId)}:${esc(w.to.pin)}" color="${esc(w.color)}" />`
+  );
+  return [
+    `<?xml version="1.0" encoding="UTF-8"?>`,
+    `<module fritzingVersion="0.9.10" name="${esc(project.name)}">`,
+    `  <instances>`,
+    ...instances,
+    `  </instances>`,
+    `  <connections>`,
+    ...conns,
+    `  </connections>`,
+    `</module>`,
+  ].join('\n');
+}
+
 /** Save, open and export actions. All of them go through serialize.ts. */
 export function useProjectFiles(report: (msg: string) => void) {
   const apply = useCallback((result: LoadResult, from: string) => {
@@ -118,6 +165,20 @@ export function useProjectFiles(report: (msg: string) => void) {
     report('Bill of materials exported');
   }, [report]);
 
+  const exportNetlist = useCallback(() => {
+    const project = useProjectStore.getState().getProject();
+    if (project.parts.length === 0) { report('No parts to export'); return; }
+    downloadText(buildKicadNetlist(project), `${fileNameFor(project.name)}.net`, 'text/plain');
+    report('KiCad / Netlist (.net) exported');
+  }, [report]);
+
+  const exportFritzing = useCallback(() => {
+    const project = useProjectStore.getState().getProject();
+    if (project.parts.length === 0) { report('No parts to export'); return; }
+    downloadText(buildFritzingExport(project), `${fileNameFor(project.name)}.fz`, 'application/xml');
+    report('Fritzing (.fz) exported');
+  }, [report]);
+
   const saveToCloud = useCallback(async () => {
     const store = useProjectStore.getState();
     const name = window.prompt('Project name:', store.name);
@@ -139,5 +200,5 @@ export function useProjectFiles(report: (msg: string) => void) {
     }
   }, [apply, report]);
 
-  return { save, open, exportZip, exportSvg, exportBom, saveToCloud, openFromCloud };
+  return { save, open, exportZip, exportSvg, exportBom, exportNetlist, exportFritzing, saveToCloud, openFromCloud };
 }

@@ -2,8 +2,10 @@ require("express-async-errors");
 const express = require("express");
 const path = require("path");
 const arduinoRoutes = require("./routes/arduino");
+const authRoutes = require("./routes/auth");
 const circuitRoutes = require("./routes/circuits");
 const learnRoutes = require("./routes/learn");
+const { attachSessionUser } = require("./services/authService");
 
 /**
  * Build the Express app. Kept separate from index.js (which connects the
@@ -14,17 +16,19 @@ function createApp({ env = process.env } = {}) {
     const isProduction = env.NODE_ENV === "production";
 
     app.use(express.json({ limit: "2mb" }));
+    app.use(attachSessionUser(env));
 
     const health = (_req, res) => res.json({ ok: true });
     app.get("/api/health", health);
     app.get("/health", health); // Docker HEALTHCHECK
 
+    app.use("/api/auth", authRoutes({ env }));
     app.use("/api", learnRoutes());
     app.use("/api/arduino", arduinoRoutes({ allowHardware: !isProduction }));
 
-    // No accounts yet, so saved projects stay off unless explicitly enabled.
     if (env.ENABLE_CLOUD_SAVE === "true") {
         app.use("/api/circuits", circuitRoutes);
+        app.use("/api/share", circuitRoutes.shareRouter);
     }
 
     app.use("/api", (_req, res) => {

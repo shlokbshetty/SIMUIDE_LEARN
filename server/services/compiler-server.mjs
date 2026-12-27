@@ -28,8 +28,21 @@ export const ALLOWED_LIBRARIES = Object.freeze([
   "Adafruit_SSD1306.h",
   "Keypad.h",
   "SPI.h",
-  "SD.h"
+  "SD.h",
+  "WiFi.h",
+  "WebServer.h",
+  "PubSubClient.h",
+  "esp_camera.h"
 ]);
+
+export const SUPPORTED_FQBNS = Object.freeze([
+  "arduino:avr:uno",
+  "arduino:avr:nano",
+  "arduino:avr:mega",
+  "esp32:esp32:esp32"
+]);
+
+const SUPPORTED_FQBN_SET = new Set(SUPPORTED_FQBNS);
 
 const ALLOWED_HEADER_SET = new Set(ALLOWED_LIBRARIES);
 
@@ -39,7 +52,8 @@ const HEADER_TO_LIB_INSTALL = {
   "LiquidCrystal_I2C.h": "LiquidCrystal I2C",
   "Adafruit_GFX.h": "Adafruit GFX Library",
   "Adafruit_SSD1306.h": "Adafruit SSD1306",
-  "Keypad.h": "Keypad"
+  "Keypad.h": "Keypad",
+  "PubSubClient.h": "PubSubClient"
 };
 
 const MIME_TYPES = {
@@ -75,19 +89,23 @@ export function resolveArduinoCliBinary() {
   return process.platform === "win32" ? "arduino-cli.exe" : "arduino-cli";
 }
 
-export function getInstallInstructions(missing = "arduino-cli", header = "") {
+export function getInstallInstructions(missing = "arduino-cli", header = "", fqbn = "arduino:avr:uno") {
+  const isEsp32 = String(fqbn).startsWith("esp32:");
   if (missing === "arduino-cli") {
     return process.platform === "win32"
       ? "winget install ArduinoSA.CLI && arduino-cli core install arduino:avr"
       : "Install arduino-cli, then run: arduino-cli core install arduino:avr";
   }
   if (missing === "core") {
+    if (isEsp32) {
+      return "arduino-cli config add board_manager.additional_urls https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json && arduino-cli core update-index && arduino-cli core install esp32:esp32";
+    }
     return "arduino-cli core update-index && arduino-cli core install arduino:avr";
   }
   if (missing === "library" && HEADER_TO_LIB_INSTALL[header]) {
     return `arduino-cli lib install "${HEADER_TO_LIB_INSTALL[header]}"`;
   }
-  return "arduino-cli core install arduino:avr";
+  return isEsp32 ? "arduino-cli core install esp32:esp32" : "arduino-cli core install arduino:avr";
 }
 
 /**
@@ -204,15 +222,16 @@ let compileMutex = Promise.resolve();
  * Compile Uno sketch via arduino-cli in an isolated temp folder with zero shell interpolation.
  */
 export function compileUnoSketch({ source, fqbn = "arduino:avr:uno", timeoutMs = COMPILE_TIMEOUT_MS, cliBinary = resolveArduinoCliBinary() } = {}) {
-  if (fqbn !== "arduino:avr:uno") {
+  if (!SUPPORTED_FQBN_SET.has(fqbn)) {
     return Promise.resolve({
       ok: false,
       hex: null,
-      diagnostics: [{ line: 1, column: 1, message: `Unsupported compiler target "${fqbn}". Only "arduino:avr:uno" executes live.`, plainExplanation: "Switch to an Arduino Uno lab to compile." }],
+      diagnostics: [{ line: 1, column: 1, message: `Unsupported compiler target "${fqbn}". Supported targets: ${SUPPORTED_FQBNS.join(", ")}.`, plainExplanation: "Select an Arduino AVR or ESP32 board target to compile." }],
       rawOutput: ""
     });
   }
 
+  const isEsp32 = fqbn.startsWith("esp32:");
   const sec = validateSourceSecurity(source);
   if (!sec.ok) {
     return Promise.resolve({ ok: false, hex: null, diagnostics: sec.diagnostics, rawOutput: "" });
@@ -234,7 +253,7 @@ export function compileUnoSketch({ source, fqbn = "arduino:avr:uno", timeoutMs =
 
     const proc = spawn(
       cliBinary,
-      ["compile", "--fqbn", "arduino:avr:uno", "--build-path", buildDir, "--output-dir", outDir, sketchDir],
+      ["compile", "--fqbn", fqbn, "--build-path", buildDir, "--output-dir", outDir, sketchDir],
       { shell: false, env: { ...process.env } }
     );
 
@@ -254,7 +273,7 @@ export function compileUnoSketch({ source, fqbn = "arduino:avr:uno", timeoutMs =
       clearTimeout(timer);
       cleanup();
       const isMissing = err.code === "ENOENT";
-      const installCmd = getInstallInstructions("arduino-cli");
+      const installCmd = getInstallInstructions("arduino-cli", "", fqbn);
       resolve({
         ok: false,
         hex: null,
@@ -289,13 +308,13 @@ export function compileUnoSketch({ source, fqbn = "arduino:avr:uno", timeoutMs =
         let installCommand;
         if (/Platform .* not found|unknown fqbn/i.test(rawOutput)) {
           missingTool = "core";
-          installCommand = getInstallInstructions("core");
+          installCommand = getInstallInstructions("core", "", fqbn);
         } else {
           const libMatch = /No such file or directory.*?([A-Za-z0-9_/.]+\.h)/is.exec(rawOutput)
             || /([A-Za-z0-9_]+\.h): No such file or directory/i.exec(rawOutput);
           if (libMatch) {
             missingTool = "library";
-            installCommand = getInstallInstructions("library", libMatch[1]);
+            installCommand = getInstallInstructions("library", libMatch[1], fqbn);
           }
         }
         const diags = parseCompilerDiagnostics(rawOutput);
@@ -313,14 +332,16 @@ export function compileUnoSketch({ source, fqbn = "arduino:avr:uno", timeoutMs =
       }
 
       let hex = null;
+      let binCompiled = false;
       try {
         const files = fs.readdirSync(outDir);
         const hexFile = files.find((f) => f.endsWith(".with_bootloader.hex")) || files.find((f) => f.endsWith(".hex"));
         if (hexFile) hex = fs.readFileSync(path.join(outDir, hexFile), "utf8");
+        binCompiled = files.some((f) => f.endsWith(".bin") || f.endsWith(".elf"));
       } catch { }
       cleanup();
 
-      if (!hex) {
+      if (!isEsp32 && !hex) {
         resolve({
           ok: false,
           hex: null,
@@ -330,7 +351,17 @@ export function compileUnoSketch({ source, fqbn = "arduino:avr:uno", timeoutMs =
         return;
       }
 
-      resolve({ ok: true, hex, diagnostics: [], rawOutput });
+      if (isEsp32 && !binCompiled && !hex) {
+        resolve({
+          ok: false,
+          hex: null,
+          diagnostics: [{ line: 1, column: 1, message: "Compiler exited 0 but produced no ESP32 .bin/.elf output.", plainExplanation: "Ensure esp32:esp32 core is installed completely." }],
+          rawOutput
+        });
+        return;
+      }
+
+      resolve({ ok: true, hex, binCompiled, fqbn, diagnostics: [], rawOutput });
     });
   });
 
@@ -338,6 +369,8 @@ export function compileUnoSketch({ source, fqbn = "arduino:avr:uno", timeoutMs =
   compileMutex = next.catch(() => {});
   return next;
 }
+
+export const compileSketch = compileUnoSketch;
 
 function readJsonBody(req, limitBytes = MAX_SOURCE_BYTES + 4096) {
   return new Promise((resolve, reject) => {
@@ -368,20 +401,25 @@ export function getCompilerHealthPayload() {
   const cli = resolveArduinoCliBinary();
   let cliOk = false;
   let coreOk = false;
+  let esp32CoreOk = false;
   try {
     const v = spawnSync(cli, ["version"], { encoding: "utf8", shell: false, timeout: 2500 });
     cliOk = v.status === 0;
     if (cliOk) {
       const c = spawnSync(cli, ["core", "list"], { encoding: "utf8", shell: false, timeout: 3000 });
-      coreOk = c.status === 0 && /arduino:avr/i.test(c.stdout || "");
+      const out = c.stdout || "";
+      coreOk = c.status === 0 && /arduino:avr/i.test(out);
+      esp32CoreOk = c.status === 0 && /esp32:esp32/i.test(out);
     }
   } catch { }
   return {
     ok: true,
     arduinoCli: cliOk,
     avrCore: coreOk,
+    esp32Core: esp32CoreOk,
     gemini: { configured: Boolean(process.env.GEMINI_API_KEY), model: geminiModel, speech: speechEnabled() },
-    installCommand: !cliOk ? getInstallInstructions("arduino-cli") : (!coreOk ? getInstallInstructions("core") : null)
+    installCommand: !cliOk ? getInstallInstructions("arduino-cli") : (!coreOk ? getInstallInstructions("core") : null),
+    esp32InstallCommand: !cliOk ? getInstallInstructions("arduino-cli") : (!esp32CoreOk ? getInstallInstructions("core", "", "esp32:esp32:esp32") : null)
   };
 }
 
@@ -399,12 +437,10 @@ export async function requestGeminiTutor(body = {}, fetchFn = fetch) {
     "Keep prose short (2-4 plain sentences, clear engineering terms).",
     "Reply ONLY with valid JSON: {\"text\": string, \"action\": null|\"guide\"|\"check\"|\"run_code\"|\"code\"|\"write_code\"|\"write_and_run\"|\"build_circuit\"|\"edit_circuit\"|\"build_and_run\"|\"hint\"|\"stop\", \"code\": null|string, \"circuit\": null|object}.",
     "When the student asks (by voice or text) to write, generate, edit, or fix code for their current board/pins, set action=\"write_code\" (or \"write_and_run\" if they also asked to run/compile/test it) and return complete, compilable source in \"code\".",
-    "Respect stepIndex===6 (Challenge mode): refuse write_code/write_and_run/build_circuit/edit_circuit/build_and_run and set action=\"hint\" instead.",
-    ...(isSandbox ? [
-      "In Sandbox mode, you can build or edit the canvas circuit by returning \"circuit\" using ONLY part types and exact pin names from supportedParts:",
-      "circuit shape: {\"mode\": \"replace\"|\"patch\", \"parts\": [{\"id\": \"tempId\", \"type\": \"arduino-uno\", \"label\": \"U1\", \"x\": 100, \"y\": 160, \"rotation\": 0, \"attrs\": {}}], \"wires\": [{\"from\": {\"partId\": \"tempIdOrExistingIdOrLabel\", \"pin\": \"13\"}, \"to\": {\"partId\": \"r1\", \"pin\": \"1\"}, \"color\": \"#1b9e1b\"}], \"removePartIds\": [], \"removeWireIds\": [], \"updateParts\": [{\"id\": \"existingIdOrLabel\", \"attrs\": {\"value\": \"470\"}}]}.",
-      "Use action=\"build_circuit\" to replace/build a circuit, \"edit_circuit\" to patch existing parts/wires, or \"build_and_run\" when building/editing the circuit + complete compilable \"code\" and starting the simulation. Always include a current-limiting resistor (e.g. 220 Ω) in series with LEDs and wire GND properly."
-    ] : []),
+    "Respect stepIndex===6 (Challenge mode) or faultPlanted===true (Fix Fault mode): refuse write_code/write_and_run/build_circuit/edit_circuit/build_and_run and set action=\"hint\" instead.",
+    "You can build or edit the canvas circuit by returning \"circuit\" using ONLY part types and exact pin names from the active lesson parts or supportedParts:",
+    "circuit shape: {\"mode\": \"replace\"|\"patch\", \"parts\": [{\"id\": \"tempId\", \"type\": \"arduino-uno\", \"label\": \"U1\", \"x\": 100, \"y\": 160, \"rotation\": 0, \"attrs\": {}}], \"wires\": [{\"from\": {\"partId\": \"tempIdOrExistingIdOrLabel\", \"pin\": \"13\"}, \"to\": {\"partId\": \"r1\", \"pin\": \"1\"}, \"color\": \"#1b9e1b\"}], \"removePartIds\": [], \"removeWireIds\": [], \"updateParts\": [{\"id\": \"existingIdOrLabel\", \"attrs\": {\"value\": \"470\"}}]}.",
+    "Use action=\"build_circuit\" to replace/build a circuit, \"edit_circuit\" to patch existing parts/wires, or \"build_and_run\" when building/editing the circuit + complete compilable \"code\" and starting the simulation. Always include a current-limiting resistor (e.g. 220 Ω) in series with LEDs and wire GND properly.",
     ...(voiceMode ? ["Voice conversation mode is active: respond in 1-3 short, natural spoken sentences with no markdown or code blocks in text; put any generated code only in the code field."] : [])
   ].join(" ");
   const sanitizedHistory = Array.isArray(body.history)

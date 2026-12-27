@@ -12,7 +12,11 @@ export interface WokwiVisual {
 
 export const WOKWI_MAP: Record<string, WokwiVisual> = {
   'arduino-uno':   { tag: 'wokwi-arduino-uno',  width: 280, height: 200 },
+  'arduino-nano':  { tag: 'wokwi-arduino-nano', width: 170, height: 68 },
+  'arduino-mega':  { tag: 'wokwi-arduino-mega', width: 388, height: 192 },
+  esp32:           { tag: 'wokwi-esp32-devkit-v1', width: 107, height: 204 },
   resistor:        { tag: 'wokwi-resistor',     width: 120, height: 25, attrs: { value: '220' } },
+  relay:           { tag: 'wokwi-ks2e-m-dc5',   width: 80,  height: 38 },
   led:             { tag: 'wokwi-led',          width: 40,  height: 50, attrs: { color: 'red' } },
   'led-green':     { tag: 'wokwi-led',          width: 40,  height: 50, attrs: { color: 'green' } },
   'led-blue':      { tag: 'wokwi-led',          width: 40,  height: 50, attrs: { color: 'blue' } },
@@ -44,6 +48,16 @@ export const WOKWI_MAP: Record<string, WokwiVisual> = {
   ssd1306:         { tag: 'wokwi-ssd1306',      width: 150, height: 116 },
   ds1307:          { tag: 'wokwi-ds1307',       width: 98,  height: 84 },
   mpu6050:         { tag: 'wokwi-mpu6050',      width: 82,  height: 61 },
+  'ir-recv':       { tag: 'wokwi-ir-receiver',  width: 61,  height: 89 },
+  'ir-remote':     { tag: 'wokwi-ir-remote',    width: 151, height: 316 },
+  'stepper-motor': { tag: 'wokwi-stepper-motor', width: 164, height: 180 },
+  hx711:           { tag: 'wokwi-hx711',        width: 80,  height: 125 },
+  microsd:         { tag: 'wokwi-microsd-card', width: 82,  height: 77 },
+};
+
+export const CUSTOM_PART_SIZES: Record<string, { width: number; height: number }> = {
+  capacitor: { width: 48, height: 64 },
+  battery: { width: 76, height: 112 },
 };
 
 export const BREADBOARD_SIZES: Record<string, { cols: number; width: number; height: number }> = {
@@ -54,11 +68,11 @@ export const BREADBOARD_SIZES: Record<string, { cols: number; width: number; hei
 export const UNSUPPORTED_SIZE = { width: 80, height: 50 };
 
 export function partSize(type: string): { width: number; height: number } {
-  return WOKWI_MAP[type] ?? BREADBOARD_SIZES[type] ?? UNSUPPORTED_SIZE;
+  return WOKWI_MAP[type] ?? BREADBOARD_SIZES[type] ?? CUSTOM_PART_SIZES[type] ?? UNSUPPORTED_SIZE;
 }
 
 export function isDrawable(type: string): boolean {
-  return type in WOKWI_MAP || type in BREADBOARD_SIZES;
+  return type in WOKWI_MAP || type in BREADBOARD_SIZES || type in CUSTOM_PART_SIZES;
 }
 
 export const LED_GLOW: Record<string, string> = {

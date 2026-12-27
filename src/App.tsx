@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Grid3X3, Moon, Settings, Sun, BookOpen, Code2, CircuitBoard } from 'lucide-react';
+import { Grid3X3, Moon, Settings, Sun, BookOpen, Code2, CircuitBoard, User } from 'lucide-react';
+import { AuthModal } from './features/workspace/AuthModal';
+import { subscribeFirebaseAuth, saveUserPreferencesToFirestore, type AuthUserSummary } from './lib/firebase';
+import { computeGuestStatus, formatRemaining, readGuestRecord, type GuestStatus } from './lib/guestSession';
 import './styles/studio.css';
 import { MenuBar } from './features/workspace/MenuBar';
 import { MainToolbar } from './features/workspace/MainToolbar';
@@ -9,7 +12,7 @@ import { AIPanel } from './features/ai-tutor/AIPanel';
 import { AboutDialog, ExamplesDialog } from './features/workspace/HelpDialogs';
 import { StatusBar } from './features/workspace/StatusBar';
 import { Editor } from './features/editor/Editor';
-import { BottomPanel } from './features/editor/BottomPanel';
+import { BottomPanel, type PanelTab } from './features/editor/BottomPanel';
 import { Sidebar } from './features/editor/Sidebar';
 import type { FileNode, OpenTab } from './features/editor/types';
 import { checkNewFile, checkRename, isIno, newFileContent } from './project/fileNames';
@@ -20,10 +23,11 @@ import { useArduinoStore } from './store/arduinoStore';
 import { useSimulationStore } from './store/simulationStore';
 import { useProjectStore } from './project/projectStore';
 import { restoreAutosave, restoreCloudLink, useAutosave, useProjectFiles } from './hooks/useProjectFiles';
+import { fromJSON } from './project/serialize';
 import { useBuildActions } from './hooks/useBuildActions';
 import { useMenuActions, type ActiveView } from './hooks/useMenuActions';
 
-type BottomTab = 'problems' | 'output' | 'serial';
+type BottomTab = PanelTab;
 
 // Pick up where the last session left off.
 const restored = restoreAutosave();
@@ -66,6 +70,10 @@ export default function App() {
     });
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
+  const [firebaseConfigured, setFirebaseConfigured] = useState(false);
+  const [guestStatus, setGuestStatus] = useState<GuestStatus>(() => computeGuestStatus(readGuestRecord()));
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
   const [bottomTab, setBottomTab] = useState<BottomTab>('output');
   const [simError, setSimError] = useState<string | null>(null);
@@ -84,6 +92,40 @@ export default function App() {
   const circuitProblems = useSimulationStore((s) => s.problems);
 
   useAutosave();
+
+  useEffect(() => {
+    let unsub = () => {};
+    void subscribeFirebaseAuth((u, configured) => {
+      setAuthUser(u);
+      setFirebaseConfigured(configured);
+    }).then((fn) => { unsub = fn; });
+    const timer = setInterval(() => {
+      setGuestStatus(computeGuestStatus(readGuestRecord()));
+    }, 15_000);
+    return () => { unsub(); clearInterval(timer); };
+  }, []);
+
+  useEffect(() => {
+    if (authUser) {
+      void saveUserPreferencesToFirestore(authUser.uid, { theme: darkMode ? 'dark' : 'light' });
+    }
+  }, [authUser, darkMode]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const pathMatch = /^\/share\/([A-Za-z0-9_-]+)/.exec(window.location.pathname);
+    const shareId = params.get('share') || pathMatch?.[1];
+    if (!shareId) return;
+    fetch(`/api/share/${encodeURIComponent(shareId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data?.circuit) return;
+        const res = fromJSON(data.circuit);
+        useProjectStore.getState().loadProject(res.project);
+        setStatusMessage(`Loaded shared circuit "${data.circuit.projectName}" (forkable copy)`);
+      })
+      .catch(() => {});
+  }, []);
 
   // ── Editor tabs: ids only; the text lives in the project store ───────────
   const [openFileIds, setOpenFileIds] = useState<string[]>(() => [mainFileId]);
@@ -210,7 +252,11 @@ export default function App() {
   const loadExample = useCallback((example: ExampleSketch) => {
     const project = useProjectStore.getState();
     const main = project.files.find((f) => f.id === project.mainFileId);
-    if (!main || !window.confirm(`Replace the code in ${main.name} with the ${example.name} example?`)) return;
+    if (!main || !window.confirm(`Load the ${example.name} template into ${main.name}?`)) return;
+    if (example.parts && example.wires) {
+      project.applyCircuitSnapshot(example.parts, example.wires);
+      window.dispatchEvent(new CustomEvent('simuide-reset-view'));
+    }
     project.setFileContent(main.id, example.content);
     openFile(main.id);
     setActiveView('code-editor');
@@ -274,6 +320,20 @@ export default function App() {
         </nav>
         <div className="studio-actions relative" ref={settingsRef}>
           <a className="studio-tool" href="/learn.html" title="SimuIDE Learn · 30 interactive labs"><BookOpen /><span>Learn</span></a>
+          <button
+            className="studio-tool"
+            onClick={() => setAuthModalOpen(true)}
+            title={authUser ? `Signed in as ${authUser.displayName || authUser.email}` : 'Sign in or 1h Guest pass'}
+          >
+            <User />
+            <span>
+              {authUser
+                ? (authUser.displayName?.split(' ')[0] || 'Account')
+                : guestStatus.active
+                  ? `Guest · ${formatRemaining(guestStatus.remainingMs)}`
+                  : 'Sign in'}
+            </span>
+          </button>
           <button className="studio-tool" onClick={toggleDarkMode} title={dm ? 'Switch to light mode' : 'Switch to dark mode'}>
             {dm ? <Sun /> : <Moon />}
           </button>
@@ -394,6 +454,15 @@ export default function App() {
 
       {helpDialog === 'examples' && <ExamplesDialog onPick={loadExample} onClose={() => setHelpDialog(null)} darkMode={darkMode} />}
       {helpDialog === 'about' && <AboutDialog onClose={() => setHelpDialog(null)} darkMode={darkMode} />}
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        user={authUser}
+        firebaseConfigured={firebaseConfigured}
+        guestStatus={guestStatus}
+        onGuestChange={setGuestStatus}
+        darkMode={darkMode}
+      />
 
       <LoadDialog
         open={loadDialogOpen}

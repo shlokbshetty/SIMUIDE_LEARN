@@ -57,6 +57,7 @@ export function CircuitCanvas({
   const parts = useProjectStore((s) => s.parts);
   const wires = useProjectStore((s) => s.wires);
   const selectedIds = useProjectStore((s) => s.selectedIds);
+  const probePins = useSimulationStore((s) => s.probePins);
   const actions = useProjectStore.getState;
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -191,11 +192,11 @@ export function CircuitCanvas({
   // ── Mouse handlers ────────────────────────────────────────────────────────
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
     onCoordinatesChange(toCanvas(e.clientX, e.clientY, true));
-    if (activeTool === 'wire') {
+    if (activeTool === 'wire' || activeTool === 'probe') {
       const raw = toCanvas(e.clientX, e.clientY);
       const nearest = findNearestPin(raw, allPins());
       setHoveredPin(nearest);
-      if (wireStart) setWirePreview(nearest ? { x: nearest.x, y: nearest.y } : raw);
+      if (activeTool === 'wire' && wireStart) setWirePreview(nearest ? { x: nearest.x, y: nearest.y } : raw);
     } else if (hoveredPin) {
       setHoveredPin(null);
     }
@@ -249,6 +250,14 @@ export function CircuitCanvas({
       } else {
         finishWire(nearest);
       }
+      return;
+    }
+    if (activeTool === 'probe') {
+      const nearest = findNearestPin(toCanvas(e.clientX, e.clientY), allPins());
+      if (!nearest) return;
+      const part = actions().parts.find((p) => p.id === nearest.partId);
+      useSimulationStore.getState().setProbePin({ partId: nearest.partId, pin: nearest.pin, label: part?.label });
+      onStatusChange(`Multimeter probe set on ${part?.label || nearest.partId}:${nearest.pin}`);
       return;
     }
     if (activeTool === 'place' && placeType) {
@@ -469,7 +478,7 @@ export function CircuitCanvas({
                   selected={selected.has(p.id)}
                   dx={o.dx}
                   dy={o.dy}
-                  passThrough={activeTool === 'wire'}
+                  passThrough={activeTool === 'wire' || activeTool === 'probe'}
                   onClick={handlePartClick}
                   onMouseDown={handlePartMouseDown}
                   onContextMenu={handlePartContextMenu}
@@ -505,16 +514,36 @@ export function CircuitCanvas({
               );
             })()}
 
-            {activeTool === 'wire' && allPins().map((pin) => (
+            {(activeTool === 'wire' || activeTool === 'probe') && allPins().map((pin) => (
               <circle
                 key={`pin-${pin.partId}-${pin.pin}`}
                 cx={pin.x} cy={pin.y} r={isHovered(pin) ? 6 : 3.5}
-                fill={isHovered(pin) ? '#ff4081' : '#4caf50'} stroke="white" strokeWidth="1" opacity="0.85"
+                fill={isHovered(pin) ? '#ff4081' : (activeTool === 'probe' ? '#0284c7' : '#4caf50')} stroke="white" strokeWidth="1" opacity="0.85"
                 style={{ pointerEvents: 'none' }}
               />
             ))}
 
-            {hoveredPin && activeTool === 'wire' && (
+            {probePins.map((probe, idx) => {
+              if (!probe) return null;
+              const p = partById.get(probe.partId);
+              if (!p) return null;
+              const o = offsetOf(p.id);
+              const pos = pinPosition(p, probe.pin, o);
+              if (!pos) return null;
+              const fill = idx === 0 ? '#dc2626' : '#1e293b';
+              return (
+                <g key={`probe-${idx}`} style={{ pointerEvents: 'none' }}>
+                  <circle cx={pos.x} cy={pos.y} r={7} fill="none" stroke={fill} strokeWidth="2" />
+                  <circle cx={pos.x} cy={pos.y} r={3} fill={fill} />
+                  <rect x={pos.x + 8} y={pos.y - 16} width={16} height={15} rx={3} fill={fill} />
+                  <text x={pos.x + 16} y={pos.y - 5} textAnchor="middle" fontSize="10" fontWeight="700" fill="white" fontFamily="monospace">
+                    {idx === 0 ? '+' : '−'}
+                  </text>
+                </g>
+              );
+            })}
+
+            {hoveredPin && (activeTool === 'wire' || activeTool === 'probe') && (
               <g style={{ pointerEvents: 'none' }}>
                 <rect x={hoveredPin.x + 10} y={hoveredPin.y - 22} width={Math.max(hoveredPin.pin.length * 7 + 12, 32)} height={18} rx="4" fill="rgba(0,0,0,0.85)" />
                 <text x={hoveredPin.x + 16} y={hoveredPin.y - 9} fontSize="10" fill="white" fontFamily="monospace">{hoveredPin.pin}</text>

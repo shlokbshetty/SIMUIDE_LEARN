@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { compileUnoSketch } from "../../../server/services/compiler-server.mjs";
+import { compileUnoSketch, getCompilerHealthPayload, validateSourceSecurity } from "../../../server/services/compiler-server.mjs";
+import { Esp32PreviewRunner } from "./esp32-preview-runner.mjs";
 import {
   evaluatePortRegisterBehaviour,
   evaluateTimerInterruptBehaviour,
@@ -169,4 +170,66 @@ test("Phase 5B M8-L1..M9-L3: ESP32 3.3V logic, divider <=3.4V, input-only D34, o
     });
     assert.equal(failRes.passed, false, `${file} fault should fail`);
   }
+});
+
+test("Issue #14: ESP32 compiler health, FQBN/library validation, and Esp32PreviewRunner behavioral preview", async () => {
+  const health = getCompilerHealthPayload();
+  assert.equal(typeof health.esp32Core, "boolean");
+  assert.ok(health.esp32Core || typeof health.esp32InstallCommand === "string");
+
+  // WiFi.h / WebServer.h / PubSubClient.h are allowlisted
+  const m9 = loadLesson("m9-l1-wifi-web-led.json");
+  const sec = validateSourceSecurity(m9.solutionCode);
+  assert.equal(sec.ok, true, "ESP32 WiFi/WebServer headers must pass security allowlist");
+
+  // Unsupported FQBN still rejected cleanly; esp32:esp32:esp32 accepted
+  const badFqbn = await compileUnoSketch({ source: "void setup(){} void loop(){}", fqbn: "unknown:board:foo" });
+  assert.equal(badFqbn.ok, false);
+  const missingCliEsp = await compileUnoSketch({
+    source: m9.solutionCode,
+    fqbn: "esp32:esp32:esp32",
+    cliBinary: "nonexistent-arduino-cli-xyz"
+  });
+  assert.equal(missingCliEsp.ok, false);
+  assert.equal(missingCliEsp.missingTool, "arduino-cli");
+
+  // Esp32PreviewRunner behavioral tests:
+  // 1) M8-L3 ledcWrite PWM tracks analog voltage
+  const e3 = loadLesson("m8-l3-esp32-adc-pwm.json");
+  const pwms = [];
+  const rPwm = new Esp32PreviewRunner({
+    source: e3.solutionCode,
+    lessonId: e3.id,
+    onPwmChange: (pin, duty) => pwms.push({ pin, duty })
+  });
+  rPwm.setAnalogVolts("34", 3.3);
+  assert.equal(pwms[pwms.length - 1].pin, "D2");
+  assert.ok(pwms[pwms.length - 1].duty > 0.95);
+
+  // 2) M9-L1 WebServer handles /on & /off only when handleClient() is present
+  const webPins = [];
+  const rWebOk = new Esp32PreviewRunner({
+    source: m9.solutionCode,
+    lessonId: m9.id,
+    onPinChange: (pin, lvl) => webPins.push({ pin, lvl })
+  });
+  assert.equal(rWebOk.handleWebRoute("/on"), true);
+  assert.equal(webPins[0].lvl, 1);
+  assert.equal(rWebOk.handleWebRoute("/off"), true);
+  assert.equal(webPins[1].lvl, 0);
+
+  const rWebFault = new Esp32PreviewRunner({ source: m9.faultCode, lessonId: m9.id });
+  assert.equal(rWebFault.handleWebRoute("/on"), false);
+
+  // 3) M9-L3 MQTT subscribe only triggers on matching topic
+  const m9Mqtt = loadLesson("m9-l3-mqtt-capstone.json");
+  const mqttPins = [];
+  const rMqtt = new Esp32PreviewRunner({
+    source: m9Mqtt.solutionCode,
+    lessonId: m9Mqtt.id,
+    onPinChange: (pin, lvl) => mqttPins.push({ pin, lvl })
+  });
+  assert.equal(rMqtt.receiveMqttMessage("lab/led", "1"), true);
+  assert.equal(mqttPins[0].lvl, 1);
+  assert.equal(rMqtt.receiveMqttMessage("wrong/topic", "1"), false);
 });

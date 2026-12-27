@@ -32,10 +32,17 @@ export interface SimView {
   modules: Record<string, { power: boolean; active: boolean }>;
   /** Onboard Arduino Uno indicator LEDs. */
   unos: Record<string, { power: boolean; l: boolean; tx: boolean; rx: boolean }>;
+  /** Voltage at each part pin (`partId:pin`), in volts. */
+  nodeVolts?: Record<string, number>;
+  /** Net ID at each part pin (`partId:pin`), for continuity checks. */
+  netIds?: Record<string, number>;
+  /** Uno/MCU I/O pin voltages (`0..13`, `A0..A5`), in volts. */
+  pinVolts?: Record<string, number>;
 }
 
 export const EMPTY_VIEW: SimView = {
   leds: {}, servos: {}, buzzers: {}, segments: {}, pixels: {}, lcds: {}, oleds: {}, modules: {}, unos: {},
+  nodeVolts: {}, netIds: {}, pinVolts: {},
 };
 
 export const FRAME_CYCLES = Math.round(CPU_HZ / 60);
@@ -121,7 +128,7 @@ export class SimEngine {
     this.parts = parts.filter((p) => isSupportedPart(p.type));
     this.wires = wires;
     this.netlist = new Netlist(this.parts, wires);
-    this.uno = this.parts.find((p) => p.type === 'arduino-uno');
+    this.uno = this.parts.find((p) => p.type === 'arduino-uno' || p.type === 'arduino-nano');
     this.lastSolution = null;
     this.peripherals?.setCircuit(this.parts);
   }
@@ -180,8 +187,8 @@ export class SimEngine {
   private elementsWith(overrides: Map<string, McuPinMode>): NetElement[] {
     const out: NetElement[] = [];
     for (const part of this.parts) {
-      // Only the first Uno is simulated.
-      if (part.type === 'arduino-uno' && part !== this.uno) continue;
+      // Only the first AVR board is simulated.
+      if ((part.type === 'arduino-uno' || part.type === 'arduino-nano') && part !== this.uno) continue;
       const def = PART_DEFS.get(part.type)!;
       const els = def.elements({
         part,
@@ -343,7 +350,27 @@ export class SimEngine {
       unos[this.uno.id] = { power: true, l, tx, rx };
     }
     const displays = this.peripherals?.view() ?? { pixels: {}, lcds: {}, oleds: {} };
-    return { leds, servos, buzzers, segments, modules, unos, ...displays };
+    const nodeVolts: Record<string, number> = {};
+    const netIds: Record<string, number> = {};
+    const pinVolts: Record<string, number> = {};
+    for (const part of this.parts) {
+      if (part.type.startsWith('breadboard')) continue;
+      const def = PART_DEFS.get(part.type);
+      if (!def) continue;
+      for (const pin of def.pins) {
+        const net = this.netlist.net(part.id, pin);
+        const key = `${part.id}:${pin}`;
+        netIds[key] = net;
+        nodeVolts[key] = net >= 0 ? Number(snapshot.sol.voltage[net].toFixed(3)) : 0;
+      }
+    }
+    if (this.uno) {
+      for (const pin of UNO_IO) {
+        const net = this.unoNet(pin);
+        pinVolts[pin] = net >= 0 ? Number(snapshot.sol.voltage[net].toFixed(3)) : 0;
+      }
+    }
+    return { leds, servos, buzzers, segments, modules, unos, nodeVolts, netIds, pinVolts, ...displays };
   }
 
   /** Uno pin wired straight to one of these pins of a part, if any. */
@@ -415,15 +442,17 @@ export function checkCircuit(parts: Part[], wires: Wire[]): Diagnostic[] {
     out.push({ level: 'info', key: `unsupported-${p.id}`, partId: p.id,
       message: `${p.label} (${p.type}) isn't supported yet, so it is left out of the simulation.` });
   }
-  const unos = parts.filter((p) => p.type === 'arduino-uno');
-  if (unos.length === 0) {
+  const mcuTypes = new Set(['arduino-uno', 'arduino-nano', 'arduino-mega', 'esp32']);
+  const unos = parts.filter((p) => mcuTypes.has(p.type));
+  const hasSupply = unos.length > 0 || parts.some((p) => p.type === 'battery');
+  if (!hasSupply) {
     out.push({ level: 'error', key: 'no-uno', message: 'Add an Arduino Uno: it runs the sketch and powers the circuit.' });
   } else if (unos.length > 1) {
     out.push({ level: 'warning', key: 'many-unos', message: `Only ${unos[0].label} is simulated; the other boards are left out.` });
   }
   const wired = new Set(wires.flatMap((w) => [w.from.partId, w.to.partId]));
   for (const p of parts) {
-    if (!isSupportedPart(p.type) || p.type === 'arduino-uno' || p.type.startsWith('breadboard')) continue;
+    if (!isSupportedPart(p.type) || mcuTypes.has(p.type) || p.type === 'ir-remote' || p.type.startsWith('breadboard')) continue;
     if (!wired.has(p.id)) {
       out.push({ level: 'warning', key: `unconnected-${p.id}`, partId: p.id, message: `${p.label} isn't connected to anything.` });
     }

@@ -1380,6 +1380,7 @@
       </div>
 
       <div class="topbar-actions">
+        <button class="btn" id="learnAuthBtn" type="button" title="Google Sign-In or 1h Guest pass">Sign in</button>
         <a class="btn" href="../../index.html" title="Open Free Sandbox">Sandbox <svg class="icon" aria-hidden="true"><use href="assets/tools.svg#ArrowUpRight"/></svg></a>
         <button class="btn" id="themeToggle" type="button" aria-label="Toggle light or dark theme" style="width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;"></button>
         <div class="lab-status">
@@ -3179,6 +3180,7 @@
           const lbl = document.getElementById("ctrlPotVal");
           if (lbl) lbl.textContent = `${volts.toFixed(2)}V`;
           simulator.setAnalog("A0", volts);
+          if (esp32Runner) esp32Runner.setAnalogVolts("34", (state.potPct / 100) * 3.3);
           const comp = mountedNodes.get("pot1")?.compEl;
           if (comp) comp.value = state.potPct;
         });
@@ -3196,6 +3198,7 @@
           const lbl = document.getElementById("ctrlDistVal");
           if (lbl) lbl.textContent = `${state.sonarCm} cm`;
           simulator.setDistanceCm(state.sonarCm);
+          if (esp32Runner) esp32Runner.setDistanceCm(state.sonarCm);
         });
         const updateDht = () => {
           const tl = document.getElementById("ctrlTempVal");
@@ -3203,6 +3206,7 @@
           if (tl) tl.textContent = `${state.tempC}°C`;
           if (hl) hl.textContent = `${state.humPct}%`;
           simulator.setDht22Values({ temperatureC: state.tempC, humidityPct: state.humPct });
+          if (esp32Runner) esp32Runner.setDhtTempC(state.tempC);
         };
         document.getElementById("ctrlTempRange")?.addEventListener("input", (e) => { state.tempC = Number(e.target.value); updateDht(); });
         document.getElementById("ctrlHumRange")?.addEventListener("input", (e) => { state.humPct = Number(e.target.value); updateDht(); });
@@ -3231,6 +3235,20 @@
           if (state.buzzerMuted && buzzerGainNode && audioCtx) buzzerGainNode.gain.setValueAtTime(0, audioCtx.currentTime);
         });
         const toggleDemoD2 = () => {
+          if (esp32Runner && lesson.id === "m9-l1-wifi-web-led") {
+            const nextRoute = state.demoPinStates.D2 === 1 ? "/off" : "/on";
+            esp32Runner.handleWebRoute(nextRoute);
+            renderInteractiveControls(lesson, parts);
+            applySolvedVisuals();
+            return;
+          }
+          if (esp32Runner && lesson.id === "m9-l3-mqtt-capstone") {
+            const nextVal = state.demoPinStates.D2 === 1 ? "0" : "1";
+            esp32Runner.receiveMqttMessage("lab/led", nextVal);
+            renderInteractiveControls(lesson, parts);
+            applySolvedVisuals();
+            return;
+          }
           state.demoPinStates.D2 = state.demoPinStates.D2 === 1 ? 0 : 1;
           renderInteractiveControls(lesson, parts);
           applySolvedVisuals();
@@ -4018,8 +4036,14 @@
         osc.stop(ctx.currentTime + 0.025);
       }
 
+      let esp32Runner = null;
+
       function stopSimulation() {
         simulator.stop();
+        if (esp32Runner) {
+          esp32Runner.stop();
+          esp32Runner = null;
+        }
         if (state.execState === "Running") setExecState("Stopped");
         el.simSpeedMeta.textContent = "Stopped";
         state.pinStates = {};
@@ -4191,6 +4215,29 @@
           }
 
           if (lesson.runtime !== "avr8js") {
+            setExecState("Compiling", "is-busy");
+            renderDiagnostics([], "");
+            state.codeStale = false;
+            const health = await compiler.health().catch(() => ({ esp32Core: false }));
+            if (health?.esp32Core) {
+              try {
+                const espCompile = await compiler.compile({
+                  source: el.codeEditor.value,
+                  fqbn: lesson.fqbn || "esp32:esp32:esp32"
+                });
+                if (!espCompile.ok) {
+                  setExecState("Compile error", "is-error");
+                  renderDiagnostics(espCompile.diagnostics, espCompile.installCommand || "");
+                  el.serialFooter.textContent = `[ESP32 Compile error]\n${espCompile.rawOutput || espCompile.diagnostics?.[0]?.message || ""}`;
+                  addTutorMessage("tutor", `ESP32 compile failed on line ${espCompile.diagnostics?.[0]?.line || 1}: ${espCompile.diagnostics?.[0]?.plainExplanation || "Check error list in Code window."}`, "fail");
+                  setRightMode("code");
+                  return;
+                }
+              } catch {
+                // Fall back to static + behavioral preview if compiler server unreachable
+              }
+            }
+
             const espRes = SimuEngine.evaluateEsp32StaticLab({
               lessonId: lesson.id,
               source: el.codeEditor.value,
@@ -4204,6 +4251,34 @@
               applySolvedVisuals();
               return;
             }
+
+            if (esp32Runner) esp32Runner.stop();
+            state.serialLog = health?.esp32Core
+              ? "ESP32 compiled OK. Running behavioral preview (not native Xtensa emulation)...\n"
+              : `ESP32 behavioral preview active (${health?.esp32InstallCommand || "arduino-cli core install esp32:esp32"} for real ESP32 compile).\n`;
+            el.serialFooter.textContent = state.serialLog;
+            esp32Runner = new SimuEngine.Esp32PreviewRunner({
+              source: el.codeEditor.value,
+              lessonId: lesson.id,
+              onPinChange: (pinKey, lvl) => {
+                state.demoPinStates[pinKey] = lvl;
+                applySolvedVisuals();
+              },
+              onPwmChange: (pinKey, duty) => {
+                state.pwmDuties[pinKey] = duty;
+                state.demoPinStates[pinKey] = duty > 0.05 ? 1 : 0;
+                applySolvedVisuals();
+              },
+              onSerial: (txt) => {
+                state.serialLog = (state.serialLog + txt).slice(-6000);
+                el.serialFooter.textContent = state.serialLog;
+              }
+            });
+            esp32Runner.setAnalogVolts("34", (state.potPct / 100) * 3.3);
+            esp32Runner.setDistanceCm(state.sonarCm);
+            esp32Runner.setDhtTempC(state.tempC);
+            esp32Runner.start();
+
             setExecState("Preview only");
             markStepDone("build");
             addTutorMessage("tutor", espRes.reason, "pass");
@@ -4541,6 +4616,7 @@
           code: el.codeEditor.value,
           hintLevel: state.hintsShown,
           stepIndex: STEP_DEFS.findIndex((s) => s.key === state.activeStep),
+          parts,
           wires,
           wiringSteps: getWiringSteps(lesson),
           guiding: state.tutorial.active,
@@ -4549,9 +4625,19 @@
           voiceMode: Boolean(fromVoice)
         });
         if (lesson !== currentLesson() || language !== state.activeLang) return null;
-        if (reply.action === "write_code" || reply.action === "write_and_run") {
-          if (state.activeStep === "challenge") {
-            const msg = "Code assistance is off during the unassisted challenge.";
+        const isCircuitAction = reply.action === "build_circuit" || reply.action === "edit_circuit" || reply.action === "build_and_run";
+        if (isCircuitAction && (state.activeStep === "challenge" || state.faultPlanted)) {
+          const msg = state.faultPlanted
+            ? "Circuit auto-build is off during Fix Fault. Diagnose and repair the fault yourself!"
+            : "Circuit auto-build is off during the unassisted Challenge.";
+          addTutorMessage("tutor", msg, "fail");
+          return { text: msg };
+        }
+        if (reply.action === "write_code" || reply.action === "write_and_run" || (isCircuitAction && reply.code)) {
+          if (state.activeStep === "challenge" || state.faultPlanted) {
+            const msg = state.faultPlanted
+              ? "Code assistance is off during Fix Fault. Repair the bug yourself!"
+              : "Code assistance is off during the unassisted challenge.";
             addTutorMessage("tutor", msg, "fail");
             return { text: msg };
           }
@@ -4561,7 +4647,30 @@
             return { text: msg };
           }
         }
-        if (reply.action === "write_code") {
+        if (isCircuitAction && reply.circuit) {
+          pushUndoSnapshot();
+          const curWires = [...getCurrentPartsAndWires(lesson).wires];
+          const nextWires = reply.circuit.mode === "replace" ? [] : curWires;
+          if (Array.isArray(reply.circuit.removeWireIds) && reply.circuit.removeWireIds.length) {
+            const rmSet = new Set(reply.circuit.removeWireIds.map(String));
+            for (let i = nextWires.length - 1; i >= 0; i--) {
+              if (rmSet.has(String(i)) || rmSet.has(String(nextWires[i]?.[3] || ""))) nextWires.splice(i, 1);
+            }
+          }
+          if (Array.isArray(reply.circuit.wires)) {
+            for (const w of reply.circuit.wires) {
+              if (Array.isArray(w) && w.length >= 2) {
+                nextWires.push([String(w[0]), String(w[1]), String(w[2] || "blue")]);
+              } else if (w && w.from && w.to) {
+                nextWires.push([`${w.from.partId}:${w.from.pin}`, `${w.to.partId}:${w.to.pin}`, String(w.color || "blue")]);
+              }
+            }
+          }
+          setLessonWires(lesson, nextWires);
+          renderCanvas();
+          if (reply.code) applyAiWriteCode(reply.code);
+          if (reply.action === "build_and_run") runFullVerifyAndExecute();
+        } else if (reply.action === "write_code") {
           applyAiWriteCode(reply.code || null);
         } else if (reply.action === "write_and_run") {
           applyAiWriteCode(reply.code || null);
@@ -4859,6 +4968,152 @@
       loadLesson(foundIdx >= 0 ? foundIdx : Math.max(0, data.lessons.findIndex((l) => l.id === "m1-l1-blink-external-led")));
       if (params.get("guide") === "1") requestAnimationFrame(() => startTutorial());
     })();
+  </script>
+
+  <div id="learnAuthModal" hidden style="position:fixed;inset:0;z-index:200;background:rgba(15,23,42,0.55);display:none;align-items:center;justify-content:center;padding:16px;">
+    <div style="width:400px;max-width:100%;background:var(--panel,#fff);color:var(--ink,#191e25);border:1px solid var(--border,#e1e3e2);border-radius:12px;padding:18px;box-shadow:0 20px 48px rgba(0,0,0,0.2);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <strong style="font-size:15px;">Account &amp; Cloud Sync</strong>
+        <button id="learnAuthClose" class="btn btn-sm" type="button">Close</button>
+      </div>
+      <p id="learnAuthDesc" style="font-size:12.5px;opacity:0.8;margin:0 0 12px;">Sign in with Google to sync your 30-lab progress to Firebase Firestore, or use a 1-hour Guest pass (once per 24h per device).</p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="learnGoogleBtn" class="btn btn-primary" type="button" style="width:100%;justify-content:center;">Continue with Google (Firebase)</button>
+        <button id="learnGuestBtn" class="btn" type="button" style="width:100%;justify-content:center;">Continue as Guest (1 hour / 24h)</button>
+        <button id="learnSignOutBtn" class="btn" type="button" hidden style="width:100%;justify-content:center;">Sign out</button>
+      </div>
+      <p id="learnAuthError" style="font-size:12px;color:#b91c1c;margin:10px 0 0;" hidden></p>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      onLearnAuthChanged,
+      signInLearnGoogle,
+      signOutLearnGoogle,
+      loadLearnProgressFromFirestore,
+      saveLearnProgressToFirestore
+    } from "/src/sim/firebase-learn.mjs";
+    import {
+      computeGuestStatus,
+      formatRemaining,
+      readGuestRecord,
+      startGuestSession
+    } from "/src/sim/guest-session.mjs";
+
+    const authBtn = document.getElementById("learnAuthBtn");
+    const modal = document.getElementById("learnAuthModal");
+    const closeBtn = document.getElementById("learnAuthClose");
+    const googleBtn = document.getElementById("learnGoogleBtn");
+    const guestBtn = document.getElementById("learnGuestBtn");
+    const signOutBtn = document.getElementById("learnSignOutBtn");
+    const errEl = document.getElementById("learnAuthError");
+    const descEl = document.getElementById("learnAuthDesc");
+
+    let currentUid = null;
+    let firebaseReady = false;
+
+    function openModal() {
+      if (!modal) return;
+      modal.hidden = false;
+      modal.style.display = "flex";
+    }
+    function closeModal() {
+      if (!modal) return;
+      modal.hidden = true;
+      modal.style.display = "none";
+    }
+    function refreshUi(user) {
+      const guest = computeGuestStatus(readGuestRecord());
+      if (authBtn) {
+        if (user) {
+          authBtn.textContent = (user.displayName || user.email || "Account").split(" ")[0];
+          authBtn.title = `Signed in as ${user.email || user.displayName} (Firestore synced)`;
+        } else if (guest.active) {
+          authBtn.textContent = `Guest · ${formatRemaining(guest.remainingMs)}`;
+          authBtn.title = "1-hour Guest session active (local only)";
+        } else {
+          authBtn.textContent = "Sign in";
+          authBtn.title = "Sign in with Google or start 1-hour Guest pass";
+        }
+      }
+      if (googleBtn && signOutBtn && guestBtn && descEl) {
+        googleBtn.hidden = Boolean(user);
+        guestBtn.hidden = Boolean(user);
+        signOutBtn.hidden = !user;
+        if (user) {
+          descEl.textContent = `Signed in as ${user.displayName || user.email}. Learn progress syncs to Firebase Firestore.`;
+        } else {
+          googleBtn.textContent = firebaseReady ? "Continue with Google (Firebase)" : "Google Auth (Add VITE_FIREBASE_* keys)";
+          googleBtn.disabled = !firebaseReady;
+          guestBtn.disabled = guest.expiredInCooldown;
+          guestBtn.textContent = guest.active
+            ? `Guest active (${formatRemaining(guest.remainingMs)} left)`
+            : guest.expiredInCooldown
+              ? `Guest cooldown (${formatRemaining(guest.cooldownRemainingMs)} left)`
+              : "Continue as Guest (1 hour / 24h)";
+        }
+      }
+    }
+
+    onLearnAuthChanged(async (user, configured) => {
+      firebaseReady = configured;
+      currentUid = user?.uid || null;
+      refreshUi(user);
+      if (user?.uid) {
+        try {
+          const remote = await loadLearnProgressFromFirestore(user.uid);
+          if (remote && window.SimuLabEngine) {
+            const local = window.SimuLabEngine.loadProgressStore();
+            const merged = {
+              ...local,
+              completedLabs: [...new Set([...(local.completedLabs || []), ...(remote.completedLabs || [])])],
+              codeByKey: { ...(remote.codeByKey || {}), ...(local.codeByKey || {}) },
+              calcByLesson: { ...(remote.calcByLesson || {}), ...(local.calcByLesson || {}) },
+              measureByLesson: { ...(remote.measureByLesson || {}), ...(local.measureByLesson || {}) },
+              explainByLesson: { ...(remote.explainByLesson || {}), ...(local.explainByLesson || {}) },
+            };
+            window.SimuLabEngine.saveProgressStore(merged);
+          }
+        } catch {}
+      }
+    });
+
+    // Periodic sync & 1h guest expiry check
+    setInterval(() => {
+      refreshUi(currentUid ? { uid: currentUid, displayName: authBtn?.textContent } : null);
+      if (!currentUid) return;
+      if (window.SimuLabEngine) {
+        void saveLearnProgressToFirestore(currentUid, window.SimuLabEngine.loadProgressStore());
+      }
+    }, 20000);
+
+    authBtn?.addEventListener("click", () => { refreshUi(currentUid ? { uid: currentUid } : null); openModal(); });
+    closeBtn?.addEventListener("click", closeModal);
+    modal?.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+
+    googleBtn?.addEventListener("click", async () => {
+      if (errEl) errEl.hidden = true;
+      try {
+        await signInLearnGoogle();
+        closeModal();
+      } catch (err) {
+        if (errEl) { errEl.textContent = err?.message || "Google sign-in failed"; errEl.hidden = false; }
+      }
+    });
+
+    guestBtn?.addEventListener("click", async () => {
+      if (errEl) errEl.hidden = true;
+      const res = await startGuestSession();
+      refreshUi(null);
+      if (res.ok) closeModal();
+      else if (errEl) { errEl.textContent = res.error || "Guest limit reached (1h / 24h)."; errEl.hidden = false; }
+    });
+
+    signOutBtn?.addEventListener("click", async () => {
+      await signOutLearnGoogle();
+      closeModal();
+    });
   </script>
 </body>
 </html>
