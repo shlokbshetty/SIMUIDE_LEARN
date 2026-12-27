@@ -7,9 +7,12 @@ const mongoose = require("mongoose");
  * migrated in the browser.
  */
 const circuitSchema = new mongoose.Schema({
+    ownerId: { type: String, required: true, index: true },
     projectName: { type: String, required: true, maxlength: 200 },
     schemaVersion: { type: Number, default: 1 },
     project: { type: mongoose.Schema.Types.Mixed, required: true },
+    shareId: { type: String, default: null, index: true },
+    isPublic: { type: Boolean, default: false },
 }, { timestamps: true });
 
-module.exports = mongoose.model("Circuit", circuitSchema);
+module.exports = mongoose.models.Circuit || mongoose.model("Circuit", circuitSchema);
