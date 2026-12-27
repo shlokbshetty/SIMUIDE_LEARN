@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyAiCircuit, describeSupportedParts, normalizePinName } from './aiCircuit';
-import { checkCircuit } from '../../sim/engine';
+import { applyAiCircuit, describeSupportedParts, normalizePinName } from './circuit';
+import { checkCircuit } from '@/sim/engine';
 
 describe('aiCircuit', () => {
   it('describes all supported parts with pins', () => {

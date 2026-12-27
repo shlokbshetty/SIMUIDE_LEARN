@@ -1,5 +1,7 @@
 // Optional Gemini TTS rendering for short, verified instructions. The key never
 // reaches the browser. Unavailable or slow responses fall back to Web Speech.
+import { TONES, VOICES } from '../core/voices.mjs';
+
 let pending = 0;
 
 export const speechEnabled = () => Boolean(process.env.GEMINI_API_KEY) && process.env.PICO_CLOUD_VOICE !== 'off';
@@ -37,6 +39,9 @@ export async function renderSpeech(input, send = fetch) {
   if (typeof text !== 'string' || !text.trim() || text.length > 400) return { status: 400 };
   if (!speechEnabled()) return { status: 503 };
   if (pending >= 3) return { status: 429 };
+  // Only known values reach the prompt.
+  const style = (TONES[input.tone] ?? TONES.warm).style;
+  const voiceName = VOICES.includes(input.voice) ? input.voice : process.env.GEMINI_TTS_VOICE || VOICES[0];
   pending++;
   const model = process.env.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts';
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
@@ -48,13 +53,13 @@ export async function renderSpeech(input, send = fetch) {
       body: JSON.stringify({
         contents: [{
           parts: [{
-            text: `Speak warmly and clearly as an electronics tutor, pronouncing pin numbers carefully: ${text.trim()}`
+            text: `${style} as an electronics tutor, pronouncing pin numbers carefully: ${text.trim()}`
           }]
         }],
         generationConfig: {
           responseModalities: ['AUDIO'],
           speechConfig: {
-            voiceConfig: { prebuiltVoiceConfig: { voiceName: process.env.GEMINI_TTS_VOICE || 'Kore' } }
+            voiceConfig: { prebuiltVoiceConfig: { voiceName } }
           }
         }
       })

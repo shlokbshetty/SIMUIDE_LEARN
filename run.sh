@@ -5,7 +5,6 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 APP_URL="http://localhost:5173"
-LIBRARIES=(Servo LiquidCrystal Keypad RTClib "Adafruit NeoPixel" "Adafruit SSD1306" "Adafruit MPU6050" "DHT sensor library")
 OPEN_BROWSER=true
 SETUP_ONLY=false
 
@@ -110,7 +109,7 @@ download_cli() {
 }
 
 setup_arduino() {
-  local cli installed lib
+  local cli installed libraries lib
   cli="$(find_cli)" || return 1
   if ! "$cli" version >/dev/null 2>&1; then
     cli="$PWD/.tools/arduino-cli"
@@ -128,13 +127,18 @@ setup_arduino() {
     "$cli" core install arduino:avr || return 1
   fi
 
+  # The list lives in scripts/setup-arduino.mjs, so there is only one to keep up to date.
+  libraries="$(node --input-type=module -e '
+    import { REQUIRED_LIBRARIES } from "./scripts/setup-arduino.mjs";
+    console.log(REQUIRED_LIBRARIES.join("\n"));
+  ')" || return 1
   installed="$("$cli" lib list --format json)" || return 1
-  for lib in "${LIBRARIES[@]}"; do
+  while IFS= read -r lib; do
     if ! grep -qF "\"name\": \"$lib\"" <<<"$installed"; then
       info "Installing Arduino library: $lib"
-      "$cli" lib install "$lib" || warn "Could not install $lib. Sketches that include it won't build."
+      "$cli" lib install "$lib" </dev/null || warn "Could not install $lib. Sketches that include it won't build."
     fi
-  done
+  done <<<"$libraries"
 }
 setup_arduino || warn "Arduino setup did not finish. The editor will open, but building sketches may fail (see README.md)."
 
@@ -162,5 +166,6 @@ open_when_ready() {
 }
 if $OPEN_BROWSER; then open_when_ready & fi
 
-info "Starting SimuIDE at $APP_URL (Ctrl+C to stop)"
+info "Starting SimuIDE (Ctrl+C to stop)"
+info "Learn: $APP_URL   Circuit editor: $APP_URL/sandbox"
 exec npm run dev:full

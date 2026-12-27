@@ -34,7 +34,7 @@
 .lesson-tabs button[aria-pressed=true] { color:var(--accent); box-shadow:0 2px var(--accent); }
 .left-scroll { padding:22px var(--pad) 32px; gap:0; scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
 .left-scroll>* { flex:none; }
-.left-scroll:not([data-section="lesson"])>:is(.lesson-header,#questionPrompt,.stepper,.step-detail),
+.left-scroll:not([data-section="lesson"])>:is(.lesson-header,#questionPrompt,.stepper,.step-detail,.next-up),
 .left-scroll:not([data-section="pins"]) .terminal-section,
 .left-scroll:not([data-section="hints"]) .hints-box { display:none; }
 .terminal-section,.hints-box { padding:0; border:none; gap:16px; }

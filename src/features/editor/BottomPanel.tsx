@@ -6,8 +6,10 @@ import {
   Trash2,
   AlertCircle,
   CheckCircle2,
+  Wrench,
   ZoomIn, ZoomOut,
 } from "lucide-react";
+import { isCompileError } from "../../../agent/toolkit/build";
 import { useSimulationStore } from "../../store/simulationStore";
 import { UNO_DIGITAL } from "../../sim/parts";
 import { BAUD_RATES } from "../../sim/serial";
@@ -36,11 +38,34 @@ interface BottomPanelProps {
   darkMode?: boolean;
   /** Circuit problems from the wiring engine. */
   circuitProblems?: { level: "error" | "warning" | "info"; message: string; key: string }[];
+  /** Ask Pico to fix the compiler errors. */
+  onFixBuild?: () => void;
 }
 
 const LEVEL_COLOR = { error: "#F44747", warning: "#cca700", info: "#3794ff" } as const;
 
 const isProblem = (log: { type: string }) => log.type === 'error' || log.type === 'warning';
+
+/** Offered when the last build failed because of the sketch, not because of a missing port or server. */
+function FixWithPico({ logs, isCompiling, onFix, dm }: { logs: { type: string; text: string }[]; isCompiling: boolean; onFix?: () => void; dm: boolean }) {
+  const errors = logs.filter((l) => l.type === "error" && isCompileError(l.text)).length;
+  if (!onFix || errors === 0) return null;
+  return (
+    <div className="flex items-center gap-2 px-3 py-1.5 flex-shrink-0" style={{ borderBottom: `1px solid ${dm ? "rgba(255,255,255,0.1)" : "#e1e3e2"}` }}>
+      <span style={{ fontSize: "12px", color: dm ? "#94a3b8" : "#64748b" }}>
+        {errors === 1 ? "1 compiler error" : `${errors} compiler errors`}
+      </span>
+      <button
+        onClick={onFix}
+        disabled={isCompiling}
+        className="flex items-center gap-1 px-3 py-1 rounded-md disabled:opacity-45 font-semibold"
+        style={{ background: "#c84b14", color: "white", fontSize: "12px" }}
+      >
+        <Wrench size={12} /> Fix with Pico
+      </button>
+    </div>
+  );
+}
 
 function ProblemsTab({ logs, circuit, dm }: { logs: { type: string; text: string }[]; circuit: NonNullable<BottomPanelProps["circuitProblems"]>; dm: boolean }) {
   const problems = [
@@ -508,6 +533,7 @@ export function BottomPanel({
   onTabChange,
   darkMode = false,
   circuitProblems = [],
+  onFixBuild,
 }: BottomPanelProps) {
 
   const dm = darkMode;
@@ -564,6 +590,9 @@ export function BottomPanel({
 
       {/* Panel Content */}
       {isVisible && <div className="flex flex-col overflow-hidden" style={{ height: "min(200px, 32dvh)" }}>
+        {(activeTab === "problems" || activeTab === "output") && (
+          <FixWithPico logs={compileLogs} isCompiling={isCompiling} onFix={onFixBuild} dm={dm} />
+        )}
         {activeTab === "problems" && <ProblemsTab logs={compileLogs} circuit={circuitProblems} dm={dm} />}
         {activeTab === "output" && <OutputTab logs={compileLogs} isCompiling={isCompiling} dm={dm} />}
         {activeTab === "serial" && <SerialMonitorTab dm={dm} />}

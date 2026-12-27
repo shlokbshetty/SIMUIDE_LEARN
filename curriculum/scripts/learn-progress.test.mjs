@@ -101,6 +101,14 @@ test('merging loses nothing finished on either device, and keeps the newer canva
   assert.deepEqual(savedCanvas(mergeLearnProgress(remote, local), blink).wires, []);
 });
 
+test('slips and hints from two devices are not counted twice', () => {
+  const local = progress({ practiceByLesson: { a: { misses: { compile: 2, theory: 1 }, hints: 1 }, c: { misses: {}, hints: 1 } } });
+  const remote = progress({ practiceByLesson: { a: { misses: { compile: 5 }, hints: 0 }, b: { misses: {}, hints: 3 } } });
+  const expected = { a: { misses: { compile: 5, theory: 1 }, hints: 1 }, b: { misses: {}, hints: 3 }, c: { misses: {}, hints: 1 } };
+  assert.deepEqual(mergeLearnProgress(local, remote).practiceByLesson, expected);
+  assert.deepEqual(fromCloudProgress(toCloudProgress(mergeLearnProgress(remote, local))).practiceByLesson, expected);
+});
+
 test('the cloud copy has no lists inside lists, which Firestore rejects, and reads back the same', () => {
   const nested = (value, inList = false) => (Array.isArray(value) ? inList || value.some((v) => nested(v, true)) : value && typeof value === 'object' ? Object.values(value).some((v) => nested(v)) : false);
   const doc = toCloudProgress(progress());
@@ -118,13 +126,13 @@ test('a cloud copy from before wires were kept, or a damaged one, is still read'
 // ── Backup ──
 
 test('a backup restores everything on a new device', () => {
-  const before = progress({ completedAtByLesson: { 'm0-l1-breadboard': '2026-12-01T09:00:00.000Z' }, calcByLesson: { [blink.id]: '15' }, explainByLesson: { [blink.id]: 'Because of Ohm.' }, lastLessonId: 'm0-l2-complete-circuit', teacherMode: true });
+  const before = progress({ completedAtByLesson: { 'm0-l1-breadboard': '2026-12-01T09:00:00.000Z' }, calcByLesson: { [blink.id]: '15' }, explainByLesson: { [blink.id]: 'Because of Ohm.' }, practiceByLesson: { [blink.id]: { misses: { 'wiring:REVERSED_LED': 2, compile: 1 }, hints: 3 } }, lastLessonId: 'm0-l2-complete-circuit', teacherMode: true });
   const { progress: found, skipped, exportedAt } = read(createBackup(before, lessons, new Date('2026-12-27T00:00:00Z')));
   assert.equal(skipped, 0);
   assert.equal(exportedAt, '2026-12-27T00:00:00.000Z');
   const after = applyBackup(normalizeProgress(null), { progress: found });
   assert.deepEqual(savedCanvas(after, blink), CANVAS);
-  for (const key of ['completedLabs', 'stepDoneByLesson', 'completedAtByLesson', 'codeByKey', 'calcByLesson', 'explainByLesson', 'lastLessonId']) assert.deepEqual(after[key], before[key], key);
+  for (const key of ['completedLabs', 'stepDoneByLesson', 'completedAtByLesson', 'codeByKey', 'calcByLesson', 'explainByLesson', 'practiceByLesson', 'lastLessonId']) assert.deepEqual(after[key], before[key], key);
   assert.equal(after.teacherMode, false, 'a setting, not progress');
 });
 
@@ -157,6 +165,8 @@ test('a backup with any damaged part is rejected as a whole', () => {
     [(p) => { p.codeByKey[CODE_KEY] = 5; }, /sketches/],
     [(p) => { p.codeByKey[`${blink.id}::cobol`] = ''; }, /sketches/],
     [(p) => { p.explainByLesson[blink.id] = {}; }, /explanations/],
+    [(p) => { p.practiceByLesson[blink.id] = { misses: { compile: 'x' }, hints: 0 }; }, /practice records for "Blink/],
+    [(p) => { p.practiceByLesson[blink.id] = { misses: { '<b>': 1 }, hints: 0 }; }, /practice records/],
     [(p) => { p.canvasByLesson[blink.id] = {}; }, /wires for "Blink/],
     [(p) => { p.canvasByLesson[blink.id].wires.push(['uno:8']); }, /wires/],
     [(p) => { p.canvasByLesson[blink.id].wires.push(['nope:1', 'uno:8', 'red', []]); }, /wires/],

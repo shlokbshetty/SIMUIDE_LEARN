@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import '../../public/curriculum/preview/learn-ai-circuit.js';
-import { createLocalTutor } from '../../public/src/sim/interfaces.mjs';
+import './learn-ai-circuit.js';
+import { createLocalTutor } from './client.mjs';
 
 const { normalizeLearnPin, applyLearnCircuitPatch } = globalThis.LearnAiCircuit;
 

@@ -485,6 +485,13 @@
     .hint-stack { display: flex; flex-direction: column; gap: 8px; }
     .hint-item { padding: 12px; border-radius: var(--radius-md); background: var(--bg); border: 1px solid var(--border); font-size: var(--fs-sm); color: var(--ink-2); }
 
+    .next-up { display: flex; flex-direction: column; gap: 8px; padding: 12px; font-size: var(--fs-sm); color: var(--ink-2); }
+    .next-up[hidden] { display: none; }
+    .next-up strong { color: var(--ink); }
+    .next-up-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .mastery-bar { flex: 1; height: 6px; border-radius: 99px; background: var(--border); overflow: hidden; }
+    .mastery-bar > span { display: block; height: 100%; background: var(--accent); }
+
     /* AI TUTOR DOCK */
     .tutor-dock {
       flex-shrink: 0;
@@ -1442,13 +1449,14 @@
           <p class="question-text" id="questionPrompt"></p>
           <div class="stepper" id="stepper" aria-label="7-Step Lesson Loop"></div>
           <div class="panel-card step-detail" id="stepDetail"></div>
+          <div class="panel-card next-up" id="nextUp" aria-live="polite" hidden></div>
 
           <div class="terminal-section" id="terminalList" aria-label="Component terminals and polarity"></div>
 
           <div class="hints-box">
             <div class="hints-header">
               <div class="section-label" style="margin:0;">Hints</div>
-              <button class="btn" id="revealHintBtn" type="button">Next hint (0/4)</button>
+              <button class="btn" id="revealHintBtn" type="button">Get a hint</button>
             </div>
             <div class="hint-stack" id="hintStack"></div>
           </div>
@@ -1682,11 +1690,14 @@
   <script src="./pico.js"></script>
   <script src="./pico-thought.js"></script>
   <script src="./pico-coach.js"></script>
-  <script src="./tutor.js"></script>
-  <script src="./voice-tutor.js"></script>
-  <script src="./learn-ai-circuit.js"></script>
+  <script src="/agent/learn/tutor.js"></script>
+  <script src="/agent/learn/voice-tutor.js"></script>
+  <script src="/agent/learn/learn-ai-circuit.js"></script>
   <script type="module">
     import { SimuEngine } from "./lab-engine.mjs";
+    import { createLocalTutor } from "/agent/learn/client.mjs";
+    import { findProblem, LEVEL_NAMES, nextHint } from "/agent/learn/hints.mjs";
+    import { masteryOf, practiceOf, recommend, recordHint, recordMiss } from "/agent/learn/mastery.mjs";
 
     (function () {
       const data = window.SIMUIDE_CURRICULUM;
@@ -1762,7 +1773,7 @@
 
       const compiler = SimuEngine.createCompiler();
       const simulator = SimuEngine.createSimulator("/src/sim/sim-worker.mjs");
-      const tutor = SimuEngine.createTutor();
+      const tutor = createLocalTutor();
       let store = SimuEngine.loadProgressStore();
 
       const state = {
@@ -1791,7 +1802,9 @@
         panX: 0,
         panY: 0,
         manualZoom: 1,
-        hintsShown: 0,
+        hints: [],
+        // Problem → highest hint level given for it in this visit.
+        hintLevels: {},
         faultPlanted: false,
         /** The learner's own work while the fault is on the canvas. */
         beforeFault: null,
@@ -1865,6 +1878,7 @@
         stepper: document.getElementById("stepper"),
         stepDetail: document.getElementById("stepDetail"),
         terminalList: document.getElementById("terminalList"),
+        nextUp: document.getElementById("nextUp"),
         revealHintBtn: document.getElementById("revealHintBtn"),
         hintStack: document.getElementById("hintStack"),
         tutorMessages: document.getElementById("tutorMessages"),
@@ -2283,6 +2297,7 @@
 
         el.courseMapBody.innerHTML = "";
         const currentId = currentLesson().id;
+        const upNext = recommendation();
         for (let m = 0; m <= 9; m++) {
           const mLessons = data.lessons.filter((l) => l.module === m && activeFilter.test(m, l));
           if (mLessons.length === 0) continue;
@@ -2322,7 +2337,9 @@
             const boardLabel = lesson.board === "wokwi-esp32-devkit-v1" ? "ESP32" : "Uno";
             const estMin = lesson.estimatedMinutes ? `${lesson.estimatedMinutes}m` : "15m";
             const isCurrent = lesson.id === currentId;
-            const statusLabel = status === "done" ? "Done" : status === "open" ? "Open" : "Locked";
+            const isNext = lesson.id === upNext.lessonId && !isCurrent;
+            const statusLabel = isNext ? (upNext.kind === "review" ? "Practise" : "Up next") : status === "done" ? "Done" : status === "open" ? "Open" : "Locked";
+            const mastery = masteryOf(store, lesson.id);
             const statusClass = status === "done" ? "is-done" : status === "open" ? "is-open" : "";
             const dots = Array.from({ length: 7 }, (_, i) => `<span class="lab-step-dot ${i < stepsDone ? "is-filled" : ""}"></span>`).join("");
 
@@ -2340,7 +2357,7 @@
                 <div class="lab-card-title">${escapeHtml(lesson.title)}</div>
                 <div class="lab-card-goal">${escapeHtml(lesson.goal || "")}</div>
                 <div class="lab-card-foot">
-                  <span>${estMin} · ${boardLabel}</span>
+                  <span>${estMin} · ${boardLabel}${mastery === null ? "" : ` · ${mastery}% mastery`}</span>
                   <span class="lab-step-dots" title="${stepsDone}/7 steps completed">${dots}</span>
                 </div>
               </div>
@@ -2517,7 +2534,9 @@
         state.panX = 0;
         state.panY = 0;
         state.manualZoom = 1;
-        state.hintsShown = 0;
+        state.hints = [];
+        state.hintLevels = {};
+        state.timingChecked = false;
         state.faultPlanted = false;
         state.codeStale = false;
         state.diagnostics = [];
@@ -2649,15 +2668,19 @@
           b.textContent = isDone ? "✓" : String(i + 1);
           if (state.activeStep === s.key) b.append(" " + s.label.split(". ")[1]);
           b.addEventListener("click", () => {
-            const leftFault = s.key !== "fixFault" && leaveFault();
-            state.activeStep = s.key;
-            if (s.key === "fixFault" && !state.faultPlanted) loadFaultIntoCanvas();
-            if (leftFault) { renderCanvas(); renderCodeWindow(lesson); }
-            renderStepperAndBody();
+            openStep(s.key);
             el.stepper.querySelector(".is-active")?.focus({ preventScroll: true });
           });
           el.stepper.appendChild(b);
         });
+      }
+
+      function openStep(key) {
+        const leftFault = key !== "fixFault" && leaveFault();
+        state.activeStep = key;
+        if (key === "fixFault" && !state.faultPlanted) loadFaultIntoCanvas();
+        if (leftFault) { renderCanvas(); renderCodeWindow(currentLesson()); }
+        renderStepperAndBody();
       }
 
       function renderStepDetail(lesson) {
@@ -2769,7 +2792,7 @@
               markStepDone("theory");
               addTutorMessage("tutor", `Correct: ${lesson.checkQuestion.explanation}`, "pass");
             } else {
-              const hint = lesson.leftPane.hints?.[0] || "Review the core concept, then try again.";
+              const { hint } = noteMiss("theory");
               addTutorMessage("tutor", hint, "fail");
               if (state.tutorial.active) coach.tell(hint, "think");
               renderStepDetail(lesson);
@@ -2799,6 +2822,7 @@
             markStepDone("calculate");
             addTutorMessage("tutor", response, "pass");
           } else {
+            noteMiss("calculation");
             addTutorMessage("tutor", response, "fail");
             renderStepDetail(lesson);
           }
@@ -2834,9 +2858,106 @@
         const lesson = currentLesson();
         renderLeftHeaderAndStepper(lesson);
         renderStepDetail(lesson);
-        el.revealHintBtn.disabled = state.hintsShown >= 4 || state.activeStep === "challenge";
+        renderNextUp(lesson);
+        el.revealHintBtn.disabled = state.activeStep === "challenge";
         el.startTutorialBtn.disabled = state.activeStep === "challenge";
         el.startTutorialBtn.textContent = state.tutorial.active ? "Pause guide" : state.tutorial.hasStarted ? "Resume guide" : "Guided tutorial";
+      }
+
+      const lessonStatus = (l) => SimuEngine.getLessonStatus(l, data.lessons, store);
+      const recommendation = () => recommend({ lessons: data.lessons, store, currentId: currentLesson().id, getStatus: lessonStatus });
+
+      // How the student is doing, and what would help most now.
+      function renderNextUp(lesson) {
+        const score = masteryOf(store, lesson.id);
+        el.nextUp.hidden = score === null;
+        if (score === null) return;
+        const next = recommendation();
+        const here = next.lessonId === lesson.id && next.step === state.activeStep;
+        el.nextUp.innerHTML = `
+          <div class="next-up-row">
+            <span>Mastery ${score}%</span>
+            <span class="mastery-bar" aria-hidden="true"><span style="width:${score}%"></span></span>
+          </div>
+          <div class="next-up-row">
+            <span><strong>${escapeHtml(next.title)}</strong><br>${escapeHtml(next.reason)}</span>
+            ${next.lessonId && !here ? `<button class="btn btn-sm" type="button">Go</button>` : ""}
+          </div>`;
+        el.nextUp.querySelector("button")?.addEventListener("click", () => {
+          if (next.lessonId !== lesson.id) loadLesson(data.lessons.findIndex((l) => l.id === next.lessonId));
+          if (next.step) openStep(next.step);
+        });
+      }
+
+      // What the student is stuck on right now, or null while hints are locked.
+      function currentProblem(step = state.activeStep) {
+        const lesson = currentLesson();
+        const { parts, wires } = getCurrentPartsAndWires(lesson);
+        return findProblem({
+          lesson,
+          step,
+          wiring: SimuEngine.checkCircuitNetlist({ parts, wires, assumeSwitchesClosed: true, expectedPins: lesson.checkerRules?.expectedPinStates || null }),
+          diagnostics: state.diagnostics,
+          quizChoice: state.checkChoice,
+          calcResult: state.calcResult,
+          ran: state.timingChecked,
+          passed: state.completedSteps.has("build")
+        });
+      }
+
+      // Count a slip and return the question that goes with it.
+      function noteMiss(skill, step = state.activeStep) {
+        const lesson = currentLesson();
+        const misses = recordMiss(store, lesson.id, skill);
+        SimuEngine.saveProgressStore(store);
+        renderNextUp(lesson);
+        const problem = currentProblem(step);
+        if (!problem) return { hint: "" };
+        const hint = nextHint(problem, { misses, step });
+        // Asking for a hint now goes on from here.
+        state.hintLevels[problem.key] = Math.max(state.hintLevels[problem.key] || 0, hint.level);
+        return { hint: hint.text };
+      }
+
+      /** Run can be clicked from any step, but what it finds is about the build. */
+      const runStep = () => (["fixFault", "challenge"].includes(state.activeStep) ? state.activeStep : "build");
+
+      let hintInFlight = false;
+      /** Give the next hint for whatever is wrong now. Pico words it when Gemini is connected. */
+      async function giveHint() {
+        if (hintInFlight) return null;
+        const lesson = currentLesson();
+        const problem = currentProblem();
+        if (!problem) return { text: "Hints are off during the challenge. You have everything you need for it." };
+        const hint = nextHint(problem, {
+          given: state.hintLevels[problem.key] || 0,
+          misses: practiceOf(store, lesson.id).misses[problem.skill] || 0,
+          step: state.activeStep
+        });
+        const seen = state.hints.find((h) => h.key === hint.key && h.level === hint.level);
+        if (seen) return { ...seen, repeated: true };
+
+        hintInFlight = true;
+        el.revealHintBtn.disabled = true;
+        try {
+          if (tutor.connected) {
+            const reply = await tutor.explainAsync({
+              ...tutorPayload("Give me a hint."),
+              hint: { level: hint.level, about: `${hint.about}. A hint at this level could be: ${hint.text}` }
+            });
+            if (lesson !== currentLesson()) return null;
+            if (reply.source === "gemini") hint.text = reply.text;
+          }
+          state.hintLevels[hint.key] = hint.level;
+          state.hints.push(hint);
+          recordHint(store, lesson.id);
+          SimuEngine.saveProgressStore(store);
+          renderNextUp(lesson);
+          return hint;
+        } finally {
+          hintInFlight = false;
+          renderTerminalsAndHints(currentLesson());
+        }
       }
 
       function renderTerminalsAndHints(lesson) {
@@ -2856,13 +2977,13 @@
           el.terminalList.appendChild(div);
         });
 
-        el.revealHintBtn.textContent = state.hintsShown >= 4 ? "All hints shown (4/4)" : `Next hint (${state.hintsShown}/4)`;
-        el.revealHintBtn.disabled = state.hintsShown >= 4 || state.activeStep === "challenge";
-        el.hintStack.innerHTML = "";
-        for (let i = 0; i < state.hintsShown; i++) {
+        el.revealHintBtn.textContent = state.hints.length ? "Next hint" : "Get a hint";
+        el.revealHintBtn.disabled = hintInFlight || state.activeStep === "challenge";
+        el.hintStack.innerHTML = state.hints.length ? "" : `<div class="hint-item">Stuck? Hints start with a question about what is wrong right now, and get more direct if you need them to.</div>`;
+        for (const hint of state.hints) {
           const h = document.createElement("div");
           h.className = "hint-item";
-          h.innerHTML = `<strong>Level ${i + 1}:</strong> ${escapeHtml(lesson.leftPane.hints[i])}`;
+          h.innerHTML = `<strong>${LEVEL_NAMES[hint.level]}:</strong> ${formatInlineCode(hint.text)}`;
           el.hintStack.appendChild(h);
         }
       }
@@ -4175,6 +4296,12 @@
           const lesson = currentLesson();
           if (lesson.id === "m1-l1-blink-external-led") {
             const buildSt = state.blinkMonitor.observe(state.pinStates, state.simMs);
+            if (state.activeStep === "build" && !state.timingChecked && state.simMs > TIMING_WAIT_MS) {
+              state.timingChecked = true;
+              if (!buildSt.passed && !state.completedSteps.has("build")) {
+                addTutorMessage("tutor", `It runs, but the timing isn't what the lesson asks for yet. ${noteMiss("behaviour").hint}`, "fail");
+              }
+            }
             if (buildSt.passed && !state.completedSteps.has("build")) {
               markStepDone("build");
               addTutorMessage("tutor", `Behaviour passed! D8 blinked ${buildSt.requiredCycles} cycles at ~1000 ms ON/OFF in simulated avr8js.`, "pass");
@@ -4250,6 +4377,8 @@
       });
 
       let runInFlight = false;
+      // Long enough for three full blinks at the lesson's speed.
+      const TIMING_WAIT_MS = 9000;
 
       async function runFullVerifyAndExecute() {
         if (runInFlight) return;
@@ -4270,7 +4399,9 @@
             setExecState("Wiring error", "is-error");
             renderDiagnostics([], "");
             const d = net.diagnostics[0];
-            addTutorMessage("tutor", `Wiring error [${d.code}]: ${d.message} ${d.fix}`, "fail");
+            const { hint } = noteMiss(`wiring:${d.code}`, runStep());
+            // Finding the fault is the exercise in that step, so don't name it.
+            addTutorMessage("tutor", state.activeStep === "fixFault" ? `Not fixed yet. ${hint}` : `Wiring problem: ${d.message} ${hint}`, "fail");
             if (net.stopRun) stopSimulation();
             applySolvedVisuals();
             return;
@@ -4342,6 +4473,7 @@
           if (!compileRes.ok || !compileRes.hex) {
             setExecState("Compile error", "is-error");
             renderDiagnostics(compileRes.diagnostics, compileRes.installCommand || "");
+            if (!compileRes.installCommand) noteMiss("compile", runStep());
             el.serialFooter.textContent = `[Compile error]\n${compileRes.rawOutput || compileRes.diagnostics?.[0]?.message || ""}`;
             addTutorMessage("tutor", `Compile failed on line ${compileRes.diagnostics?.[0]?.line || 1}: ${compileRes.diagnostics?.[0]?.plainExplanation || "Check error list in Code window."}`, "fail");
             setRightMode("code");
@@ -4350,6 +4482,7 @@
 
           state.serialLog = "";
           el.serialFooter.textContent = "Compiled OK. Running firmware in avr8js Web Worker...\n";
+          state.timingChecked = false;
           state.blinkMonitor.reset();
           state.challengeMonitor.reset();
           state.trafficMonitor.reset();
@@ -4686,8 +4819,9 @@
         simulator.writeSerial(txt + "\n");
       });
 
-      el.revealHintBtn.addEventListener("click", () => {
-        if (state.hintsShown < 4) { state.hintsShown += 1; renderTerminalsAndHints(currentLesson()); }
+      el.revealHintBtn.addEventListener("click", async () => {
+        const hint = await giveHint();
+        if (hint?.repeated) addTutorMessage("tutor", "That is every hint I have for this one. Try the change, then run it again.");
       });
 
       el.explainMeBtn.addEventListener("click", () => {
@@ -4698,7 +4832,6 @@
           lesson,
           question: "How am I doing on this circuit?",
           checkerResult: net,
-          hintLevel: state.hintsShown,
           wires,
           wiringSteps: getWiringSteps(lesson)
         });
@@ -4767,39 +4900,74 @@
         else thought.removeAttribute("phase");
       }
 
+      function tutorPayload(question) {
+        const lesson = currentLesson();
+        const { parts, wires } = getCurrentPartsAndWires(lesson);
+        return {
+          lesson,
+          question,
+          language: state.activeLang,
+          checkerResult: SimuEngine.checkCircuitNetlist({ parts, wires, assumeSwitchesClosed: true }),
+          compilerDiagnostics: state.diagnostics,
+          code: el.codeEditor.value,
+          stepIndex: STEP_DEFS.findIndex((s) => s.key === state.activeStep),
+          wires,
+          parts,
+          wiringSteps: getWiringSteps(lesson),
+          guiding: state.tutorial.active,
+          faultPlanted: state.faultPlanted
+        };
+      }
+
+      // "Give me a hint", "I'm stuck", but not a longer question that happens to say so.
+      const asksForHint = (q) => /\b(hints?|clue|stuck)\b/i.test(q) && q.trim().split(/\s+/).length <= 8;
+
+      /** Shows a reply while Pico is still writing it. The finished message replaces it. */
+      function liveMessage() {
+        let message = null;
+        return {
+          update(text) {
+            if (!message) state.messages.push(message = { role: "tutor", text, tone: "" });
+            message.text = text;
+            renderMessages();
+          },
+          remove() {
+            if (message) state.messages.splice(state.messages.indexOf(message), 1);
+          }
+        };
+      }
+
       async function handleTutorQuestion(q, opts = {}) {
         const { fromVoice = false, history = null } = opts;
         const lesson = currentLesson();
         const priorHistory = history ?? (globalThis.PicoVoiceSession ? PicoVoiceSession.normalizeHistory(state.messages) : []);
         addTutorMessage("user", q);
-        const { parts, wires } = getCurrentPartsAndWires(lesson);
-        const net = SimuEngine.checkCircuitNetlist({ parts, wires, assumeSwitchesClosed: true });
+        const payload = tutorPayload(q);
+        const { parts, wires } = payload;
         const language = state.activeLang;
         const original = el.codeEditor.value;
         const request = { started: performance.now(), parts: parts.length, wires: wires.length, fromVoice };
         pendingQuestions.add(request);
         showRequest(request, "waiting");
         requestAnimationFrame(() => { el.tutorMessages.scrollTop = el.tutorMessages.scrollHeight; });
+        if (asksForHint(q)) {
+          const wasConnected = tutor.connected;
+          const hint = await giveHint();
+          if (!pendingQuestions.has(request)) return null;
+          finishRequest(request, hint ? (wasConnected ? "answered" : "local") : null);
+          if (!hint || lesson !== currentLesson()) return null;
+          addTutorMessage("tutor", hint.text);
+          return { text: hint.text, action: "hint" };
+        }
+        const live = liveMessage();
         let reply;
         try {
-          reply = await tutor.explainAsync({
-            lesson,
-            question: q,
-            language: state.activeLang,
-            checkerResult: net,
-            compilerDiagnostics: state.diagnostics,
-            code: el.codeEditor.value,
-            hintLevel: state.hintsShown,
-            stepIndex: STEP_DEFS.findIndex((s) => s.key === state.activeStep),
-            wires,
-            parts,
-            wiringSteps: getWiringSteps(lesson),
-            guiding: state.tutorial.active,
-            faultPlanted: state.faultPlanted,
-            history: priorHistory,
-            voiceMode: Boolean(fromVoice)
+          reply = await tutor.explainAsync({ ...payload, history: priorHistory, voiceMode: Boolean(fromVoice) }, {
+            onText: (text) => { if (pendingQuestions.has(request) && lesson === currentLesson()) live.update(text); }
           });
+          live.remove();
         } catch {
+          live.remove();
           if (!pendingQuestions.has(request)) return null;
           finishRequest(request, "error");
           const text = "I couldn't finish that request. Please try again.";
@@ -4868,10 +5036,6 @@
           setRightMode("code");
         } else if (reply.action === "stop" && state.tutorial.active) {
           stopTutorial(true);
-        } else if (reply.action === "hint" && state.hintsShown < 4) {
-          state.hintsShown += 1;
-          renderTerminalsAndHints(lesson);
-          showSection("hints");
         }
         addTutorMessage("tutor", reply.text, (reply.action === "write_code" || reply.action === "write_and_run") ? "pass" : "");
         if (!fromVoice && state.tutorial.active && reply.action !== "guide" && state.rightMode === "canvas") {

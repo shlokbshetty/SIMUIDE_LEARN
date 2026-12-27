@@ -3,7 +3,7 @@ import { solveCircuitState, probeVoltageDifference } from "../../src/sim/circuit
 import { evaluateStaticDcBehaviour, evaluateEsp32StaticLab } from "../../src/sim/behaviour-grader.mjs";
 import { Esp32PreviewRunner } from "../../src/sim/esp32-preview-runner.mjs";
 import { PushbuttonModel, PotentiometerModel, LdrSensorModel, PirModel, GasSensorModel } from "../../src/sim/part-models.mjs";
-import { createHttpCompiler, createWorkerSimulator, createLocalTutor } from "../../src/sim/interfaces.mjs";
+import { createHttpCompiler, createWorkerSimulator } from "../../src/sim/interfaces.mjs";
 import * as progress from "./progress.mjs";
 
 export * from "./progress.mjs";
@@ -287,7 +287,6 @@ export async function pushProgressToServer(token, progress, fetchFn = fetch) {
 export const SimuEngine = {
   createCompiler: createHttpCompiler,
   createSimulator: createWorkerSimulator,
-  createTutor: createLocalTutor,
   PushbuttonModel,
   PotentiometerModel,
   LdrSensorModel,

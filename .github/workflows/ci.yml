@@ -39,6 +39,9 @@ jobs:
       - name: Curriculum and tooling tests
         run: node --test --test-concurrency=1 curriculum/scripts/*.test.mjs scripts/*.test.mjs
 
+      - name: Tutor server and Learn tests
+        run: node --test agent/*/*.test.mjs
+
       - name: Validate lessons
         run: npm run validate:lessons
 

@@ -12,13 +12,20 @@ learnhardware/
 │   └── assets/
 │       └── system-architecture.jpeg
 ├── examples/                      # Sample exported circuit payloads
+├── agent/                         # Pico, the AI tutor, and its tools (see agent/README.md)
+│   ├── core/                      # Reply format and streaming, shared by server and browser
+│   ├── server/                    # /api/tutor and /api/tutor/speech: prompt, Gemini calls, debug trace
+│   ├── toolkit/                   # Tools: check wiring, measure, explain, build, simulate; circuit validator
+│   ├── sandbox/                   # Sandbox chat panel, agent loop, Fix with Pico, voice, transcript
+│   ├── learn/                     # Learn hints, mastery, chat and voice
+│   └── evals/                     # Golden cases and the Gemini eval runner
 ├── curriculum/                    # 30 structured lessons (M0–M9), schema, scripts & tests
 │   ├── lessons/                   # index.json + m0-l1..m9-l3 lesson JSONs
 │   ├── schema/                    # lesson.schema.json
-│   └── scripts/                   # validate-lessons, build-preview-data, tutor/voice/wiring/progress tests
+│   └── scripts/                   # validate-lessons, build-preview-data, wiring, lab and progress tests
 ├── public/                        # Static SimuIDE Learn dashboard & lesson simulator
 │   ├── learn.html                 # SimuIDE Learn landing page
-│   ├── curriculum/preview/        # Interactive lab (index.html, progress, certificate, pico-coach, tutor, voice-tutor, styles, assets, vendor)
+│   ├── curriculum/preview/        # Interactive lab (index.html, progress, certificate, pico-coach, styles, assets, vendor)
 │   └── src/sim/                   # Headless Learn simulator/grader/checker & phase1–5 tests
 ├── server/                        # Node.js / Express backend (port 3000)
 │   ├── index.js                   # Entry point (.env, optional MongoDB, listen)
@@ -33,15 +40,13 @@ learnhardware/
 │   │   └── learn.js               # /api/learn/health, /api/compile, /api/tutor, /api/tutor/speech
 │   ├── services/
 │   │   ├── arduinoCli.js          # Multi-file arduino-cli runner (FIFO queue & timeout)
-│   │   ├── compiler-server.mjs    # Hardened arduino-cli runner + Gemini AI tutor (/api/tutor)
-│   │   ├── pico-speech.mjs        # Gemini TTS (/api/tutor/speech) with PCM-to-WAV wrapping
+│   │   ├── compiler-server.mjs    # Hardened arduino-cli runner for Learn (/api/compile)
 │   │   └── sketchValidation.js    # File name, size, FQBN, and single-.ino validation
 │   └── test/                      # node:test suite (app.test.js, sketchValidation.test.js)
 ├── src/                           # React 18 + TypeScript Sandbox (feature-based layout)
 │   ├── main.tsx                   # Entry point (@wokwi/elements)
 │   ├── App.tsx                    # Root dual-view shell (Circuit / Code) + Pico AI panel
 │   ├── features/
-│   │   ├── ai-tutor/              # AIPanel, aiCircuit (build/edit validator & tests)
 │   │   ├── canvas/                # CircuitCanvas, ComponentPanel, PartView, Breadboard, pins, partIo, partVisuals, wireRouting, wireColors, WireLayer, WireBar, useBendDrag, projectRoute, SimOverlay, useSimBinding, PartInspector, partProperties
 │   │   ├── editor/                # Editor, CodeEditor (Monaco), Sidebar (Explorer), BottomPanel, ArduinoToolbar, monaco, arduinoApi, completions, formatCode, formatEvent, types
 │   │   └── workspace/             # MenuBar, MainToolbar, StatusBar, HelpDialogs, LoadDialog

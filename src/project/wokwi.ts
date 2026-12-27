@@ -3,7 +3,7 @@
  * (https://docs.wokwi.com/diagram-format). Our parts use Wokwi's elements, so
  * most names are the same on both sides; the tables below hold the exceptions.
  */
-import { normalizePinName } from '../features/ai-tutor/aiCircuit';
+import { normalizePinName } from '../../agent/toolkit/circuit';
 import { drawnSize, partSize, WOKWI_MAP } from '../features/canvas/partVisuals';
 import { ensureTypePins, pinPosition, rotateLocalPoint, wireColorFor } from '../features/canvas/pins';
 import { projectRoute } from '../features/canvas/projectRoute';

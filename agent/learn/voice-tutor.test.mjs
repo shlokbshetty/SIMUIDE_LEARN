@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import '../../public/curriculum/preview/voice-tutor.js';
-import { requestGeminiTutor } from '../../server/services/compiler-server.mjs';
+import './voice-tutor.js';
+import { requestTutor } from '../server/tutor.mjs';
 
 const { createVoiceSession, formatSpokenReply, isStopCommand, normalizeHistory } = globalThis.PicoVoiceSession;
 
@@ -180,11 +180,11 @@ test('interrupt (barge-in), pause, mute, stop phrase, and missing browser suppor
   assert.ok(errors.some((e) => /unavailable/i.test(e)));
 });
 
-test('requestGeminiTutor returns honest 503 when key is unset even in voiceMode', async () => {
+test('requestTutor returns honest 503 when key is unset even in voiceMode', async () => {
   const prev = process.env.GEMINI_API_KEY;
   delete process.env.GEMINI_API_KEY;
   try {
-    const res = await requestGeminiTutor({
+    const res = await requestTutor({
       question: 'Why a resistor?',
       voiceMode: true,
       history: [{ role: 'user', text: 'Hi' }, { role: 'model', text: 'Hello!' }],
@@ -196,12 +196,12 @@ test('requestGeminiTutor returns honest 503 when key is unset even in voiceMode'
   }
 });
 
-test('requestGeminiTutor returns validated build_and_run circuit + code and forwards history/voiceMode', async () => {
+test('requestTutor returns validated build_and_run circuit + code and forwards history/voiceMode', async () => {
   const prev = process.env.GEMINI_API_KEY;
   process.env.GEMINI_API_KEY = 'test-key';
   try {
     let capturedBody = null;
-    const res = await requestGeminiTutor(
+    const res = await requestTutor(
       {
         question: 'Build and run a blink circuit',
         lessonId: 'sandbox',
@@ -209,7 +209,7 @@ test('requestGeminiTutor returns validated build_and_run circuit + code and forw
         supportedParts: [{ type: 'arduino-uno', pins: ['13', 'GND.1'] }, { type: 'led', pins: ['A', 'C'] }],
         history: [{ role: 'user', text: 'Hi' }, { role: 'model', text: 'Ready!' }],
       },
-      async (_url, opts) => {
+      { fetchFn: async (_url, opts) => {
         capturedBody = JSON.parse(opts.body);
         return {
           ok: true,
@@ -228,7 +228,7 @@ test('requestGeminiTutor returns validated build_and_run circuit + code and forw
             }],
           }),
         };
-      }
+      } }
     );
     assert.equal(res.status, 200);
     assert.equal(res.payload.ok, true);

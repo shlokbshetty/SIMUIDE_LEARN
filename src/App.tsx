@@ -6,7 +6,7 @@ import { MenuBar } from './features/workspace/MenuBar';
 import { MainToolbar } from './features/workspace/MainToolbar';
 import { ComponentPanel } from './features/canvas/ComponentPanel';
 import { CircuitCanvas } from './features/canvas/CircuitCanvas';
-import { AIPanel } from './features/ai-tutor/AIPanel';
+import { AIPanel } from '../agent/sandbox/AIPanel';
 import { AboutDialog, ExamplesDialog } from './features/workspace/HelpDialogs';
 import { SharedProjectDialog, ShareLinkDialog } from './features/workspace/ShareDialogs';
 import { holdSharedData, readSharedData, sharedData, takeSharedData } from './project/shareLink';
@@ -55,6 +55,7 @@ export default function App() {
   const [statusMessage, setStatusMessage] = useState(restored?.warnings.join(' · ') || 'Ready');
   const [coordinates, setCoordinates] = useState({ x: 0, y: 0 });
   const [aiPanelCollapsed, setAiPanelCollapsed] = useState(true);
+  const [fixRequests, setFixRequests] = useState(0);
   const [showGrid, setShowGrid] = useState(true);
   const [snapToGrid, setSnapToGrid] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(true);
@@ -353,6 +354,7 @@ export default function App() {
       onTabChange={(tab) => { setBottomTab(tab); setBottomVisible(true); }}
       darkMode={darkMode}
       circuitProblems={circuitProblems}
+      onFixBuild={() => { setAiPanelCollapsed(false); setFixRequests((n) => n + 1); }}
     />
   );
 
@@ -587,6 +589,7 @@ export default function App() {
           onShowSketch={id => { openFile(id); setActiveView('code-editor'); }}
           collapsed={aiPanelCollapsed}
           onToggleCollapse={() => setAiPanelCollapsed(c => !c)}
+          fixRequests={fixRequests}
           darkMode={darkMode}
         />
       </main>

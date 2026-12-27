@@ -8,7 +8,7 @@ export const STEP_KEYS = ["theory", "calculate", "build", "measure", "explain", 
 
 const FIRST_LESSON = "m1-l1-blink-external-led";
 /** The parts of the progress that are maps by lesson (or by lesson and language). */
-const MAPS = ["stepDoneByLesson", "completedAtByLesson", "canvasByLesson", "codeByKey", "calcByLesson", "measureByLesson", "explainByLesson"];
+const MAPS = ["stepDoneByLesson", "completedAtByLesson", "canvasByLesson", "codeByKey", "calcByLesson", "measureByLesson", "explainByLesson", "practiceByLesson"];
 
 const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const union = (a, b) => [...new Set([...a, ...b])];
@@ -49,6 +49,13 @@ export function markLessonComplete(store, lessonId, now = new Date()) {
   store.completedAtByLesson[lessonId] ??= now.toISOString();
 }
 
+/** One lesson's slips and hints from two devices. Counts only grow, so the larger one is the later one. */
+function mergePractice(a, b) {
+  const misses = { ...b?.misses };
+  for (const [skill, n] of Object.entries(a?.misses || {})) misses[skill] = Math.max(n, misses[skill] || 0);
+  return { misses, hints: Math.max(a?.hints || 0, b?.hints || 0) };
+}
+
 /** Both copies combined. Nothing finished in either is lost; `local` wins where they differ. */
 export function mergeLearnProgress(local = {}, remote = {}) {
   const a = normalizeProgress(local);
@@ -63,6 +70,9 @@ export function mergeLearnProgress(local = {}, remote = {}) {
   }
   for (const [id, canvas] of Object.entries(b.canvasByLesson)) {
     if (String(canvas?.savedAt || "") > String(a.canvasByLesson[id]?.savedAt || "")) merged.canvasByLesson[id] = canvas;
+  }
+  for (const [id, practice] of Object.entries(b.practiceByLesson)) {
+    merged.practiceByLesson[id] = mergePractice(a.practiceByLesson[id], practice);
   }
   if (!local?.lastLessonId) merged.lastLessonId = b.lastLessonId;
   return merged;
@@ -209,6 +219,7 @@ export function readBackup(text, lessons) {
   };
   const string = (value) => (typeof value === "string" ? value : undefined);
   const answer = (value) => (Number.isFinite(value) ? value : string(value));
+  const isCount = (n) => Number.isInteger(n) && n >= 0;
 
   copy("stepDoneByLesson", "finished steps", (steps) => (
     Array.isArray(steps) && steps.every((s) => STEP_KEYS.includes(s)) ? union(steps, []) : undefined));
@@ -217,6 +228,12 @@ export function readBackup(text, lessons) {
   copy("calcByLesson", "calculations", answer);
   copy("measureByLesson", "measurements", answer);
   copy("explainByLesson", "explanations", string);
+  // What went wrong and how many hints it took; see agent/learn/mastery.mjs.
+  copy("practiceByLesson", "practice records", (practice) => {
+    if (!isMap(practice) || !isMap(practice.misses) || !isCount(practice.hints)) return undefined;
+    const valid = Object.entries(practice.misses).every(([skill, n]) => /^[a-z]+(?::[A-Z0-9_]+)?$/.test(skill) && isCount(n));
+    return valid ? { misses: { ...practice.misses }, hints: practice.hints } : undefined;
+  });
   copy("canvasByLesson", "wires", (canvas, lesson) => {
     if (!isMap(canvas) || !Array.isArray(canvas.wires)) return undefined;
     const cleaned = cleanCanvas(canvas, lesson);

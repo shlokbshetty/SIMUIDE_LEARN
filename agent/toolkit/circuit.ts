@@ -1,8 +1,8 @@
-import type { Part, Wire } from '../../project/types';
-import { newId } from '../../project/ids';
-import { nextLabel } from '../../project/labels';
-import { PART_DEFS } from '../../sim/parts';
-import { wireColorFor } from '../canvas/pins';
+import type { Part, Wire } from '@/project/types';
+import { newId } from '@/project/ids';
+import { nextLabel } from '@/project/labels';
+import { PART_DEFS } from '@/sim/parts';
+import { wireColorFor } from '@/features/canvas/pins';
 
 export interface AiPartInput {
   id?: string;
