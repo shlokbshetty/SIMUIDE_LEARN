@@ -2,6 +2,7 @@ import http from "node:http";
 import { sendSpeech, speechEnabled } from "../../agent/server/speech.mjs";
 import { sendTutor } from "../../agent/server/tutor.mjs";
 import { geminiConfigured, geminiModel } from "../../agent/server/gemini.mjs";
+import { llmConfigured, llmModel, llmProvider } from "../../agent/server/tutor.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -420,7 +421,12 @@ export function getCompilerHealthPayload() {
     arduinoCli: cliOk,
     avrCore: coreOk,
     esp32Core: esp32CoreOk,
-    gemini: { configured: geminiConfigured(), model: geminiModel(), speech: speechEnabled() },
+    gemini: {
+      configured: llmConfigured(),
+      provider: llmProvider(),
+      model: llmConfigured() ? llmModel() : geminiModel(),
+      speech: speechEnabled(),
+    },
     installCommand: !cliOk ? getInstallInstructions("arduino-cli") : (!coreOk ? getInstallInstructions("core") : null),
     esp32InstallCommand: !cliOk ? getInstallInstructions("arduino-cli") : (!esp32CoreOk ? getInstallInstructions("core", "", "esp32:esp32:esp32") : null)
   };

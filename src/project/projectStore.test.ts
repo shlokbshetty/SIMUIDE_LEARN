@@ -275,4 +275,36 @@ describe('project store', () => {
     store().toggleSelect('a');
     expect(store().selectedIds).toEqual(['b']);
   });
+
+  it('undoes and redoes an entire batched circuit + code transaction in one step', () => {
+    const originalCode = store().files[0].content;
+    const fileId = store().mainFileId;
+    const pastBefore = store().past.length;
+
+    store().beginBatch();
+    const uno = store().addPart('arduino-uno', 60, 120);
+    const r = store().addPart('resistor', 300, 120);
+    const led = store().addPart('led-green', 460, 120);
+    store().addWire({ partId: uno.id, pin: '12' }, { partId: r.id, pin: '1' }, '#16a34a');
+    store().addWire({ partId: r.id, pin: '2' }, { partId: led.id, pin: 'A' }, '#16a34a');
+    store().setFileContent(fileId, 'void setup(){pinMode(12,OUTPUT);} void loop(){digitalWrite(12,HIGH);}');
+    store().commitBatch();
+
+    expect(store().past.length).toBe(pastBefore + 1);
+    expect(store().parts).toHaveLength(3);
+    expect(store().wires).toHaveLength(2);
+    expect(store().files[0].content).toContain('pinMode(12,OUTPUT)');
+
+    // One Ctrl+Z restores BOTH circuit and sketch
+    expect(store().undo()).toBe(true);
+    expect(store().parts).toHaveLength(0);
+    expect(store().wires).toHaveLength(0);
+    expect(store().files[0].content).toBe(originalCode);
+
+    // One Ctrl+Y re-applies BOTH
+    expect(store().redo()).toBe(true);
+    expect(store().parts).toHaveLength(3);
+    expect(store().wires).toHaveLength(2);
+    expect(store().files[0].content).toContain('pinMode(12,OUTPUT)');
+  });
 });

@@ -2,17 +2,25 @@ import { describe, expect, it, vi } from 'vitest';
 import { checkTutorHealth, DEFAULT_TUTOR_HEALTH, formatTutorFailure, parseHealthPayload } from './aiHealth';
 
 describe('parseHealthPayload', () => {
-  it('reads nested gemini config fields', () => {
-    expect(parseHealthPayload({ ok: true, gemini: { configured: true, model: 'gemini-2.5-pro', speech: true } })).toEqual({
+  it('reads nested gemini and openai config fields', () => {
+    expect(parseHealthPayload({ ok: true, gemini: { configured: true, provider: 'gemini', model: 'gemini-2.5-pro', speech: true } })).toEqual({
       online: true,
+      provider: 'gemini',
       model: 'gemini-2.5-pro',
       speech: true,
+    });
+    expect(parseHealthPayload({ ok: true, gemini: { configured: true, provider: 'openai', model: 'gpt-4.1-mini', speech: false } })).toEqual({
+      online: true,
+      provider: 'openai',
+      model: 'gpt-4.1-mini',
+      speech: false,
     });
   });
 
   it('supports legacy geminiConfigured flag and falls back cleanly on null', () => {
     expect(parseHealthPayload({ geminiConfigured: true })).toEqual({
       online: true,
+      provider: null,
       model: 'gemini-2.5-flash',
       speech: false,
     });
@@ -24,10 +32,11 @@ describe('checkTutorHealth', () => {
   it('returns parsed status on 200 and offline default on network/HTTP error', async () => {
     const okFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ gemini: { configured: true, model: 'gemini-2.5-flash', speech: true } }),
+      json: async () => ({ gemini: { configured: true, provider: 'gemini', model: 'gemini-2.5-flash', speech: true } }),
     });
     expect(await checkTutorHealth(okFetch as unknown as typeof fetch)).toEqual({
       online: true,
+      provider: 'gemini',
       model: 'gemini-2.5-flash',
       speech: true,
     });

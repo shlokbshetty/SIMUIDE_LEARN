@@ -23,8 +23,207 @@ export const TOOLS = Object.freeze([
   { name: "read_serial", args: "{}", use: "Read the latest Serial Monitor output." },
 ]);
 
+/** Full 15-tool native function-calling schema for the Sandbox agent. */
+export const SANDBOX_TOOLS = Object.freeze([
+  {
+    name: "get_circuit",
+    description: "Read the full current circuit: all parts (id, label, type, position, attrs), wires, free Uno digital pins (excluding serial pins 0 and 1), and wiring/rule diagnostics.",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "list_parts",
+    description: "List every supported component type that can be placed in Sandbox, along with its exact pin names and editable attributes.",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "add_component",
+    description: "Add a component to the canvas using the editor store. Automatically chooses a non-overlapping grid-snapped position if x/y are omitted or collide. Every LED requires its own series resistor and free digital pin (never 0 or 1).",
+    parameters: {
+      type: "object",
+      properties: {
+        type: { type: "string", description: "Supported part type, e.g. 'led', 'led-green', 'led-blue', 'led-yellow', 'resistor', 'arduino-uno', 'pushbutton', 'servo'." },
+        label: { type: "string", description: "Optional short label such as 'LED_R' or 'R2'." },
+        x: { type: "number", description: "Optional canvas X coordinate." },
+        y: { type: "number", description: "Optional canvas Y coordinate." },
+        rotation: { type: "number", description: "Rotation in degrees (0, 90, 180, 270)." },
+        attrs: { type: "object", description: "Component attributes, e.g. { value: '220' } for resistor or { color: 'blue' } for LED." },
+      },
+      required: ["type"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "remove_component",
+    description: "Remove a component (and all wires attached to it) by id or label.",
+    parameters: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Part id or label (e.g. 'D2' or 'R3')." },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "move_component",
+    description: "Move a component to new canvas coordinates (and optionally rotate it).",
+    parameters: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Part id or label." },
+        x: { type: "number", description: "New X coordinate." },
+        y: { type: "number", description: "New Y coordinate." },
+        rotation: { type: "number", description: "Optional rotation in degrees." },
+      },
+      required: ["id", "x", "y"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "connect_pins",
+    description: "Connect two component pins with a wire. Uses exact pin names (e.g. Uno '2'..'13', 'GND.1', '5V'; LED 'A', 'C'; Resistor '1', '2'). Avoid pins 0 and 1 (Serial).",
+    parameters: {
+      type: "object",
+      properties: {
+        from_part: { type: "string", description: "Source part id or label." },
+        from_pin: { type: "string", description: "Source pin name." },
+        to_part: { type: "string", description: "Target part id or label." },
+        to_pin: { type: "string", description: "Target pin name." },
+        color: { type: "string", description: "Optional wire color (CSS color name or hex)." },
+      },
+      required: ["from_part", "from_pin", "to_part", "to_pin"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "disconnect_wire",
+    description: "Remove a wire by wire id, or by specifying the two connected endpoints (from_part, from_pin, to_part, to_pin).",
+    parameters: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Wire id." },
+        from_part: { type: "string" },
+        from_pin: { type: "string" },
+        to_part: { type: "string" },
+        to_pin: { type: "string" },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "set_property",
+    description: "Update a component's attributes (e.g. resistor value, LED color, sensor reading), label, or rotation.",
+    parameters: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Part id or label." },
+        attrs: { type: "object", description: "Attributes to merge into the part." },
+        label: { type: "string", description: "New label." },
+        rotation: { type: "number", description: "New rotation in degrees." },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "read_code",
+    description: "Read the current Arduino sketch file (or a specific file by name).",
+    parameters: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: "Optional sketch filename; defaults to the main .ino file." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "write_code",
+    description: "Replace the contents of the main Arduino sketch (or named file) with a complete, compilable sketch.",
+    parameters: {
+      type: "object",
+      properties: {
+        code: { type: "string", description: "Complete compilable source code." },
+        file: { type: "string", description: "Optional sketch filename; defaults to the main .ino file." },
+      },
+      required: ["code"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "verify_build",
+    description: "Run wiring diagnostics, LED/pin rule checks, and compile the current sketch with arduino-cli.",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "run_simulation",
+    description: "Compile if needed, run a headless simulation capturing LED brightness, firing sequence (ledSequence), digital pinStates over time, and Serial output, and optionally start the live canvas simulation.",
+    parameters: {
+      type: "object",
+      properties: {
+        seconds: { type: "number", description: "Simulated seconds to inspect (default 3, max 10)." },
+        start_canvas: { type: "boolean", description: "Whether to also start the live canvas simulation (default true)." },
+        inputs: {
+          type: "array",
+          description: "Optional input events such as button presses.",
+          items: {
+            type: "object",
+            properties: {
+              part: { type: "string" },
+              value: { type: "number" },
+              channel: { type: "string" },
+              at: { type: "number" },
+            },
+          },
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "stop_simulation",
+    description: "Stop the running canvas simulation.",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "read_pin",
+    description: "Measure the voltage (and floating state) of a component pin, optionally relative to a reference pin.",
+    parameters: {
+      type: "object",
+      properties: {
+        part: { type: "string", description: "Part id or label (e.g. 'D1' or 'U1')." },
+        pin: { type: "string", description: "Pin name (e.g. 'A', 'C', '13', '5V')." },
+        reference_part: { type: "string", description: "Optional reference part (defaults to GND)." },
+        reference_pin: { type: "string", description: "Optional reference pin (defaults to GND)." },
+        seconds: { type: "number", description: "Optional sample duration when running headless." },
+      },
+      required: ["part", "pin"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "read_serial",
+    description: "Read the latest Serial Monitor output.",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+  },
+]);
+
+export const MUTATING_TOOLS = new Set([
+  "add_component",
+  "remove_component",
+  "move_component",
+  "connect_pins",
+  "disconnect_wire",
+  "set_property",
+  "write_code",
+]);
+
+export const DESTRUCTIVE_TOOLS = new Set([
+  "remove_component",
+  "disconnect_wire",
+]);
+
 const ACTION_SET = new Set(ACTIONS);
-const TOOL_SET = new Set(TOOLS.map((t) => t.name));
+const TOOL_SET = new Set([...TOOLS.map((t) => t.name), ...SANDBOX_TOOLS.map((t) => t.name)]);
 
 const MAX_CODE_CHARS = 32_000;
 const MAX_TOOL_CALLS = 4;

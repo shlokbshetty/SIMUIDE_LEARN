@@ -7,7 +7,7 @@ import { renderSpeech } from "./speech.mjs";
 import { recentTraces } from "./trace.mjs";
 import { requestTutor, sendTutor } from "./tutor.mjs";
 
-const KEEP = ["GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_TTS_VOICE", "PICO_CLOUD_VOICE", "PICO_DEBUG"];
+const KEEP = ["GEMINI_API_KEY", "GEMINI_MODEL", "OPENAI_API_KEY", "GPT_API_KEY", "OPENAI_MODEL", "GPT_MODEL", "PICO_PROVIDER", "GEMINI_TTS_VOICE", "PICO_CLOUD_VOICE", "PICO_DEBUG"];
 const saved = Object.fromEntries(KEEP.map((k) => [k, process.env[k]]));
 /** What the fake Gemini does with the next request. */
 let gemini;

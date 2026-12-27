@@ -166,7 +166,9 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
           <div className="flex flex-col min-w-0">
             <span className="text-[13px] font-bold tracking-tight" style={{ fontFamily: "'Manrope', 'DM Sans', sans-serif" }}>Pico Sandbox</span>
             <span className={`text-[10px] font-mono truncate ${dm ? 'text-[#94a3b8]' : 'text-[#64748b]'}`}>
-              {health.online ? `Gemini (${health.model})` : 'Local check mode'}
+              {health.online
+                ? `${health.provider === 'openai' ? 'OpenAI' : 'Gemini'} (${health.model})`
+                : 'AI offline (no key)'}
             </span>
           </div>
         </div>
@@ -206,8 +208,8 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
             className={`p-1.5 rounded-md transition-colors ${dm ? 'hover:bg-white/10 text-[#94a3b8] hover:text-white' : 'hover:bg-[#eef0ef] text-[#64748b] hover:text-[#191e25]'}`}
             onClick={() => { void tutor.refreshHealth(); }}
             disabled={checkingHealth}
-            title="Refresh Gemini connection status"
-            aria-label="Refresh Gemini connection status"
+            title="Refresh AI connection status"
+            aria-label="Refresh AI connection status"
           >
             <RefreshCw size={14} className={checkingHealth ? 'animate-spin' : ''} />
           </button>
@@ -309,6 +311,26 @@ export function AIPanel({ onBuild, onRun, onShowCanvas, onShowSketch, collapsed,
                 <Play size={11} />
                 {m.offer.circuit && m.offer.code ? 'Apply circuit & code' : m.offer.circuit ? 'Apply circuit' : 'Apply code to sketch'}
               </button>
+            )}
+            {m.confirmQuestion && (
+              <div className="mt-2 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={working}
+                  onClick={() => { void tutor.confirmAction(m); }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-[#c84b14] text-white hover:bg-[#ae3f0f] disabled:opacity-45"
+                >
+                  <Check size={11} /> Confirm
+                </button>
+                <button
+                  type="button"
+                  disabled={working}
+                  onClick={() => tutor.cancelAction(m)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold border border-current opacity-80 hover:opacity-100 disabled:opacity-45"
+                >
+                  Cancel
+                </button>
+              </div>
             )}
             {m.retry && (
               <button

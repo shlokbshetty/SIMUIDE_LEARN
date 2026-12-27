@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" width="960" height="220" role="img" aria-labelledby="header-title header-desc">
+  <title id="header-title">SimuIDE</title>
+  <desc id="header-desc">Interactive Arduino simulator, 30-lesson curriculum &amp; AI lab tutor.</desc>
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#151921">
+        <animate attributeName="stop-color" values="#151921;#19212c;#151921" dur="10s" repeatCount="indefinite" />
+      </stop>
+      <stop offset="55%" stop-color="#1c222e">
+        <animate attributeName="stop-color" values="#1c222e;#221d1c;#172426;#1c222e" dur="12s" repeatCount="indefinite" />
+      </stop>
+      <stop offset="100%" stop-color="#141820">
+        <animate attributeName="stop-color" values="#141820;#1a2429;#141820" dur="10s" repeatCount="indefinite" />
+      </stop>
+    </linearGradient>
+
+    <radialGradient id="glow-orange" cx="22%" cy="48%" r="45%">
+      <stop offset="0%" stop-color="#f65b17" stop-opacity="0.28">
+        <animate attributeName="stop-opacity" values="0.20;0.34;0.20" dur="7s" repeatCount="indefinite" />
+      </stop>
+      <stop offset="100%" stop-color="#f65b17" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="glow-teal" cx="84%" cy="34%" r="42%">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.20">
+        <animate attributeName="stop-opacity" values="0.14;0.26;0.14" dur="8s" repeatCount="indefinite" />
+      </stop>
+      <stop offset="100%" stop-color="#14645d" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="accent-bar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f65b17" />
+      <stop offset="50%" stop-color="#ff9b68" />
+      <stop offset="100%" stop-color="#2dd4bf" />
+    </linearGradient>
+
+    <linearGradient id="bolt-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ff9b68" />
+      <stop offset="100%" stop-color="#f65b17" />
+    </linearGradient>
+
+    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#4b5563" fill-opacity="0.35" />
+    </pattern>
+
+    <clipPath id="card-clip">
+      <rect x="0" y="0" width="960" height="220" rx="18" />
+    </clipPath>
+  </defs>
+
+  <style>
+    .font-sans {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .font-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    /* IC chip stroke draw-in */
+    .pin-stroke {
+      stroke-dasharray: 28;
+      stroke-dashoffset: 28;
+      animation: drawStroke 0.65s ease-out 0.1s forwards;
+    }
+    .chip-outline {
+      stroke-dasharray: 260;
+      stroke-dashoffset: 260;
+      animation: drawStroke 0.95s ease-out 0.35s forwards;
+    }
+    .chip-fill {
+      opacity: 0;
+      animation: fadeIn 0.55s ease-out 1.05s forwards;
+    }
+    .bolt-outline {
+      stroke-dasharray: 140;
+      stroke-dashoffset: 140;
+      animation: drawStroke 0.7s ease-out 0.75s forwards;
+    }
+    .bolt-fill {
+      opacity: 0;
+      animation: fadeIn 0.45s ease-out 1.25s forwards;
+    }
+    .brand-wordmark {
+      opacity: 0;
+      transform: translateY(10px);
+      animation: fadeSlide 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) 1.35s forwards;
+    }
+    .tagline-text {
+      opacity: 0;
+      transform: translateY(8px);
+      animation: fadeSlide 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 1.75s forwards;
+    }
+    .pill-row {
+      opacity: 0;
+      animation: fadeIn 0.55s ease-out 2.05s forwards;
+    }
+    .trace-flow {
+      stroke-dasharray: 6 10;
+      animation: dashFlow 2.6s linear infinite;
+    }
+
+    @keyframes drawStroke {
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes fadeIn {
+      to { opacity: 1; }
+    }
+    @keyframes fadeSlide {
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -32; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pin-stroke, .chip-outline, .bolt-outline {
+        stroke-dashoffset: 0 !important;
+        animation: none !important;
+      }
+      .chip-fill, .bolt-fill, .brand-wordmark, .tagline-text, .pill-row {
+        opacity: 1 !important;
+        transform: none !important;
+        animation: none !important;
+      }
+      .trace-flow {
+        animation: none !important;
+      }
+    }
+  </style>
+
+  <g clip-path="url(#card-clip)">
+    <!-- Base animated gradient surface -->
+    <rect width="960" height="220" fill="url(#bg-grad)" />
+    <rect width="960" height="220" fill="url(#glow-orange)" />
+    <rect width="960" height="220" fill="url(#glow-teal)" />
+    <rect width="960" height="220" fill="url(#dot-grid)" />
+
+    <!-- Decorative PCB traces on the right -->
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.55">
+      <path d="M 760 58 H 842 L 868 84 H 960" stroke="#2dd4bf" stroke-width="1.5" class="trace-flow" />
+      <path d="M 790 162 H 860 L 892 130 H 960" stroke="#ff762f" stroke-width="1.5" class="trace-flow" />
+      <path d="M 818 110 H 960" stroke="#435782" stroke-width="1.2" opacity="0.7" />
+      <circle cx="760" cy="58" r="4" fill="#151921" stroke="#2dd4bf" stroke-width="2" />
+      <circle cx="790" cy="162" r="4" fill="#151921" stroke="#ff762f" stroke-width="2" />
+      <circle cx="818" cy="110" r="3.5" fill="#151921" stroke="#93c5fd" stroke-width="1.8" />
+    </g>
+
+    <!-- Subtle top accent bar -->
+    <rect x="0" y="0" width="960" height="4" fill="url(#accent-bar)" />
+
+    <!-- Animated IC chip logo (modeled on public/curriculum/preview/assets/mark.svg) -->
+    <g transform="translate(86, 48) scale(2.8)">
+      <!-- 12 IC pins -->
+      <g stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round" fill="none">
+        <path class="pin-stroke" d="M15 3v6" />
+        <path class="pin-stroke" d="M22 3v6" />
+        <path class="pin-stroke" d="M29 3v6" />
+        <path class="pin-stroke" d="M15 35v6" />
+        <path class="pin-stroke" d="M22 35v6" />
+        <path class="pin-stroke" d="M29 35v6" />
+        <path class="pin-stroke" d="M3 15h6" />
+        <path class="pin-stroke" d="M3 22h6" />
+        <path class="pin-stroke" d="M3 29h6" />
+        <path class="pin-stroke" d="M35 15h6" />
+        <path class="pin-stroke" d="M35 22h6" />
+        <path class="pin-stroke" d="M35 29h6" />
+      </g>
+      <!-- Chip body -->
+      <rect class="chip-fill" x="6" y="6" width="32" height="32" rx="8" fill="#11151d" />
+      <rect class="chip-outline" x="6" y="6" width="32" height="32" rx="8" fill="none" stroke="#f6f6f5" stroke-width="1.6" />
+      <!-- Orange lightning bolt -->
+      <path class="bolt-outline" d="m25 11-12 13h8l-2 9 12-14h-8z" fill="none" stroke="#ff762f" stroke-width="1.4" stroke-linejoin="round" />
+      <path class="bolt-fill" d="m25 11-12 13h8l-2 9 12-14h-8z" fill="url(#bolt-grad)" />
+    </g>
+
+    <!-- Brand wordmark & tagline (outer g sets position; inner g animates translateY safely) -->
+    <g transform="translate(248, 108)">
+      <g class="brand-wordmark">
+        <text class="font-sans" x="0" y="0" font-size="60" font-weight="800" letter-spacing="-2.4" fill="#f6f6f5">
+          Simu<tspan fill="#ff762f">IDE</tspan>
+        </text>
+      </g>
+    </g>
+
+    <g transform="translate(250, 142)">
+      <g class="tagline-text">
+        <text class="font-sans" x="0" y="0" font-size="18" font-weight="500" fill="#cbd5e1">
+          Interactive Arduino simulator, 30-lesson curriculum &amp; AI lab tutor.
+        </text>
+      </g>
+    </g>
+
+    <!-- Subtle capability labels -->
+    <g class="pill-row font-mono" transform="translate(250, 166)" font-size="11.5" font-weight="600">
+      <rect x="0" y="0" width="96" height="24" rx="12" fill="#2c1d18" stroke="#f65b17" stroke-opacity="0.55" />
+      <text x="48" y="16" text-anchor="middle" fill="#ff9b68">46 PARTS</text>
+
+      <rect x="108" y="0" width="112" height="24" rx="12" fill="#132a28" stroke="#2dd4bf" stroke-opacity="0.55" />
+      <text x="164" y="16" text-anchor="middle" fill="#7dffe4">30 LESSONS</text>
+
+      <rect x="232" y="0" width="118" height="24" rx="12" fill="#1e2738" stroke="#93c5fd" stroke-opacity="0.5" />
+      <text x="291" y="16" text-anchor="middle" fill="#bfdbfe">AVR8JS + DC</text>
+
+      <rect x="362" y="0" width="122" height="24" rx="12" fill="#1e2738" stroke="#93c5fd" stroke-opacity="0.5" />
+      <text x="423" y="16" text-anchor="middle" fill="#bfdbfe">PICO AI TUTOR</text>
+    </g>
+  </g>
+
+  <!-- Crisp outer border for both light and dark GitHub modes -->
+  <rect x="0.75" y="0.75" width="958.5" height="218.5" rx="17.5" fill="none" stroke="#303846" stroke-width="1.5" />
+</svg>

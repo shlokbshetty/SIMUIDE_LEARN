@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 236" width="960" height="236" role="img" aria-labelledby="sim-title sim-desc">
+  <title id="sim-title">Simulation Frame Loop</title>
+  <desc id="sim-desc">Data flow from Arduino sketch compilation through avr8js CPU execution, nodal DC circuit solving, and canvas updates with feedback into ADC and GPIO inputs.</desc>
+  <defs>
+    <marker id="s-arrow-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#ff762f" />
+    </marker>
+    <marker id="s-arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2dd4bf" />
+    </marker>
+    <clipPath id="sim-clip">
+      <rect width="960" height="236" rx="16" />
+    </clipPath>
+  </defs>
+
+  <style>
+    .sans { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .flow {
+      stroke-dasharray: 6 6;
+      animation: dashMove 1.8s linear infinite;
+    }
+    @keyframes dashMove {
+      to { stroke-dashoffset: -24; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow { animation: none !important; stroke-dasharray: none !important; }
+    }
+  </style>
+
+  <g clip-path="url(#sim-clip)">
+    <rect width="960" height="236" fill="#151921" />
+
+    <text class="sans" x="28" y="32" font-size="15.5" font-weight="800" fill="#f6f6f5">Simulation Loop (60 FPS Frame Cycle)</text>
+    <text class="mono" x="932" y="31" text-anchor="end" font-size="11" fill="#8b949e">src/sim/engine.ts · solver.ts · avr.ts</text>
+    <line x1="28" y1="44" x2="932" y2="44" stroke="#28303e" stroke-width="1" />
+
+    <!-- Step 1 -->
+    <g transform="translate(26, 66)">
+      <rect width="154" height="92" rx="11" fill="#1e2430" stroke="#303846" stroke-width="1.3" />
+      <text class="mono" x="14" y="23" font-size="10.5" font-weight="700" fill="#ff9b68">01 · SKETCH</text>
+      <text class="sans" x="14" y="48" font-size="14" font-weight="700" fill="#f6f6f5">Arduino Code</text>
+      <text class="sans" x="14" y="68" font-size="11.5" fill="#adb8c4">.ino, .h, .cpp files</text>
+      <text class="mono" x="14" y="83" font-size="10.5" fill="#8b949e">Monaco editor</text>
+    </g>
+
+    <!-- Step 2 -->
+    <g transform="translate(212, 66)">
+      <rect width="156" height="92" rx="11" fill="#1e2430" stroke="#f65b17" stroke-opacity="0.55" stroke-width="1.3" />
+      <text class="mono" x="14" y="23" font-size="10.5" font-weight="700" fill="#ff9b68">02 · BUILD</text>
+      <text class="sans" x="14" y="48" font-size="14" font-weight="700" fill="#f6f6f5">arduino-cli</text>
+      <text class="sans" x="14" y="68" font-size="11.5" fill="#adb8c4">Compile to Intel HEX</text>
+      <text class="mono" x="14" y="83" font-size="10.5" fill="#8b949e">FIFO server queue</text>
+    </g>
+
+    <!-- Step 3 -->
+    <g transform="translate(400, 66)">
+      <rect width="166" height="92" rx="11" fill="#1e2430" stroke="#2dd4bf" stroke-opacity="0.55" stroke-width="1.3" />
+      <text class="mono" x="14" y="23" font-size="10.5" font-weight="700" fill="#7dffe4">03 · MCU CORE</text>
+      <text class="sans" x="14" y="48" font-size="14" font-weight="700" fill="#f6f6f5">avr8js CPU</text>
+      <text class="sans" x="14" y="68" font-size="11.5" fill="#adb8c4">ATmega328P · 16 MHz</text>
+      <text class="mono" x="14" y="83" font-size="10.5" fill="#8b949e">~266,667 cycles/frame</text>
+    </g>
+
+    <!-- Step 4 -->
+    <g transform="translate(598, 66)">
+      <rect width="164" height="92" rx="11" fill="#1e2430" stroke="#2dd4bf" stroke-opacity="0.55" stroke-width="1.3" />
+      <text class="mono" x="14" y="23" font-size="10.5" font-weight="700" fill="#7dffe4">04 · SOLVER</text>
+      <text class="sans" x="14" y="48" font-size="14" font-weight="700" fill="#f6f6f5">Netlist &amp; DC</text>
+      <text class="sans" x="14" y="68" font-size="11.5" fill="#adb8c4">Nodal analysis: Gv = I</text>
+      <text class="mono" x="14" y="83" font-size="10.5" fill="#8b949e">Piecewise LED passes</text>
+    </g>
+
+    <!-- Step 5 -->
+    <g transform="translate(794, 66)">
+      <rect width="140" height="92" rx="11" fill="#1e2430" stroke="#93c5fd" stroke-opacity="0.5" stroke-width="1.3" />
+      <text class="mono" x="14" y="23" font-size="10.5" font-weight="700" fill="#bfdbfe">05 · OUTPUT</text>
+      <text class="sans" x="14" y="48" font-size="14" font-weight="700" fill="#f6f6f5">Live View</text>
+      <text class="sans" x="14" y="68" font-size="11.5" fill="#adb8c4">LEDs, servo, LCD</text>
+      <text class="mono" x="14" y="83" font-size="10.5" fill="#8b949e">Meter &amp; faults</text>
+    </g>
+
+    <!-- Forward arrows -->
+    <line x1="180" y1="112" x2="208" y2="112" stroke="#ff762f" stroke-width="2" class="flow" marker-end="url(#s-arrow-orange)" />
+    <line x1="368" y1="112" x2="396" y2="112" stroke="#ff762f" stroke-width="2" class="flow" marker-end="url(#s-arrow-orange)" />
+    <line x1="566" y1="112" x2="594" y2="112" stroke="#2dd4bf" stroke-width="2" class="flow" marker-end="url(#s-arrow-teal)" />
+    <line x1="762" y1="112" x2="790" y2="112" stroke="#2dd4bf" stroke-width="2" class="flow" marker-end="url(#s-arrow-teal)" />
+
+    <!-- Bottom feedback loop: Solver -> avr8js (no crossing lines) -->
+    <path d="M 680 158 V 192 Q 680 202 670 202 H 493 Q 483 202 483 192 V 162"
+          fill="none" stroke="#2dd4bf" stroke-width="1.8" class="flow" marker-end="url(#s-arrow-teal)" />
+    <rect x="520" y="190" width="128" height="22" rx="11" fill="#132a28" stroke="#2dd4bf" stroke-opacity="0.45" />
+    <text class="mono" x="584" y="205" text-anchor="middle" font-size="10" font-weight="600" fill="#7dffe4">ADC &amp; GPIO feedback</text>
+  </g>
+
+  <rect x="0.75" y="0.75" width="958.5" height="234.5" rx="15.5" fill="none" stroke="#303846" stroke-width="1.5" />
+</svg>

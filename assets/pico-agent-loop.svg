@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 232" width="960" height="232" role="img" aria-labelledby="pico-title pico-desc">
+  <title id="pico-title">Pico Sandbox Agent Loop</title>
+  <desc id="pico-desc">Native tool-calling loop for Pico AI tutor inside SimuIDE Sandbox with verification, self-repair, and single undoable batch commit.</desc>
+  <defs>
+    <marker id="p-arrow-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#ff762f" />
+    </marker>
+    <marker id="p-arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2dd4bf" />
+    </marker>
+    <clipPath id="pico-clip">
+      <rect width="960" height="232" rx="16" />
+    </clipPath>
+  </defs>
+
+  <style>
+    .sans { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .flow {
+      stroke-dasharray: 6 6;
+      animation: picoFlow 1.8s linear infinite;
+    }
+    @keyframes picoFlow {
+      to { stroke-dashoffset: -24; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow { animation: none !important; stroke-dasharray: none !important; }
+    }
+  </style>
+
+  <g clip-path="url(#pico-clip)">
+    <rect width="960" height="232" fill="#151921" />
+
+    <text class="sans" x="28" y="32" font-size="15.5" font-weight="800" fill="#f6f6f5">Pico Sandbox Agent Loop (Native Tool Calling)</text>
+    <text class="mono" x="932" y="31" text-anchor="end" font-size="11" fill="#8b949e">agent/sandbox/sandboxAgent.ts · MAX 14 STEPS</text>
+    <line x1="28" y1="44" x2="932" y2="44" stroke="#28303e" stroke-width="1" />
+
+    <!-- Box 1 -->
+    <g transform="translate(26, 66)">
+      <rect width="160" height="90" rx="11" fill="#1e2430" stroke="#303846" stroke-width="1.3" />
+      <text class="mono" x="14" y="23" font-size="10.5" font-weight="700" fill="#ff9b68">01 · REQUEST</text>
+      <text class="sans" x="14" y="48" font-size="13.5" font-weight="700" fill="#f6f6f5">User Prompt</text>
+      <text class="sans" x="14" y="67" font-size="11.5" fill="#adb8c4">Question + circuit</text>
+      <text class="mono" x="14" y="82" font-size="10" fill="#8b949e">+ code &amp; diagnostics</text>
+    </g>
+
+    <!-- Box 2 -->
+    <g transform="translate(216, 66)">
+      <rect width="166" height="90" rx="11" fill="#1e2430" stroke="#2dd4bf" stroke-opacity="0.55" stroke-width="1.3" />
+      <text class="mono" x="14" y="23" font-size="10.5" font-weight="700" fill="#7dffe4">02 · LLM API</text>
+      <text class="sans" x="14" y="48" font-size="13.5" font-weight="700" fill="#f6f6f5">POST /api/tutor</text>
+      <text class="sans" x="14" y="67" font-size="11.5" fill="#adb8c4">Gemini or OpenAI</text>
+      <text class="mono" x="14" y="82" font-size="10" fill="#8b949e">mode: sandbox_tools</text>
+    </g>
+
+    <!-- Box 3 -->
+    <g transform="translate(412, 66)">
+      <rect width="166" height="90" rx="11" fill="#1e2430" stroke="#f65b17" stroke-opacity="0.55" stroke-width="1.3" />
+      <text class="mono" x="14" y="23" font-size="10.5" font-weight="700" fill="#ff9b68">03 · EXECUTE</text>
+      <text class="sans" x="14" y="48" font-size="13.5" font-weight="700" fill="#f6f6f5">15 Sandbox Tools</text>
+      <text class="sans" x="14" y="67" font-size="11.5" fill="#adb8c4">Edit parts, wires, code</text>
+      <text class="mono" x="14" y="82" font-size="10" fill="#8b949e">Read pin &amp; Serial</text>
+    </g>
+
+    <!-- Box 4 -->
+    <g transform="translate(608, 66)">
+      <rect width="164" height="90" rx="11" fill="#1e2430" stroke="#2dd4bf" stroke-opacity="0.55" stroke-width="1.3" />
+      <text class="mono" x="14" y="23" font-size="10.5" font-weight="700" fill="#7dffe4">04 · VERIFY</text>
+      <text class="sans" x="14" y="48" font-size="13.5" font-weight="700" fill="#f6f6f5">Build &amp; Simulate</text>
+      <text class="sans" x="14" y="67" font-size="11.5" fill="#adb8c4">Wiring + LED rules</text>
+      <text class="mono" x="14" y="82" font-size="10" fill="#8b949e">Headless avr8js run</text>
+    </g>
+
+    <!-- Box 5 -->
+    <g transform="translate(802, 66)">
+      <rect width="132" height="90" rx="11" fill="#1e2430" stroke="#93c5fd" stroke-opacity="0.5" stroke-width="1.3" />
+      <text class="mono" x="14" y="23" font-size="10.5" font-weight="700" fill="#bfdbfe">05 · COMMIT</text>
+      <text class="sans" x="14" y="48" font-size="13.5" font-weight="700" fill="#f6f6f5">Atomic Turn</text>
+      <text class="sans" x="14" y="67" font-size="11.5" fill="#adb8c4">Summary reply</text>
+      <text class="mono" x="14" y="82" font-size="10" fill="#8b949e">One Ctrl+Z undo</text>
+    </g>
+
+    <!-- Forward arrows -->
+    <line x1="186" y1="111" x2="212" y2="111" stroke="#ff762f" stroke-width="2" class="flow" marker-end="url(#p-arrow-orange)" />
+    <line x1="382" y1="111" x2="408" y2="111" stroke="#2dd4bf" stroke-width="2" class="flow" marker-end="url(#p-arrow-teal)" />
+    <line x1="578" y1="111" x2="604" y2="111" stroke="#ff762f" stroke-width="2" class="flow" marker-end="url(#p-arrow-orange)" />
+    <line x1="772" y1="111" x2="798" y2="111" stroke="#2dd4bf" stroke-width="2" class="flow" marker-end="url(#p-arrow-teal)" />
+
+    <!-- Bottom self-repair loop: Verify -> LLM -->
+    <path d="M 690 156 V 190 Q 690 200 680 200 H 309 Q 299 200 299 190 V 160"
+          fill="none" stroke="#ff762f" stroke-width="1.8" class="flow" marker-end="url(#p-arrow-orange)" />
+    <rect x="404" y="188" width="182" height="22" rx="11" fill="#2c1d18" stroke="#f65b17" stroke-opacity="0.5" />
+    <text class="mono" x="495" y="203" text-anchor="middle" font-size="10" font-weight="600" fill="#ff9b68">Self-repair loop (≤ 3 attempts)</text>
+  </g>
+
+  <rect x="0.75" y="0.75" width="958.5" height="230.5" rx="15.5" fill="none" stroke="#303846" stroke-width="1.5" />
+</svg>

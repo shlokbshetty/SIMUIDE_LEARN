@@ -4,7 +4,7 @@
  */
 import type { Part, PinRef, Wire } from '@/project/types';
 import { FRAME_CYCLES, SimEngine, type Diagnostic, type SimView } from '@/sim/engine';
-import { isLed } from '@/sim/parts';
+import { isLed, UNO_DIGITAL } from '@/sim/parts';
 
 const FRAMES_PER_SECOND = 60;
 const MAX_SECONDS = 10;
@@ -46,12 +46,22 @@ export interface VoltageReport {
   floating: boolean;
 }
 
+export interface PinStateReport {
+  edges: number;
+  highFraction: number;
+  lastHigh: boolean;
+}
+
 export interface RunReport {
   /** Simulated time. */
   seconds: number;
   /** The computer was too slow to finish, so "it never happened" can't be concluded. */
   cutShort: boolean;
   leds: LedReport[];
+  /** Order in which LEDs transitioned from OFF to ON during the run (capped at 40). */
+  ledSequence: string[];
+  /** Digital pin activity over the run, keyed by pin number ("0"–"13"). */
+  pinStates: Record<string, PinStateReport>;
   servos: Record<string, { min: number; max: number }>;
   buzzers: Record<string, number>;
   displays: Record<string, string>;
@@ -134,9 +144,17 @@ export async function runHeadless({ parts, wires, hex, seconds = 3, inputs = [],
   engine.onSerial = (c) => { if (serial.length < MAX_SERIAL_CHARS) serial += c; };
 
   const leds = new Map<string, LedMeter>();
+  const ledWasLit = new Map<string, boolean>();
+  const ledSequence: string[] = [];
+  const pinHighFrames = new Map<string, number>();
+  let totalFrames = 0;
   const lit = (label: string, brightness: number) => {
     if (!leds.has(label)) leds.set(label, new LedMeter());
     leds.get(label)!.add(brightness);
+    const isOn = brightness > LIT;
+    const prev = ledWasLit.get(label) ?? false;
+    if (isOn && !prev && ledSequence.length < 40) ledSequence.push(label);
+    ledWasLit.set(label, isOn);
   };
   const servos: RunReport['servos'] = {};
   const buzzers: RunReport['buzzers'] = {};
@@ -154,9 +172,21 @@ export async function runHeadless({ parts, wires, hex, seconds = 3, inputs = [],
       const pixels = view?.pixels[part.id];
       if (pixels) displays[part.label] = `${pixels.filter((rgb) => rgb > 0).length} of ${pixels.length} pixels lit`;
     }
+    const pinStates: Record<string, PinStateReport> = {};
+    for (const pin of UNO_DIGITAL) {
+      const tr = engine.logic.trace(pin);
+      const hf = pinHighFrames.get(pin) ?? 0;
+      pinStates[pin] = {
+        edges: tr?.count ?? 0,
+        highFraction: totalFrames ? Math.round((hf / totalFrames) * 100) / 100 : 0,
+        lastHigh: Boolean(tr?.high),
+      };
+    }
     return {
       seconds: duration, cutShort,
       leds: [...leds].map(([label, meter]) => meter.report(label)),
+      ledSequence,
+      pinStates,
       servos, buzzers, displays, serial,
       problems: engine.diagnostics,
       probes: meters.map((m) => m.report()),
@@ -187,6 +217,12 @@ export async function runHeadless({ parts, wires, hex, seconds = 3, inputs = [],
       }
       const hz = view.buzzers[part.id];
       if (hz !== undefined) buzzers[part.label] = Math.max(buzzers[part.label] ?? 0, hz);
+    }
+    totalFrames++;
+    for (const pin of UNO_DIGITAL) {
+      if (engine.logic.trace(pin)?.high) {
+        pinHighFrames.set(pin, (pinHighFrames.get(pin) ?? 0) + 1);
+      }
     }
     probes.forEach((probe, i) => meters[i].sample(engine, probe));
     if (performance.now() - sliceStart > SLICE_MS) {

@@ -1,13 +1,18 @@
 /** The Sandbox chat: its messages, and one turn at a time with Pico. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useProjectStore } from '@/project/projectStore';
+import { sketchFilesForBuild, useProjectStore } from '@/project/projectStore';
 import { checkCircuit } from '@/sim/engine';
+import { useArduinoStore } from '@/store/arduinoStore';
+import { useSimulationStore } from '@/store/simulationStore';
+import { askTutor } from '../core/client.mjs';
 import { verifyProject, type CheckStep } from '../toolkit';
-import { runTurn, type ProjectChange } from './agentLoop';
+import { createProjectStoreAdapter } from '../toolkit/sandboxTools';
+import type { ProjectChange } from './agentLoop';
 import { checkTutorHealth, DEFAULT_TUTOR_HEALTH, formatTutorFailure } from './aiHealth';
 import { fixBuild as runFix } from './fixBuild';
-import { createFixHost, createHost, hasChanges, newUndo, publishBuild, runBuilt, toolContext, undoChanges, type UndoState } from './host';
-import { answerOffline } from './offline';
+import { buildFiles, createFixHost, createHost, hasChanges, newUndo, publishBuild, undoChanges, type UndoState } from './host';
+import { MODEL_UNAVAILABLE_MESSAGE } from './offline';
+import { runSandboxAgent } from './sandboxAgent';
 
 export interface ChatMessage {
   id: number;
@@ -23,6 +28,8 @@ export interface ChatMessage {
   steps?: CheckStep[];
   /** A circuit or sketch the student can choose to use. */
   offer?: ProjectChange | null;
+  /** Original question awaiting confirmation before removing/replacing existing user work. */
+  confirmQuestion?: string;
   /** The question to send again after a failure. */
   retry?: string;
   isError?: boolean;
@@ -37,7 +44,7 @@ export interface TutorRequest {
   wires: number;
 }
 
-type Outcome = Pick<ChatMessage, 'text' | 'offer' | 'retry' | 'isError'> & { phase: 'answered' | 'local' | 'error' };
+type Outcome = Pick<ChatMessage, 'text' | 'offer' | 'retry' | 'isError' | 'confirmQuestion'> & { phase: 'answered' | 'local' | 'error' };
 
 interface Turn {
   signal: AbortSignal;
@@ -54,7 +61,7 @@ export interface TutorOptions {
   onShowSketch: (fileId: string) => void;
 }
 
-const GREETING = 'Ask about your sandbox circuit, pin wiring, or sketch code.';
+const GREETING = 'Ask Pico to build circuits, edit wiring or code, or diagnose why something isn’t working.';
 const HISTORY = 10;
 const HISTORY_CHARS = 400;
 
@@ -150,23 +157,69 @@ export function useTutor(options: TutorOptions) {
     return formatTutorFailure(error.status, error.payload);
   }, []);
 
-  const ask = useCallback(async (question: string, { voiceMode = false } = {}): Promise<string | null> => {
+  const ask = useCallback(async (question: string, { voiceMode = false, confirmed = false } = {}): Promise<string | null> => {
     const q = question.trim();
     if (!q || turn.current) return null;
     const history = latestMessages.current.filter((m) => m.text && !m.isError).slice(-HISTORY)
       .map((m) => ({ role: m.role === 'user' ? 'user' : 'model', text: m.text.slice(0, HISTORY_CHARS) }));
-    add({ role: 'user', text: q, spoken: voiceMode });
-    return takeTurn(async ({ signal, undo, onText, onStep, connect }) => {
-      if (!await connect()) return { phase: 'local', text: await answerOffline(q, toolContext(signal)) };
-      const result = await runTurn(createHost({ undo, signal, onChange: showChange }), { question: q, history, voiceMode, signal, onText, onStep });
+    if (!confirmed) add({ role: 'user', text: q, spoken: voiceMode });
+    return takeTurn(async ({ signal, onStep, connect }) => {
+      if (!await connect()) {
+        return { phase: 'error', isError: true, retry: q, text: MODEL_UNAVAILABLE_MESSAGE };
+      }
+
+      const adapter = createProjectStoreAdapter({
+        build: () => buildFiles(sketchFilesForBuild()),
+        onCircuitChange: () => {
+          window.dispatchEvent(new CustomEvent('simuide-reset-view'));
+          ui.current.onShowCanvas();
+        },
+        onCodeChange: (fileId) => ui.current.onShowSketch(fileId),
+        signal,
+      });
+
+      const result = await runSandboxAgent({
+        adapter,
+        board: () => useArduinoStore.getState().selectedBoard.fqbn || 'arduino:avr:uno',
+        describeErrors: () => {
+          const { parts, wires } = useProjectStore.getState();
+          const all = [...checkCircuit(parts, wires), ...useSimulationStore.getState().problems];
+          return [...new Map(all.map((p) => [p.key, { level: p.level, message: p.message }])).values()];
+        },
+        compilerDiagnostics: () =>
+          useArduinoStore.getState().outputLog
+            .filter((l) => l.type === 'error' || l.type === 'stderr')
+            .map((l) => l.text)
+            .slice(-10),
+        beginBatch: () => useProjectStore.getState().beginBatch(),
+        commitBatch: () => useProjectStore.getState().commitBatch(),
+        abortBatch: () => useProjectStore.getState().abortBatch(),
+        ask: (body, opts) => askTutor(body, { signal: opts?.signal }),
+      }, { question: q, history, voiceMode, confirmed, signal, onStep });
+
       if (result.error) {
         return { phase: 'error', isError: true, retry: q, text: [result.text, failure(result.error)].filter(Boolean).join('\n\n') };
       }
-      if (result.run && result.hex) runBuilt(result.hex);
-      else if (result.run) ui.current.onRun();
-      return { phase: 'answered', text: result.text, offer: result.offer };
+      if (result.status === 'needs_confirmation') {
+        return { phase: 'answered', text: result.text, confirmQuestion: q };
+      }
+      if (result.mutated) {
+        // Trigger UI Undo availability via projectStore's unified Ctrl+Z snapshot
+        setLastChange(null);
+      }
+      return { phase: result.status === 'broken' ? 'error' : 'answered', isError: result.status === 'broken', text: result.text };
     }, { spoken: voiceMode, retry: q });
-  }, [add, takeTurn, showChange, failure]);
+  }, [add, takeTurn, failure]);
+
+  const confirmAction = useCallback(async ({ id, confirmQuestion }: ChatMessage) => {
+    if (!confirmQuestion || turn.current) return;
+    setMessages((all) => all.map((m) => (m.id === id ? { ...m, confirmQuestion: undefined } : m)));
+    await ask(confirmQuestion, { confirmed: true });
+  }, [ask]);
+
+  const cancelAction = useCallback(({ id }: ChatMessage) => {
+    setMessages((all) => all.map((m) => (m.id === id ? { ...m, confirmQuestion: undefined, text: 'Cancelled — your circuit was left unchanged.' } : m)));
+  }, []);
 
   const fixBuild = useCallback(async () => {
     if (turn.current) return;
@@ -199,14 +252,20 @@ export function useTutor(options: TutorOptions) {
   }, [takeTurn, showChange]);
 
   const undoLast = useCallback(() => {
-    if (!lastChange || turn.current) return;
-    const { circuit, files, kept } = undoChanges(lastChange);
-    setLastChange(null);
-    const restored = [circuit && 'circuit', files > 0 && 'sketch'].filter(Boolean).join(' and ');
-    say([
-      restored && `Restored your previous ${restored}.`,
-      kept.length > 0 && `You have edited ${kept.join(' and ')} since, so I kept your version.`,
-    ].filter(Boolean).join(' '));
+    if (turn.current) return;
+    if (lastChange) {
+      const { circuit, files, kept } = undoChanges(lastChange);
+      setLastChange(null);
+      const restored = [circuit && 'circuit', files > 0 && 'sketch'].filter(Boolean).join(' and ');
+      say([
+        restored && `Restored your previous ${restored}.`,
+        kept.length > 0 && `You have edited ${kept.join(' and ')} since, so I kept your version.`,
+      ].filter(Boolean).join(' '));
+      return;
+    }
+    if (useProjectStore.getState().undo()) {
+      say('Undid Pico’s last change.');
+    }
   }, [lastChange, say]);
 
   const stop = useCallback(() => turn.current?.abort(), []);
@@ -214,7 +273,7 @@ export function useTutor(options: TutorOptions) {
   return {
     messages, request, health, checkingHealth, refreshHealth,
     working: request?.phase === 'connecting' || request?.phase === 'waiting',
-    ask, fixBuild, applyOffer, say, stop,
+    ask, fixBuild, applyOffer, confirmAction, cancelAction, say, stop,
     undo: lastChange ? undoLast : null,
   };
 }
