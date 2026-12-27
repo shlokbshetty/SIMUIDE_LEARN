@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Grid3X3, Moon, Settings, Sun, BookOpen, Code2, CircuitBoard } from 'lucide-react';
+import { Grid3X3, Moon, Settings, Sun, BookOpen, Code2, CircuitBoard, User } from 'lucide-react';
 import './styles/studio.css';
 import { MenuBar } from './features/workspace/MenuBar';
 import { MainToolbar } from './features/workspace/MainToolbar';
@@ -16,6 +16,8 @@ import { checkNewFile, checkRename, isIno, newFileContent } from './project/file
 import type { CircuitTemplate, ExampleSketch } from './project/examples';
 import ArduinoToolbar from './features/editor/ArduinoToolbar';
 import LoadDialog from './features/workspace/LoadDialog';
+import { AuthDialog } from './features/workspace/AuthDialog';
+import { fetchCurrentUser, type AuthUser } from './api/auth';
 import { useArduinoStore } from './store/arduinoStore';
 import { useSimulationStore } from './store/simulationStore';
 import { useProjectStore } from './project/projectStore';
@@ -67,6 +69,8 @@ export default function App() {
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [cloudSaveEnabled, setCloudSaveEnabled] = useState(false);
   useEffect(() => {
     let mounted = true;
@@ -74,6 +78,7 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (mounted && typeof d?.cloudSave === 'boolean') setCloudSaveEnabled(d.cloudSave); })
       .catch(() => {});
+    void fetchCurrentUser().then((u) => { if (mounted) setAuthUser(u); });
     return () => { mounted = false; };
   }, []);
   const [bottomTab, setBottomTab] = useState<BottomTab>('output');
@@ -178,6 +183,12 @@ export default function App() {
   const showError = useCallback((msg: string) => { setSimError(msg); setStatusMessage(`⚠ ${msg}`); }, []);
   const projectFiles = useProjectFiles(report);
   const build = useBuildActions({ report, showOutput, showProblems, showError });
+
+  useEffect(() => {
+    const shareId = new URLSearchParams(window.location.search).get('share');
+    if (shareId) void projectFiles.openSharedCircuit(shareId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on initial page load
+  }, []);
 
   useEffect(() => {
     if (!simError) return;
@@ -297,6 +308,9 @@ export default function App() {
         </nav>
         <div className="studio-actions relative" ref={settingsRef}>
           <a className="studio-tool" href="/learn.html" title="SimuIDE Learn · 30 interactive labs"><BookOpen /><span>Learn</span></a>
+          <button className="studio-tool" onClick={() => setAuthDialogOpen(true)} title={authUser ? `Signed in as @${authUser.username}` : 'Sign in'}>
+            <User /><span>{authUser ? `@${authUser.username}` : 'Sign In'}</span>
+          </button>
           <button className="studio-tool" onClick={toggleDarkMode} title={dm ? 'Switch to light mode' : 'Switch to dark mode'}>
             {dm ? <Sun /> : <Moon />}
           </button>
@@ -425,6 +439,14 @@ export default function App() {
         onClose={() => setLoadDialogOpen(false)}
         onLoad={(id) => projectFiles.openFromCloud(id)}
         darkMode={darkMode}
+      />
+
+      <AuthDialog
+        open={authDialogOpen}
+        user={authUser}
+        darkMode={darkMode}
+        onClose={() => setAuthDialogOpen(false)}
+        onAuthChange={setAuthUser}
       />
 
       <StatusBar statusMessage={statusMessage} zoom={zoom} coordinates={coordinates} componentCount={partCount} darkMode={darkMode} />

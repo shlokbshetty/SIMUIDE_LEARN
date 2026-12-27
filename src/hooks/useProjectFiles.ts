@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { useProjectStore, type CloudLink } from '../project/projectStore';
 import { fromJSON, parseProject, PROJECT_FILE_EXTENSION, stringifyProject, toJSON, type LoadResult } from '../project/serialize';
 import { exportSpiceNetlist } from '../project/netlistExport';
-import { loadCircuit, saveCircuit } from '../api/circuits';
+import { loadCircuit, loadSharedCircuit, saveCircuit, shareCircuit } from '../api/circuits';
 import { downloadBlob, downloadText, fileNameFor, pickTextFile } from '../lib/browserFiles';
 
 const AUTOSAVE_KEY = 'simuide-project';
@@ -148,5 +148,37 @@ export function useProjectFiles(report: (msg: string) => void) {
     }
   }, [apply, report]);
 
-  return { save, open, exportZip, exportSvg, exportBom, exportNetlist, saveToCloud, openFromCloud };
+  const shareCloudLink = useCallback(async () => {
+    try {
+      const store = useProjectStore.getState();
+      let cloudId = store.cloud?.id;
+      if (!cloudId) {
+        const name = window.prompt('Name this project before sharing:', store.name);
+        if (!name) return;
+        await saveProjectToCloud(name);
+        cloudId = useProjectStore.getState().cloud?.id;
+      }
+      if (!cloudId) return;
+      const { shareId } = await shareCircuit(cloudId);
+      const url = `${window.location.origin}/?share=${encodeURIComponent(shareId)}`;
+      try { await navigator.clipboard?.writeText(url); } catch { /* clipboard may be blocked */ }
+      report(`Share link ready: ${url}`);
+      window.prompt('Copy this shareable circuit link:', url);
+    } catch (err) {
+      report(`Could not create share link: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, [report]);
+
+  const openSharedCircuit = useCallback(async (shareId: string) => {
+    try {
+      const { circuit } = await loadSharedCircuit(shareId);
+      apply(fromJSON(circuit), `shared "${circuit.projectName}"`);
+      // Load as an independent local copy so viewers do not overwrite the owner's cloud record.
+      useProjectStore.getState().setCloud(null);
+    } catch (err) {
+      report(`Could not open shared circuit: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, [apply, report]);
+
+  return { save, open, exportZip, exportSvg, exportBom, exportNetlist, saveToCloud, openFromCloud, shareCloudLink, openSharedCircuit };
 }

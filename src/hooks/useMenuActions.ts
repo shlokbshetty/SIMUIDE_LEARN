@@ -30,6 +30,7 @@ interface MenuDeps {
     exportBom: () => void;
     exportNetlist: () => void;
     saveToCloud: () => void;
+    shareCloudLink: () => void;
   };
   build: { verify: () => void; upload: () => void; simulate: () => void; stopSimulation: () => void; checkWiring: () => void };
 }
@@ -98,6 +99,10 @@ export function useMenuActions(d: MenuDeps) {
       case 'Open from Cloud...':
         if (!d.cloudSaveEnabled) { report('Cloud save is disabled on this server'); break; }
         d.openCloudDialog();
+        break;
+      case 'Share Cloud Link...':
+        if (!d.cloudSaveEnabled) { report('Cloud save is disabled on this server'); break; }
+        d.files.shareCloudLink();
         break;
       case 'Export Project as ZIP...': d.files.exportZip(); break;
       case 'Export Circuit (SVG)...': d.files.exportSvg(); break;

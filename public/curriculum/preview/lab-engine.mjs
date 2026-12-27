@@ -273,6 +273,55 @@ export function createChaserMonitor({ pins = ["2", "3", "4", "5", "6"], bounce =
   };
 }
 
+export function mergeLearnProgress(local = {}, remote = {}) {
+  const completedLabs = [...new Set([
+    ...(Array.isArray(local.completedLabs) ? local.completedLabs : []),
+    ...(Array.isArray(remote.completedLabs) ? remote.completedLabs : []),
+  ])];
+  const stepDoneByLesson = { ...(remote.stepDoneByLesson || {}), ...(local.stepDoneByLesson || {}) };
+  return {
+    ...local,
+    completedLabs,
+    stepDoneByLesson,
+    lastLessonId: local.lastLessonId || remote.lastLessonId || "m1-l1-blink-external-led",
+  };
+}
+
+export async function syncProgressFromServer(token, fetchFn = fetch) {
+  if (!token) return null;
+  try {
+    const resp = await fetchFn("/api/learn/progress", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    return data?.progress || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function pushProgressToServer(token, progress, fetchFn = fetch) {
+  if (!token || !progress) return false;
+  try {
+    const resp = await fetchFn("/api/learn/progress", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        completedLabs: progress.completedLabs || [],
+        stepDoneByLesson: progress.stepDoneByLesson || {},
+        lastLessonId: progress.lastLessonId || "m1-l1-blink-external-led",
+      }),
+    });
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
 export const SimuEngine = {
   createCompiler: createHttpCompiler,
   createSimulator: createWorkerSimulator,
@@ -292,6 +341,9 @@ export const SimuEngine = {
   highlightCpp,
   loadProgressStore,
   saveProgressStore,
+  mergeLearnProgress,
+  syncProgressFromServer,
+  pushProgressToServer,
   getLessonStatus,
   createBlinkMonitor,
   createTrafficMonitor,

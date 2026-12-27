@@ -19,7 +19,7 @@ export interface MenuGroup {
   items: MenuItem[];
 }
 
-export const CLOUD_MENU_LABELS = new Set(['Save to Cloud...', 'Open from Cloud...']);
+export const CLOUD_MENU_LABELS = new Set(['Save to Cloud...', 'Open from Cloud...', 'Share Cloud Link...']);
 
 export function filterMenuGroups(groups: MenuGroup[], cloudSaveEnabled: boolean): MenuGroup[] {
   if (cloudSaveEnabled) return groups;
@@ -41,6 +41,7 @@ export const menuData: MenuGroup[] = [
       { label: 'Save As...', shortcut: 'Ctrl+Shift+S' },
       { label: 'Save to Cloud...' },
       { label: 'Open from Cloud...' },
+      { label: 'Share Cloud Link...' },
       { type: 'separator' },
       { label: 'Export Project as ZIP...' },
       { label: 'Export Circuit (SVG)...' },
