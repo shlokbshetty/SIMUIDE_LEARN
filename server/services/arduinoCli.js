@@ -4,7 +4,7 @@ const path = require("path");
 const os = require("os");
 const { safeJoin } = require("./sketchValidation");
 
-const COMMAND_TIMEOUT_MS = 60_000;
+const COMMAND_TIMEOUT_MS = 110_000;
 const MAX_CONCURRENT_JOBS = 2;
 
 // Small FIFO so a burst of requests can't start unlimited compilers.
@@ -239,6 +239,7 @@ async function listPorts() {
 }
 
 module.exports = {
+    COMMAND_TIMEOUT_MS,
     compileSketch: (files, fqbn) => withJobSlot(() => compileSketch(files, fqbn)),
     uploadSketch: (files, fqbn, port) => withJobSlot(() => uploadSketch(files, fqbn, port)),
     listPorts,

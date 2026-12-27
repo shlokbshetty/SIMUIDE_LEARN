@@ -31,7 +31,12 @@ RUN apt-get update \
       curl \
       ca-certificates \
       xz-utils \
+      python3 \
+      python3-venv \
     && rm -rf /var/lib/apt/lists/* \
+    && python3 -m venv /opt/tts-venv \
+    && /opt/tts-venv/bin/pip install --no-cache-dir edge-tts \
+    && /opt/tts-venv/bin/python -m edge_tts --version \
     && curl -fsSL "https://downloads.arduino.cc/arduino-cli/arduino-cli_latest_Linux_64bit.tar.gz" \
        | tar -xz -C /usr/local/bin arduino-cli \
     && arduino-cli version \
@@ -58,6 +63,7 @@ EXPOSE 3000
 # Set environment variables
 ENV NODE_ENV=production
 ENV PORT=3000
+ENV PYTHON=/opt/tts-venv/bin/python
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \

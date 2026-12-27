@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 export const DEFAULT_HOST = "127.0.0.1";
 export const DEFAULT_PORT = 4173;
 export const MAX_SOURCE_BYTES = 64 * 1024;
-export const COMPILE_TIMEOUT_MS = 20_000;
+export const COMPILE_TIMEOUT_MS = 110_000;
 
 export const ALLOWED_LIBRARIES = Object.freeze([
   "Arduino.h",
