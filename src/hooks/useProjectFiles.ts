@@ -6,6 +6,7 @@ import { exportSpiceNetlist } from '../project/netlistExport';
 import { createShareLink } from '../project/shareLink';
 import { fromWokwi, isWokwiDiagram, toWokwi } from '../project/wokwi';
 import { readWokwiZip } from '../project/wokwiZip';
+import { circuitSvg } from '../features/canvas/exportSvg';
 import { describeValue } from '../features/canvas/partProperties';
 import { loadCircuit, loadSharedCircuit, saveCircuit, shareCircuit } from '../api/circuits';
 import { downloadBlob, downloadText, fileNameFor, pickFile } from '../lib/browserFiles';
@@ -165,9 +166,11 @@ export function useProjectFiles(report: (msg: string) => void) {
   }, [report]);
 
   const exportSvg = useCallback(() => {
-    const svg = document.querySelector('#circuit-canvas-container svg');
+    const svg = document.querySelector<SVGSVGElement>('#circuit-canvas-container svg');
     if (!svg) { report('Open the circuit view to export it'); return; }
-    downloadText(new XMLSerializer().serializeToString(svg), 'schematic.svg', 'image/svg+xml');
+    const { parts } = useProjectStore.getState();
+    if (parts.length === 0) { report('No parts to export'); return; }
+    downloadText(circuitSvg(svg, parts), 'schematic.svg', 'image/svg+xml');
     report('Exported the circuit as SVG');
   }, [report]);
 

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { nudge, panToShow } from './keyboard';
+import type { Part } from '../../project/types';
+import { partsInRect } from './arrange';
+import { freeSpot, nudge, panToShow } from './keyboard';
+import { drawnSize } from './partVisuals';
 
 describe('nudge', () => {
   it('moves one step, or five with Shift', () => {
@@ -11,6 +14,33 @@ describe('nudge', () => {
 
   it('ignores other keys', () => {
     expect(nudge('Enter', false, 20)).toBeNull();
+  });
+});
+
+describe('freeSpot', () => {
+  const at = (type: string, x: number, y: number): Part => ({ id: `${type}${x},${y}`, type, label: type, x, y, rotation: 0, attrs: {} });
+
+  it('uses the middle when it is free, on the grid', () => {
+    expect(freeSpot('led', [], { x: 400, y: 300 }, 20)).toEqual({ x: 380, y: 280 });
+    expect(freeSpot('led', [], { x: 401, y: 300 }, 1)).toEqual({ x: 381, y: 275 });
+  });
+
+  it('moves aside, but no further than it has to', () => {
+    const parts = [at('arduino-uno', 260, 200)];
+    const spot = freeSpot('led', parts, { x: 400, y: 300 }, 20);
+    const { width: w, height: h } = drawnSize('led');
+    expect(partsInRect(parts, { ...spot, w, h })).toEqual([]);
+    expect(Math.hypot(spot.x - 380, spot.y - 280)).toBeLessThan(200);
+  });
+
+  it('finds room for one part after another', () => {
+    const parts: Part[] = [];
+    for (let i = 0; i < 12; i++) {
+      const spot = freeSpot('resistor', parts, { x: 400, y: 300 }, 20);
+      const { width: w, height: h } = drawnSize('resistor');
+      expect(partsInRect(parts, { ...spot, w, h })).toEqual([]);
+      parts.push(at('resistor', spot.x, spot.y));
+    }
   });
 });
 

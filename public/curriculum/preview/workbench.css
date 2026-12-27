@@ -232,7 +232,7 @@
   .formula-bar { margin-top:8px; padding:7px 10px; }
   .tutor-dock { gap:5px; padding-block:7px 10px; }
 }
-.course-modal { width:min(1080px,100%); border:1px solid var(--border); box-shadow:0 20px 80px #101c2938; }
+.course-modal { width:min(1080px,calc(100% - 40px)); border:1px solid var(--border); box-shadow:0 20px 80px #101c2938; }
 .course-modal .modal-title { font:750 21px var(--display); letter-spacing:-.04em; }
 .course-modal .modal-head { padding:18px 22px; background:var(--bg); }
 .course-modal .course-toolbar { background:var(--bg); padding:10px 22px 14px; gap:12px; }
@@ -251,8 +251,7 @@
   .course-modal .modal-body { padding:0 12px; }
 }
 @media(max-width:590px) {
-  #courseMapModal { padding:6px; }
-  .course-modal { max-height:96dvh; }
+  .course-modal { width:calc(100% - 12px); max-width:none; max-height:96dvh; }
   .course-modal .lab-cards { grid-template-columns:1fr; }
   .course-modal .module-banner { flex-wrap:wrap; }
   .course-modal .course-toolbar { gap:6px; }

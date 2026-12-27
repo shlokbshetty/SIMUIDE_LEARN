@@ -2,7 +2,7 @@ import type { Part, Wire } from '../../project/types';
 import { useSimulationStore } from '../../store/simulationStore';
 import { isLed, ledColor, wiredPins } from '../../sim/parts';
 import { LED_GLOW, partSize } from './partVisuals';
-import { pinPosition, rotatedPartBounds, rotateLocalPoint } from './pins';
+import { drawnPartBounds, pinPosition, rotateLocalPoint } from './pins';
 
 type OffsetOf = (id: string) => { dx: number; dy: number };
 
@@ -10,7 +10,7 @@ type OffsetOf = (id: string) => { dx: number; dy: number };
 export function FaultOverlay({ parts, wires, offsetOf }: { parts: Part[]; wires: Wire[]; offsetOf: OffsetOf }) {
   const faults = useSimulationStore((s) => (s.isRunning ? s.view.faults : s.wiringFaults));
   return (
-    <g style={{ pointerEvents: 'none' }}>
+    <g data-editing style={{ pointerEvents: 'none' }}>
       {faults.map((f) => {
         const part = parts.find((p) => p.id === f.partId);
         if (!part) return null;
@@ -25,7 +25,7 @@ export function FaultOverlay({ parts, wires, offsetOf }: { parts: Part[]; wires:
             </g>
           );
         }
-        const b = rotatedPartBounds(part, offset.dx, offset.dy);
+        const b = drawnPartBounds({ ...part, x: part.x + offset.dx, y: part.y + offset.dy });
         return <rect key={key} className="fault-pulse" x={b.x - 5} y={b.y - 5} width={b.w + 10} height={b.h + 10} rx={6} fill={color} fillOpacity={0.12} stroke={color} strokeWidth={2.5} />;
       })}
     </g>

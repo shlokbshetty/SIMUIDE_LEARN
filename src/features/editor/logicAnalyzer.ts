@@ -3,6 +3,12 @@ import { levelBefore, measure, type LogicTrace } from '../../sim/logicCapture';
 
 export const DEFAULT_LOGIC_CHANNELS = ['13', '12', '11', '9', '2'];
 
+/** Line and label colours by channel. Each reads well as text on its theme's background. */
+export const TRACE_COLORS = {
+  light: ['#b8440f', '#2563eb', '#15803d', '#9333ea', '#a16207', '#0e7490'],
+  dark: ['#ff8e5c', '#60a5fa', '#4ade80', '#c084fc', '#facc15', '#22d3ee'],
+};
+
 /** How much time the view can show, in milliseconds. */
 export const TIMEBASES_MS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
 export const DEFAULT_TIMEBASE_MS = 2000;

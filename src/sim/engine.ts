@@ -1,9 +1,9 @@
 import type { Part, PinRef, Wire } from '../project/types';
 import { Atmega328p, CPU_HZ } from './avr';
-import { LogicCapture } from './logicCapture';
+import { LogicCapture, measure } from './logicCapture';
 import { Netlist } from './netlist';
 import type { LcdView } from './devices';
-import { isSupportedPart, PART_DEFS, POWER_PINS, sensorActive, UNO_IO, type McuPinMode } from './parts';
+import { isSupportedPart, PART_DEFS, POWER_PINS, sensorActive, UNO_DIGITAL, UNO_IO, type McuPinMode } from './parts';
 import { Peripherals, type OledView } from './peripherals';
 import { solve, type NetElement, type Solution } from './solver';
 
@@ -44,7 +44,7 @@ export interface SimView {
   /** Onboard Arduino Uno indicator LEDs. */
   unos: Record<string, { power: boolean; l: boolean; tx: boolean; rx: boolean }>;
   power: SupplyCurrent;
-  /** Shorts and overloads present now, unlike `diagnostics`, which keeps every problem of the run. */
+  /** Shorts and overloads present now, unlike `diagnostics`, which keeps every problem since the last edit. */
   faults: Diagnostic[];
 }
 
@@ -63,6 +63,8 @@ export const SUPPLY_MAX_AMPS = 0.5;
 const FAULT_HOLD_CYCLES = CPU_HZ * 0.5;
 /** Most resistance per element that still counts as connected, like a meter's continuity beep. */
 const CONTINUITY_MAX_OHMS = 1;
+/** A multimeter averages signals from this frequency up; it can follow slower ones. */
+const METER_AVERAGE_HZ = 20;
 const INPUT_HIGH_V = 3.0;
 const INPUT_LOW_V = 1.5;
 const SERVO_MIN_V = 4.5;
@@ -106,7 +108,9 @@ export class SimEngine {
   private readonly stats = new Map<string, PinStats>();
   private readonly inputLevel = new Map<string, boolean>();
   private readonly servoAngle = new Map<string, number>();
+  /** Problems seen while running. Those checked again on every frame are kept apart, so that an edit can clear them. */
   private readonly problems = new Map<string, Diagnostic>();
+  private readonly frameProblems = new Map<string, Diagnostic>();
   /** Faults seen lately by part and key, with when each was last seen. */
   private readonly liveFaults = new Map<string, { fault: Diagnostic; seenAt: number }>();
   /** Simulated time in cycles; it also advances without a sketch. */
@@ -156,6 +160,8 @@ export class SimEngine {
     this.parts = parts.filter((p) => isSupportedPart(p.type));
     this.uno = this.parts.find((p) => p.type === 'arduino-uno');
     this.lastSolution = null;
+    // The next frame finds those that are still there.
+    this.frameProblems.clear();
     if (sameWiring && this.parts.length === before.length
       && this.parts.every((p, i) => p.id === before[i].id && p.type === before[i].type)) {
       // Only values changed. Transfers that are under way carry on.
@@ -165,6 +171,7 @@ export class SimEngine {
     this.wires = wires;
     this.netlist = new Netlist(this.parts, wires);
     this.liveFaults.clear();
+    this.problems.clear();
     this.peripherals?.setCircuit(this.parts);
   }
 
@@ -194,7 +201,7 @@ export class SimEngine {
   }
 
   get diagnostics(): Diagnostic[] {
-    return [...this.problems.values()];
+    return [...this.frameProblems.values(), ...this.problems.values()];
   }
 
   /** Probe the latest solved voltage and floating state of a part pin (for virtual multimeter). */
@@ -206,6 +213,26 @@ export class SimEngine {
       voltage: sol.voltage[net] ?? 0,
       floating: Boolean(sol.floating[net]),
     };
+  }
+
+  /**
+   * What a multimeter shows for a pin. It is too slow to follow PWM or a tone,
+   * so an output that toggles that fast counts with the average of its levels.
+   */
+  meterVoltage(partId: string, pin: string): { voltage: number; floating: boolean } | null {
+    const now = this.probeNetVoltage(partId, pin);
+    if (!now || !this.mcu) return now;
+    const net = this.netlist.net(partId, pin);
+    let { voltage } = now;
+    for (const output of UNO_DIGITAL) {
+      const mode = this.mcu.mode(output);
+      if (mode !== 'high' && mode !== 'low') continue;
+      const signal = measure(this.logic.trace(output)!, this.logic.now);
+      if (!signal || signal.hz < METER_AVERAGE_HZ) continue;
+      const at = (level: McuPinMode) => this.solveWith(new Map([[output, level]])).sol.voltage[net] ?? 0;
+      voltage += signal.duty * at('high') + (1 - signal.duty) * at('low') - now.voltage;
+    }
+    return { voltage, floating: now.floating };
   }
 
   /** Every pin joined to this one by wires or inside a part, as "partId:pin". */
@@ -379,8 +406,9 @@ export class SimEngine {
       // Every pin starts as an input until setup() runs, so give the sketch a moment first.
       const settled = this.mcu.cycles > SETTLE_CYCLES;
       if (settled && mode === 'input' && net >= 0 && sol.floating[net] && this.pinIsWired(pin)) {
-        this.report('warning', `pin-floating-${pin}`,
-          `Pin ${pin} is an input with nothing pulling it high or low, so its reading is random. Use INPUT_PULLUP or add a pull-down resistor.`);
+        const key = `pin-floating-${pin}`;
+        this.frameProblems.set(key, { level: 'warning', key,
+          message: `Pin ${pin} is an input with nothing pulling it high or low, so its reading is random. Use INPUT_PULLUP or add a pull-down resistor.` });
       }
     }
   }
@@ -516,7 +544,7 @@ export class SimEngine {
 
   private checkDynamic({ sol, els }: { sol: Solution; els: NetElement[] }): void {
     for (const d of electricalProblems(this.parts, sol, els, (n) => sol.voltage[n] ?? 0)) {
-      if (!this.problems.has(d.key)) this.problems.set(d.key, d);
+      if (!this.frameProblems.has(d.key)) this.frameProblems.set(d.key, d);
       // A reversed LED is only a note: nothing is overloaded.
       if (d.level !== 'info') this.liveFaults.set(`${d.partId}|${d.key}`, { fault: d, seenAt: this.elapsed });
     }

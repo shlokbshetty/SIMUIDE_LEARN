@@ -6,6 +6,7 @@ import { MenuBar } from './features/workspace/MenuBar';
 import { MainToolbar } from './features/workspace/MainToolbar';
 import { ComponentPanel } from './features/canvas/ComponentPanel';
 import { CircuitCanvas } from './features/canvas/CircuitCanvas';
+import { CANVAS_ID, focusCircuit, requestPlace } from './features/canvas/keyboard';
 import { AIPanel } from '../agent/sandbox/AIPanel';
 import { AboutDialog, ExamplesDialog } from './features/workspace/HelpDialogs';
 import { SharedProjectDialog, ShareLinkDialog } from './features/workspace/ShareDialogs';
@@ -320,7 +321,8 @@ export default function App() {
     window.dispatchEvent(new CustomEvent('simuide-reset-view'));
   }, []);
 
-  const selectLibPart = useCallback((type: string) => {
+  const selectLibPart = useCallback((type: string, byKeyboard: boolean) => {
+    if (byKeyboard) { requestPlace(type); return; }
     setPlaceType(type);
     setActiveTool('place');
     if (window.innerWidth < 820) setPartsPanelOpen(false);
@@ -371,6 +373,9 @@ export default function App() {
       className={`studio flex flex-col h-screen overflow-hidden ${dm ? 'dark bg-[#181b20] text-[#e6e8eb]' : 'bg-[#fcfcfa] text-[#191e25]'}`}
       style={{ fontFamily: "'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
+      {activeView === 'simulation' && (
+        <a href={`#${CANVAS_ID}`} className="skip-link" onClick={(e) => { e.preventDefault(); focusCircuit(); }}>Skip to circuit</a>
+      )}
       <header className="studio-head">
         <div className="studio-project">
           <a href="/" className="wordmark" aria-label="SimuIDE Sandbox, back to Learn">

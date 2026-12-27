@@ -22,7 +22,7 @@ interface WireHitsProps {
 /** The invisible, wider area around each wire that takes clicks. */
 export function WireHits({ paths, onClick, onDoubleClick }: WireHitsProps) {
   return (
-    <g>
+    <g data-editing>
       {paths.map((p) => (
         <path
           key={p.wire.id} data-wire={p.wire.id} d={p.d} fill="none" stroke="transparent" strokeWidth={12} strokeLinecap="round" strokeLinejoin="round"
@@ -45,13 +45,13 @@ interface WireLayerProps {
 /** The wires as they are seen. Clicks go through to `WireHits` and the parts. */
 export function WireLayer({ paths, selectedId, deleting, darkMode }: WireLayerProps) {
   return (
-    <g style={{ pointerEvents: 'none' }}>
+    <g data-wires style={{ pointerEvents: 'none' }}>
       {paths.map(({ wire, d, from, to }) => {
         const outline = deleting ? null : wireOutline(wire.color, darkMode);
         const line = { d, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
         return (
           <g key={wire.id}>
-            {wire.id === selectedId && <path {...line} stroke="#0078d7" strokeOpacity={0.35} strokeWidth={9} />}
+            {wire.id === selectedId && <path data-editing {...line} stroke="#0078d7" strokeOpacity={0.35} strokeWidth={9} />}
             {outline && <path {...line} stroke={outline} strokeWidth={3.5} />}
             <path {...line} stroke={deleting ? '#c62828' : wire.color} strokeWidth={2} />
             {[from, to].map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={3} fill={wire.color} stroke={outline ?? 'white'} strokeWidth={0.5} />)}
@@ -95,7 +95,7 @@ export function BendHandles({ path: { wire, route }, scale, onPress, onAdd, onRe
     </g>
   );
   return (
-    <g>
+    <g data-editing>
       {route.points.slice(1).map((b, i) => {
         const a = route.points[i];
         if (Math.hypot(b.x - a.x, b.y - a.y) * scale < MIN_SEGMENT_PX) return null;

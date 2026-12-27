@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Part } from '../project/types';
 import { SimEngine } from './engine';
 import { part, wire } from './testCircuits';
+import blinkHex from './__fixtures__/blink.hex?raw';
+import fadeHex from './__fixtures__/fade_quarter.hex?raw';
 
 describe('SimEngine.probeNetVoltage', () => {
   it('measures 5V, 0V, and midpoint ~2.5V across a voltage divider', () => {
@@ -25,6 +27,26 @@ describe('SimEngine.probeNetVoltage', () => {
     expect(gnd?.voltage).toBeCloseTo(0, 1);
     expect(mid?.floating).toBe(false);
     expect(mid?.voltage).toBeCloseTo(2.5, 1);
+  });
+
+  it('reads PWM as a steady average, as a multimeter does, but follows a slow blink', () => {
+    const uno = part('arduino-uno'), r1 = part('resistor', { value: '1000' }), r2 = part('resistor', { value: '1000' });
+    // A divider, so that the average has to come from the circuit and not from the pin alone.
+    const wires = [wire(uno, '9', r1, '1'), wire(r1, '2', r2, '1'), wire(r2, '2', uno, 'GND.1')];
+    const read = (hex: string, pin: string, frames: number) => {
+      const engine = new SimEngine([uno, r1, r2], wires, hex);
+      for (let i = 0; i < 12; i++) engine.step();
+      return Array.from({ length: frames }, () => { engine.step(); return engine.meterVoltage(...(pin === 'middle' ? [r1.id, '2'] as const : [uno.id, pin] as const))!.voltage; });
+    };
+    const quarter = read(fadeHex, '9', 30);
+    for (const v of quarter) expect(v).toBeCloseTo(1.25, 1);
+    expect(Math.max(...quarter) - Math.min(...quarter)).toBeLessThan(0.01);
+    for (const v of read(fadeHex, 'middle', 5)) expect(v).toBeCloseTo(0.62, 1);
+
+    const blink = read(blinkHex, '13', 60);
+    expect(Math.min(...blink)).toBeLessThan(0.1);
+    expect(Math.max(...blink)).toBeGreaterThan(4.8);
+    expect(blink.filter((v) => v > 0.2 && v < 4.7)).toEqual([]);
   });
 
   it('reports floating pins and returns null for unknown pins', () => {

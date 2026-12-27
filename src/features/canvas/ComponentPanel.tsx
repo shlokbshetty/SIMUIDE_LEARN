@@ -509,7 +509,8 @@ function ComponentIcon({ type }: { type: string }) {
 interface ComponentPanelProps {
   searchRef?: React.Ref<HTMLInputElement>;
   selectedComponent: string | null;
-  onSelectComponent: (type: string) => void;
+  /** `byKeyboard` when it was chosen without a pointer, so a click on the canvas won't follow. */
+  onSelectComponent: (type: string, byKeyboard: boolean) => void;
   darkMode?: boolean;
 }
 
@@ -603,7 +604,7 @@ export function ComponentPanel({ selectedComponent, onSelectComponent, searchRef
             {isOpen(cat.id) && cat.items.map(item => (
               <div key={item.id} className="part-choice" data-selected={selectedComponent === item.id}>
                 <button draggable onDragStart={e => e.dataTransfer.setData('component', item.id)}
-                  aria-pressed={selectedComponent === item.id} onClick={() => onSelectComponent(item.id)}>
+                  aria-pressed={selectedComponent === item.id} onClick={(e) => onSelectComponent(item.id, e.detail === 0)}>
                   <span className="part-symbol"><ComponentIcon type={item.id} /></span>
                   <span>{item.label}<small>{item.sublabel}</small></span>
                 </button>

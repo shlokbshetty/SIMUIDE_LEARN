@@ -41,3 +41,46 @@ test('a part can be reached, moved, rotated, edited and deleted by keyboard', as
   await expect(status).toHaveText('Deleted R1');
   await expect(page.getByRole('application', { name: 'Circuit canvas' })).toBeFocused();
 });
+
+test('a part can be placed without a mouse, and the parts list skipped', async ({ page }) => {
+  await page.goto('/sandbox');
+  await expect(part(page, 'U1')).toBeVisible();
+  const status = page.getByRole('status').first();
+
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to circuit' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(part(page, 'U1')).toBeFocused();
+
+  await page.keyboard.press('Control+f');
+  await page.keyboard.type('buzzer');
+  const choice = page.locator('.part-choice > button:first-child').first();
+  for (let i = 0; i < 8 && !(await choice.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  const buzzer = page.locator('[data-part-id]', { has: page.locator('wokwi-buzzer') });
+  await expect(buzzer).toBeFocused();
+  await expect(status).toContainText('Placed');
+
+  const place = await buzzer.getAttribute('transform');
+  await page.keyboard.press('ArrowLeft');
+  await expect(status).toContainText('Moved');
+  expect(await buzzer.getAttribute('transform')).not.toBe(place);
+});
+
+test('the course map keeps focus and gives it back', async ({ page }) => {
+  await page.goto('/curriculum/preview/index.html?lesson=m1-l1-blink-external-led');
+  const open = page.locator('#courseMapBtn');
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const map = page.getByRole('dialog', { name: 'Course map' });
+  await expect(map).toBeVisible();
+  await expect(map.getByRole('button', { name: 'Close' })).toBeFocused();
+  for (let i = 0; i < 25; i++) {
+    await page.keyboard.press(i < 20 ? 'Tab' : 'Shift+Tab');
+    const behind = await map.evaluate((d) => document.activeElement !== document.body && !d.contains(document.activeElement));
+    expect(behind, 'focus went behind the map').toBe(false);
+  }
+  await page.keyboard.press('Escape');
+  await expect(map).toBeHidden();
+  await expect(open).toBeFocused();
+});

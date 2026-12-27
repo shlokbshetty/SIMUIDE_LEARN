@@ -12,6 +12,7 @@ import {
   formatTimebase,
   stepTimebase,
   TIMEBASES_MS,
+  TRACE_COLORS,
   viewEnd,
 } from './logicAnalyzer';
 
@@ -91,5 +92,20 @@ describe('logic analyzer labels', () => {
     expect(describeTrace(c.trace('2')!, c.now)).toBe('HIGH');
     expect(describeTrace(c.trace('4')!, c.now)).toBe('LOW');
     for (const pin of DEFAULT_LOGIC_CHANNELS) expect(c.trace(pin)).toBeDefined();
+  });
+});
+
+describe('trace colours', () => {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+
+  // The backgrounds of the rows in BottomPanel.
+  it.each([['light', '#f8fafc'], ['dark', '#1f2227']] as const)('can be read as text in %s mode', (theme, background) => {
+    for (const color of TRACE_COLORS[theme]) {
+      const [low, high] = [luminance(color), luminance(background)].sort((a, b) => a - b);
+      expect((high + 0.05) / (low + 0.05), color).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
