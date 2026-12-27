@@ -59,6 +59,14 @@
       $("learner").textContent = $("nameInput").value.trim() || "Your name";
     }
 
+    // Certificates belong to whoever is signed in.
+    window.addEventListener("simuide-learn-switched", () => location.reload());
+    void onLearnAuthChanged((user) => {
+      if (!status?.earned || !user?.displayName || $("nameInput").value) return;
+      $("nameInput").value = user.displayName.slice(0, 60);
+      showName();
+    });
+
     if (status?.earned) {
       const covered = status.modules.flatMap((m) => m.lessons);
       const date = completionDate(store, covered);
@@ -85,11 +93,6 @@
         if (!$("nameInput").value.trim()) { $("nameInput").focus(); return; }
         document.title = `${status.level} certificate - ${$("nameInput").value.trim()}`; // the suggested file name
         window.print();
-      });
-      void onLearnAuthChanged((user) => {
-        if (!user?.displayName || $("nameInput").value) return;
-        $("nameInput").value = user.displayName.slice(0, 60);
-        showName();
       });
     } else {
       $("nameForm").hidden = true;

@@ -39,6 +39,8 @@ export interface ProjectState extends Project {
   past: CircuitSnapshot[];
   future: CircuitSnapshot[];
   clipboard: Clipboard | null;
+  /** Goes up each time another circuit takes the place of this one, unlike when it is edited. Not saved. */
+  replaced: number;
 
   // Parts and wires (each call is one undo step)
   addPart: (type: string, x: number, y: number, attrs?: Record<string, string>) => Part;
@@ -55,6 +57,8 @@ export interface ProjectState extends Project {
   editWire: (id: string, edit: { color?: string; bends?: Point[] }) => void;
   removeWires: (ids: string[]) => void;
   applyCircuitSnapshot: (parts: Part[], wires: Wire[]) => void;
+  /** Like `applyCircuitSnapshot`, for a circuit that has nothing to do with the current one, such as a template. */
+  replaceCircuit: (parts: Part[], wires: Wire[]) => void;
   clearCircuit: () => void;
 
   // Selection and clipboard
@@ -187,6 +191,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     past: [],
     future: [],
     clipboard: null,
+    replaced: 0,
 
     addPart: (type, x, y, attrs = {}) => {
       const s = get();
@@ -287,6 +292,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     },
 
     applyCircuitSnapshot: (parts, wires) => commit({ parts, wires }, { selectedIds: [] }),
+
+    replaceCircuit: (parts, wires) => commit({ parts, wires }, { selectedIds: [], replaced: get().replaced + 1 }),
 
     clearCircuit: () => commit({ parts: [], wires: [] }, { selectedIds: [] }),
 
@@ -420,7 +427,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
     loadProject: (project) => {
       activeBatch = null;
-      set({ ...projectFields(project), cloud: null, selectedIds: [], selectedWireId: null, past: [], future: [] });
+      set({ ...projectFields(project), cloud: null, selectedIds: [], selectedWireId: null, past: [], future: [], replaced: get().replaced + 1 });
     },
     newProject: () => get().loadProject(emptyProject()),
     setName: (name) => set({ name }),

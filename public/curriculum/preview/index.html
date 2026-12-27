@@ -4642,9 +4642,17 @@
         renderCodeWindow(lesson);
       });
 
+      // Someone else signed in or out, so this is another learner's progress.
+      function showOtherLearner() {
+        store = SimuEngine.loadProgressStore();
+        showProgress();
+      }
+      window.addEventListener("simuide-learn-switched", showOtherLearner);
+
       // Another tab saved. Building on its copy keeps the work of both.
       window.addEventListener("storage", (e) => {
-        if (e.key === SimuEngine.STORAGE_KEY || e.key === null) store = SimuEngine.loadProgressStore();
+        if (e.key === SimuEngine.OWNER_KEY) showOtherLearner();
+        else if (e.key === SimuEngine.STORAGE_KEY || e.key === null) store = SimuEngine.loadProgressStore();
       });
 
       // ── Backup file ──
@@ -4693,7 +4701,9 @@
         SimuEngine.saveProgressStore(store);
         showProgress();
         syncProgressNow();
-        setBackupMessage(`Progress imported.${backup.skipped ? ` Skipped ${count(backup.skipped, "lesson")} that this course no longer has.` : ""}`);
+        const skipped = backup.skipped ? ` Skipped ${count(backup.skipped, "lesson")} that this course no longer has.` : "";
+        const changed = backup.changed ? ` Some steps, wires or code for ${count(backup.changed, "lesson")} no longer fit and were left out.` : "";
+        setBackupMessage(`Progress imported.${skipped}${changed}`);
       });
 
       el.teacherModeToggle.addEventListener("change", (e) => { store.teacherMode = e.target.checked; SimuEngine.saveProgressStore(store); renderCourseMap(); });
@@ -5391,8 +5401,12 @@
       if (!uid || !engine || syncing) return;
       syncing = true;
       try {
+        // The progress here is not this account's, for example because the storage was too full to switch.
+        if (localStorage.getItem(engine.OWNER_KEY) !== uid) return;
         if (mergedUid !== uid) {
           const remote = await loadLearnProgressFromFirestore(uid);
+          // Someone else may have signed in meanwhile, and this isn't theirs.
+          if (currentUserObj?.uid !== uid) return;
           if (remote) {
             engine.saveProgressStore(engine.mergeLearnProgress(engine.loadProgressStore(), remote));
             window.dispatchEvent(new Event("simuide-learn-merged"));

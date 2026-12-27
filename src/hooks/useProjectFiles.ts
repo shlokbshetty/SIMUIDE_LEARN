@@ -118,7 +118,7 @@ export function useProjectFiles(report: (msg: string) => void) {
       const diagram = parseDiagram(text);
       if (!diagram) { apply(parseProject(text), file.name); return; }
       const { parts, wires, warnings } = fromWokwi(diagram);
-      useProjectStore.getState().applyCircuitSnapshot(parts, wires);
+      useProjectStore.getState().replaceCircuit(parts, wires);
       fitView();
       report([`Imported the circuit from ${file.name}. Your sketch is unchanged`, ...warnings].join(' · '));
     } catch (err) {

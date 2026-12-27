@@ -42,7 +42,7 @@ export function useBuildActions({ report, showOutput, showProblems, showError }:
     if (useArduinoStore.getState().compileStatus === 'running') return;
 
     // Check the wiring first: errors stop here, warnings are listed in Problems.
-    const { parts, wires } = useProjectStore.getState();
+    const { parts, wires, replaced } = useProjectStore.getState();
     const problems = checkCircuit(parts, wires);
     sim.setProblems(problems);
     const errors = problems.filter((p) => p.level === 'error');
@@ -57,6 +57,11 @@ export function useBuildActions({ report, showOutput, showProblems, showError }:
     showOutput();
     report('Compiling sketch for simulation…');
     const ok = await arduino.compile(sketchFilesForBuild());
+    // Compiling takes a while, and this program isn't for a circuit opened in the meantime.
+    if (useProjectStore.getState().replaced !== replaced) {
+      report('Another circuit was opened, so the simulation was not started');
+      return;
+    }
     const hex = useArduinoStore.getState().lastCompiledHex;
     if (!ok || !hex) {
       showError(ok ? 'The compiler returned no program to run' : 'The sketch did not build: see Output');

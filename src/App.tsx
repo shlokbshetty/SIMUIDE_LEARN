@@ -310,7 +310,7 @@ export default function App() {
   const loadTemplate = useCallback((template: CircuitTemplate) => {
     if (!window.confirm(`Load the "${template.name}" circuit template? This replaces the current circuit and main sketch.`)) return;
     const project = useProjectStore.getState();
-    project.applyCircuitSnapshot(template.parts, template.wires);
+    project.replaceCircuit(template.parts, template.wires);
     const main = project.files.find((f) => f.id === project.mainFileId);
     if (main) project.setFileContent(main.id, template.code);
     project.setName(template.name);

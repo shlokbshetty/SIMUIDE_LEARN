@@ -5,7 +5,7 @@ import { shiftBends } from '../../project/wires';
 import { PartView } from './PartView';
 import { drawerSide, PartInspector } from './PartInspector';
 import { CanvasPin, drawnPartBounds, findNearestPin, partPins, pinPosition, recordTypePins, rotatedPartBounds, wireColorFor } from './pins';
-import { buildPath, nearestOnRoute, Rect, routeWire } from './wireRouting';
+import { buildPath, nearestOnRoute, Rect, routeWire, routeWires, WireLines } from './wireRouting';
 import { BendHandles, WireHits, WireLayer, wirePath, type WirePath } from './WireLayer';
 import { WireBar } from './WireBar';
 import { findWireColor, WIRE_COLORS } from './wireColors';
@@ -648,19 +648,23 @@ export function CircuitCanvas({
     return drawnPartBounds({ ...p, x: p.x + o.dx, y: p.y + o.dy });
   }), [parts, offsetOf]);
 
-  const wirePaths = useMemo(() => wires.flatMap((w) => {
-    const a = partById.get(w.from.partId);
-    const b = partById.get(w.to.partId);
-    if (!a || !b) return [];
-    const oa = offsetOf(a.id), ob = offsetOf(b.id);
-    const from = pinPosition(a, w.from.pin, oa);
-    const to = pinPosition(b, w.to.pin, ob);
-    if (!from || !to) return [];
-    const bends = bendDrag?.wireId === w.id ? bendDrag.bends : shiftBends(w, oa, ob).bends ?? [];
+  const wirePaths = useMemo(() => {
     const at = (p: Part, o: { dx: number; dy: number }) => ({ ...p, x: p.x + o.dx, y: p.y + o.dy });
-    return [wirePath({ ...w, bends }, from, to, routeWire(wireEnd(at(a, oa), from), wireEnd(at(b, ob), to), bends, obstacles))];
+    const shown = wires.flatMap((w) => {
+      const a = partById.get(w.from.partId);
+      const b = partById.get(w.to.partId);
+      if (!a || !b) return [];
+      const oa = offsetOf(a.id), ob = offsetOf(b.id);
+      const from = pinPosition(a, w.from.pin, oa);
+      const to = pinPosition(b, w.to.pin, ob);
+      if (!from || !to) return [];
+      const bends = bendDrag?.wireId === w.id ? bendDrag.bends : shiftBends(w, oa, ob).bends ?? [];
+      return [{ wire: { ...w, bends }, from: wireEnd(at(a, oa), from), to: wireEnd(at(b, ob), to), bends }];
+    });
+    const routes = routeWires(shown, obstacles);
+    return shown.map((s, i) => wirePath(s.wire, s.from.pin, s.to.pin, routes[i]));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [wires, partById, obstacles, offsetOf, bendDrag, pinsVersion]);
+  }, [wires, partById, obstacles, offsetOf, bendDrag, pinsVersion]);
   const selectedWire = (activeTool === 'select' || activeTool === 'pan') && !marquee?.drawn ? wires.find((w) => w.id === selectedWireId) : undefined;
   const selectedPath = selectedWire && wirePaths.find((p) => p.wire.id === selectedWire.id);
 
@@ -756,6 +760,49 @@ export function CircuitCanvas({
           }}
         />
       )}
+      {activeTool === 'probe' && (() => {
+        void simView;
+        const { probePin: probeFn, probeContinuity } = useSimulationStore.getState();
+        const redReading = isSimulating && redProbe ? probeFn(redProbe.partId, redProbe.pin) : null;
+        const blackReading = isSimulating && blackProbe ? probeFn(blackProbe.partId, blackProbe.pin) : null;
+        const connected = isSimulating && redProbe && blackProbe ? probeContinuity(redProbe, blackProbe) : false;
+        const meter = evaluateMultimeter(redReading, blackReading, connected);
+        return (
+          <div
+            role="status"
+            className={`absolute top-3 right-4 z-20 w-[228px] rounded-xl border p-3 shadow-lg text-[11.5px] ${
+              darkMode ? 'bg-[#1f232a]/95 border-white/15 text-[#e2e8f0]' : 'bg-white/95 border-[#d0d5d3] text-[#191e25]'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="font-bold tracking-tight">Multimeter</span>
+              <button
+                type="button"
+                onClick={clearProbes}
+                className="text-[10.5px] opacity-70 hover:opacity-100"
+              >
+                Clear
+              </button>
+            </div>
+            <div className={`font-mono text-[20px] font-bold mb-1.5 ${meter.deltaText === 'FLOAT' ? 'text-[#d97706]' : darkMode ? 'text-[#ff9b68]' : 'text-[#c84b14]'}`}>
+              {isSimulating ? meter.deltaText : 'Stopped'}
+            </div>
+            <div className="space-y-0.5 font-mono text-[10.5px]">
+              <div className="flex justify-between gap-2">
+                <span className={`font-semibold ${darkMode ? 'text-[#f87171]' : 'text-[#dc2626]'}`}>V+ {redProbe?.label ?? '—'}</span>
+                <span>{meter.redText}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="opacity-80 font-semibold">COM {blackProbe?.label ?? '—'}</span>
+                <span>{meter.blackText}</span>
+              </div>
+            </div>
+            <p className="mt-1.5 text-[10.5px] opacity-75">
+              {isSimulating ? meter.status : 'Start simulation to read live voltage.'}
+            </p>
+          </div>
+        );
+      })()}
       <div
         id={CANVAS_ID}
         ref={containerRef}
@@ -818,7 +865,9 @@ export function CircuitCanvas({
             {wireStart && wirePreview && (() => {
               const start = partById.get(wireStart.partId);
               if (!start) return null;
-              const { points } = routeWire(wireEnd(start, wireStart), { pin: wirePreview, rect: null }, wireBends, obstacles);
+              const lines = new WireLines();
+              wirePaths.forEach((p) => lines.add(p.route.points));
+              const { points } = routeWire(wireEnd(start, wireStart), { pin: wirePreview, rect: null }, wireBends, obstacles, lines);
               return (
                 <path
                   d={buildPath(points)}
@@ -884,50 +933,6 @@ export function CircuitCanvas({
             {hint.text}
           </div>
         )}
-
-        {activeTool === 'probe' && (() => {
-          void simView;
-          const { probePin: probeFn, probeContinuity } = useSimulationStore.getState();
-          const redReading = isSimulating && redProbe ? probeFn(redProbe.partId, redProbe.pin) : null;
-          const blackReading = isSimulating && blackProbe ? probeFn(blackProbe.partId, blackProbe.pin) : null;
-          const connected = isSimulating && redProbe && blackProbe ? probeContinuity(redProbe, blackProbe) : false;
-          const meter = evaluateMultimeter(redReading, blackReading, connected);
-          return (
-            <div
-              role="status"
-              className={`absolute top-3 right-4 z-20 w-[228px] rounded-xl border p-3 shadow-lg text-[11.5px] ${
-                darkMode ? 'bg-[#1f232a]/95 border-white/15 text-[#e2e8f0]' : 'bg-white/95 border-[#d0d5d3] text-[#191e25]'
-              }`}
-            >
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="font-bold tracking-tight">Multimeter</span>
-                <button
-                  type="button"
-                  onClick={clearProbes}
-                  className="text-[10.5px] opacity-70 hover:opacity-100"
-                >
-                  Clear
-                </button>
-              </div>
-              <div className={`font-mono text-[20px] font-bold mb-1.5 ${meter.deltaText === 'FLOAT' ? 'text-[#d97706]' : darkMode ? 'text-[#ff9b68]' : 'text-[#c84b14]'}`}>
-                {isSimulating ? meter.deltaText : 'Stopped'}
-              </div>
-              <div className="space-y-0.5 font-mono text-[10.5px]">
-                <div className="flex justify-between gap-2">
-                  <span className={`font-semibold ${darkMode ? 'text-[#f87171]' : 'text-[#dc2626]'}`}>V+ {redProbe?.label ?? '—'}</span>
-                  <span>{meter.redText}</span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="opacity-80 font-semibold">COM {blackProbe?.label ?? '—'}</span>
-                  <span>{meter.blackText}</span>
-                </div>
-              </div>
-              <p className="mt-1.5 text-[10.5px] opacity-75">
-                {isSimulating ? meter.status : 'Start simulation to read live voltage.'}
-              </p>
-            </div>
-          );
-        })()}
 
         {parts.length === 0 && (
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">

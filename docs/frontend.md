@@ -41,7 +41,8 @@ SimuIDE's browser application consists of two workspaces served from one Vite + 
 
 - **46 supported parts** are shown in `ComponentPanel.tsx` (filtered via `isSupportedPart` from `src/sim/parts.ts`). Unsupported parts loaded from external files render as grey placeholder boxes and are skipped by the solver.
 - **Part Inspector (`PartInspector.tsx`):** Selecting a single part opens editable properties (label, rotation, resistance/capacitance values, LED color, sensor values). Updates apply immediately, even during simulation.
-- **Wires (`WireLayer.tsx`, `wireRouting.ts`, `useBendDrag.ts`):** Click a wire to pick a color or drag bend handles. Double-click a wire to add a bend, or double-click a bend to remove it. Wires without manual bends route orthogonally around parts.
+- **Wires (`WireLayer.tsx`, `wireRouting.ts`, `useBendDrag.ts`):** Click a wire to pick a color or drag bend handles. Double-click a wire to add a bend, or double-click a bend to remove it. Wires without manual bends route orthogonally around parts and beside each other, so that they can be told apart; in a crowded circuit some may still share a line.
+- **Replacing the circuit:** Opening another project, a template or a Wokwi circuit stops the simulation. Whatever swaps the circuit as a whole must raise `replaced` in `useProjectStore` (`loadProject` and `replaceCircuit` do); edits use the other actions and apply while it runs.
 - **Multi-select & Arrange (`arrange.ts`, `SelectionBar.tsx`):** Drag a marquee box to select multiple parts, then align or distribute them cleanly.
 - **Virtual Multimeter (`multimeter.ts`):** Place Red and Black (COM) probes on any two pins to measure voltage difference, floating state, and real circuit continuity.
 - **Power Budget (`powerBudget.ts`):** Live status bar readout of board current (`mA / 500 mA`) and battery current, warning at 80% (`400 mA`) and alerting on shorts or pin overloads (`> 40 mA`).
@@ -72,8 +73,9 @@ SimuIDE's browser application consists of two workspaces served from one Vite + 
 `public/curriculum/preview/progress.mjs` manages learner progress in `localStorage` under `simuide.learn.v1`:
 
 - **Per-lesson canvases:** Wires, part positions, rotations, resistor values, and LED colors save automatically; *Fix fault* circuits never overwrite learner work.
+- **One learner at a time:** Each account on a device, and its guests, has its own progress. `simuide.learn.owner` says whose is in place. When someone else signs in or out, `switchOwner` sets it aside under `simuide.learn.v1:<uid or guest>` and brings theirs back; `firebase-learn.mjs` does this for every page and sends `simuide-learn-switched`, after which a page has to read the progress again.
 - **Cloud merge:** Signed-in Firebase users merge remote progress with local state before pushing updates every 15 seconds. Canvases are serialized as `canvasJson` for Firestore compatibility.
-- **Backup:** *Course map → Export progress / Import progress* saves and validates versioned JSON backups.
+- **Backup:** *Course map → Export progress / Import progress* saves and validates versioned JSON backups. A damaged file is rejected as a whole; work that no longer fits because a lesson has changed is left out and mentioned.
 - **Certificates:** `certificate.html?for=beginner|intermediate|advanced|course` renders a printable/PDF completion certificate once all required lessons are finished.
 
 ---

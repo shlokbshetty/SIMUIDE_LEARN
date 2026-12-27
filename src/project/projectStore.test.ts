@@ -17,6 +17,25 @@ describe('project store', () => {
     expect([a.label, b.label]).toEqual(['R1', 'R2']);
   });
 
+  it('counts when another circuit takes over, but not edits or undo', () => {
+    const count = () => store().replaced;
+    let before = count();
+    const uno = store().addPart('arduino-uno', 0, 0);
+    store().applyCircuitSnapshot([uno], []);
+    store().clearCircuit();
+    store().undo();
+    expect(count()).toBe(before);
+
+    before = count();
+    store().replaceCircuit([], []);
+    expect(count()).toBe(before + 1);
+    store().undo();
+    expect(store().parts).toEqual([uno]);
+    store().newProject();
+    expect(count()).toBe(before + 2);
+    expect(store().getProject()).not.toHaveProperty('replaced');
+  });
+
   it('removes a part together with its wires', () => {
     const uno = store().addPart('arduino-uno', 0, 0);
     const led = store().addPart('led', 0, 0);
