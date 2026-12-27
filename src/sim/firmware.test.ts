@@ -163,3 +163,36 @@ describe('logic capture', () => {
     expect(Math.abs(micros - 20 * 58)).toBeLessThan(10);
   });
 });
+
+describe('supply current from a sketch', () => {
+  it('counts a HIGH pin, and drops to nothing when it goes LOW', () => {
+    const c = ledOn('13');
+    const engine = new SimEngine(c.parts, c.wires, blinkHex);
+    const seen = Array.from({ length: 30 }, () => engine.step(FRAME_CYCLES).power.boardAmps);
+    // (5 − 1.8) / (220 + 15 + 25)
+    expect(Math.max(...seen)).toBeCloseTo(0.0123, 3);
+    expect(Math.min(...seen)).toBeCloseTo(0, 4);
+  });
+
+  it('averages PWM steadily', () => {
+    const c = ledOn('9');
+    const engine = new SimEngine(c.parts, c.wires, fadeHex);
+    runFor(engine, 0.1);
+    for (let i = 0; i < 30; i++) {
+      const share = engine.step(FRAME_CYCLES).power.boardAmps / 0.0123;
+      expect(share).toBeGreaterThan(0.2);
+      expect(share).toBeLessThan(0.3);
+    }
+  });
+
+  it('marks an overloaded pin and its LED, without flicker on PWM', () => {
+    const uno = part('arduino-uno'), d = part('led');
+    const engine = new SimEngine([uno, d], [wire(uno, '9', d, 'A'), wire(d, 'C', uno, 'GND.1')], fadeHex);
+    runFor(engine, 0.5);
+    for (let i = 0; i < 60; i++) {
+      const faults = engine.step(FRAME_CYCLES).faults.map((f) => [f.partId, f.pin, f.level]);
+      expect(faults).toContainEqual([uno.id, '9', 'error']);
+      expect(faults).toContainEqual([d.id, undefined, 'warning']);
+    }
+  });
+});

@@ -6,7 +6,7 @@ import { ValueEditor, EDITABLE_ATTRS } from './ValueEditor';
 import { ReadingEditor, READINGS } from './ReadingEditor';
 import { CanvasPin, findNearestPin, partPins, pinPosition, recordTypePins, rotatedPartBounds, wireColorFor } from './pins';
 import { Rect, routeWire } from './wireRouting';
-import { SimOverlay } from './SimOverlay';
+import { FaultOverlay, SimOverlay } from './SimOverlay';
 import { evaluateMultimeter, type ProbeTarget } from './multimeter';
 import { useSimBinding } from './useSimBinding';
 import { useSimulationStore } from '../../store/simulationStore';
@@ -532,6 +532,8 @@ export function CircuitCanvas({
                 <circle cx={wp.to.x} cy={wp.to.y} r={3} fill={wp.wire.color} stroke="white" strokeWidth={0.5} />
               </g>
             ))}
+
+            <FaultOverlay parts={parts} wires={wires} offsetOf={offsetOf} />
 
             {wireStart && wirePreview && (() => {
               const start = partById.get(wireStart.partId);

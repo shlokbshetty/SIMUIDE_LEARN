@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { EMPTY_VIEW, SimEngine, FRAME_CYCLES, type Diagnostic, type SimView } from '../sim/engine';
+import { EMPTY_VIEW, findWiringFaults, SimEngine, FRAME_CYCLES, type Diagnostic, type SimView } from '../sim/engine';
 import { CPU_HZ } from '../sim/avr';
 import type { LogicCapture } from '../sim/logicCapture';
 import { nearestBaud } from '../sim/serial';
@@ -22,6 +22,8 @@ interface SimulationState {
   view: SimView;
   /** Problems from the last check and from the running circuit. */
   problems: Diagnostic[];
+  /** Shorts and overloads the last check found, shown while nothing is running. */
+  wiringFaults: Diagnostic[];
   setProblems: (problems: Diagnostic[]) => void;
   start: (hex: string) => void;
   stop: () => void;
@@ -51,8 +53,13 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   sketchBaud: null,
   view: EMPTY_VIEW,
   problems: [],
+  wiringFaults: [],
 
-  setProblems: (problems) => set({ problems }),
+  setProblems: (problems) => {
+    const { parts, wires } = useProjectStore.getState();
+    // While running, the live view has the faults.
+    set({ problems, wiringFaults: get().isRunning ? [] : findWiringFaults(parts, wires) });
+  },
 
   start: (hex) => {
     get().stop();
@@ -95,7 +102,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       set(update);
       frame = requestAnimationFrame(tick);
     };
-    set({ isRunning: true, serialLog: [], logic: e.logic, sketchBaud: null, view: EMPTY_VIEW });
+    set({ isRunning: true, wiringFaults: [], serialLog: [], logic: e.logic, sketchBaud: null, view: EMPTY_VIEW });
     frame = requestAnimationFrame(tick);
   },
 
@@ -131,3 +138,11 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
     else set({ logic: null });
   },
 }));
+
+// Faults found before a run stay marked until the wiring is fixed.
+useProjectStore.subscribe((s, prev) => {
+  if (s.parts === prev.parts && s.wires === prev.wires) return;
+  const { isRunning, wiringFaults } = useSimulationStore.getState();
+  if (isRunning || wiringFaults.length === 0) return;
+  useSimulationStore.setState({ wiringFaults: findWiringFaults(s.parts, s.wires) });
+});

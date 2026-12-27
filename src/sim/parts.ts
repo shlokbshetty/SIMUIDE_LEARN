@@ -3,7 +3,7 @@
  * Pin names match each Wokwi element's `pinInfo`, so wires drawn on the canvas
  * refer to the same names the engine uses.
  */
-import type { Part } from '../project/types';
+import type { Part, Wire } from '../project/types';
 
 /** An electrical element between this part's pins. */
 export type Element =
@@ -467,6 +467,16 @@ const DEFS: PartDef[] = [
 ];
 
 export const PART_DEFS: ReadonlyMap<string, PartDef> = new Map(DEFS.map((d) => [d.type, d]));
+
+/**
+ * The wired pins among those a part joins to `pin` internally, such as an
+ * Uno's GND pins, or `pin` itself if none are wired.
+ */
+export function wiredPins(part: Part, pin: string, wires: Wire[]): string[] {
+  const group = PART_DEFS.get(part.type)?.links.find((g) => g.includes(pin)) ?? [pin];
+  const wired = group.filter((name) => wires.some((w) => [w.from, w.to].some((end) => end.partId === part.id && end.pin === name)));
+  return wired.length > 0 ? wired : [pin];
+}
 
 export function isSupportedPart(type: string): boolean {
   return PART_DEFS.has(type);

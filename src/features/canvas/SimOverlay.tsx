@@ -1,11 +1,39 @@
-import type { Part } from '../../project/types';
+import type { Part, Wire } from '../../project/types';
 import { useSimulationStore } from '../../store/simulationStore';
-import { isLed } from '../../sim/parts';
+import { isLed, wiredPins } from '../../sim/parts';
 import { LED_GLOW, partSize } from './partVisuals';
-import { rotateLocalPoint } from './pins';
+import { pinPosition, rotatedPartBounds, rotateLocalPoint } from './pins';
+
+type OffsetOf = (id: string) => { dx: number; dy: number };
+
+/** Pulsing marks on shorted or overloaded pins and parts, live or from the last wiring check. */
+export function FaultOverlay({ parts, wires, offsetOf }: { parts: Part[]; wires: Wire[]; offsetOf: OffsetOf }) {
+  const faults = useSimulationStore((s) => (s.isRunning ? s.view.faults : s.wiringFaults));
+  return (
+    <g style={{ pointerEvents: 'none' }}>
+      {faults.map((f) => {
+        const part = parts.find((p) => p.id === f.partId);
+        if (!part) return null;
+        const offset = offsetOf(part.id);
+        const color = f.level === 'error' ? '#dc2626' : '#f59e0b';
+        const key = `${part.id}|${f.key}`;
+        const pins = (f.pin ? wiredPins(part, f.pin, wires) : []).flatMap((name) => pinPosition(part, name, offset) ?? []);
+        if (pins.length > 0) {
+          return (
+            <g key={key} className="fault-pulse">
+              {pins.map((p) => <circle key={`${p.x},${p.y}`} cx={p.x} cy={p.y} r={9} fill={color} fillOpacity={0.25} stroke={color} strokeWidth={2.5} />)}
+            </g>
+          );
+        }
+        const b = rotatedPartBounds(part, offset.dx, offset.dy);
+        return <rect key={key} className="fault-pulse" x={b.x - 5} y={b.y - 5} width={b.w + 10} height={b.h + 10} rx={6} fill={color} fillOpacity={0.12} stroke={color} strokeWidth={2.5} />;
+      })}
+    </g>
+  );
+}
 
 /** Glow around lit LEDs and rings around sounding buzzers, from the running simulation. */
-export function SimOverlay({ parts, offsetOf }: { parts: Part[]; offsetOf: (id: string) => { dx: number; dy: number } }) {
+export function SimOverlay({ parts, offsetOf }: { parts: Part[]; offsetOf: OffsetOf }) {
   const view = useSimulationStore((s) => s.view);
   const running = useSimulationStore((s) => s.isRunning);
   if (!running) return null;
