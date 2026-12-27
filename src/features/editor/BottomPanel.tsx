@@ -23,6 +23,7 @@ import {
   describeTrace,
   formatTimebase,
   stepTimebase,
+  TRACE_COLORS,
   viewEnd,
 } from "./logicAnalyzer";
 
@@ -442,7 +443,7 @@ function LogicAnalyzerTab({ dm }: { dm: boolean }) {
     </button>
   );
 
-  const traceColors = ["#c84b14", "#2563eb", "#16a34a", "#9333ea", "#ca8a04", "#0891b2"];
+  const traceColors = TRACE_COLORS[dm ? "dark" : "light"];
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden" style={{ scrollbarColor: `${mutedCol} transparent` }}>

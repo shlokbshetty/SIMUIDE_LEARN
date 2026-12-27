@@ -112,6 +112,8 @@ function showOled(part: Part, el: WokwiEl, view: SimView): void {
 }
 
 function showMatrix(part: Part, el: WokwiEl, view: SimView): void {
+  // The element throws if its pixels are set before it has drawn them, as when it has only just been placed.
+  if (!el.shadowRoot?.querySelector('.pixel')) return;
   const colors = view.pixels[part.id];
   redrawIfNew(el, colors?.join() ?? '', () => {
     const setPixel = el.setPixel as (row: number, col: number, rgb: { r: number; g: number; b: number }) => void;

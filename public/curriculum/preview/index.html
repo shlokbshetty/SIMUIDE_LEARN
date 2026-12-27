@@ -909,33 +909,26 @@
     }
 
     /* COURSE MAP MODAL */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(17, 21, 28, 0.52);
-      z-index: 80;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .modal-backdrop.is-open { display: flex; }
+    .course-modal::backdrop { background: rgba(17, 21, 28, 0.52); }
     @keyframes modalRise {
       from { opacity: 0; transform: translateY(8px) scale(0.99); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .course-modal {
-      width: min(1000px, 100%);
+      width: min(1000px, calc(100% - 40px));
       max-height: 88vh;
+      margin: auto;
+      padding: 0;
       background: var(--bg);
+      color: inherit;
       border: 1px solid var(--border-strong);
       border-radius: 16px;
       box-shadow: 0 20px 50px rgba(17, 21, 28, 0.22);
-      display: flex;
       flex-direction: column;
       overflow: hidden;
       animation: modalRise 220ms var(--ease-out);
     }
+    .course-modal[open] { display: flex; }
     .modal-head {
       display: flex;
       align-items: center;
@@ -1661,8 +1654,7 @@
   </div>
 
   <!-- COURSE MAP MODAL -->
-  <div class="modal-backdrop" id="courseMapModal" aria-hidden="true">
-    <div class="course-modal" role="dialog" aria-labelledby="courseMapTitle">
+  <dialog class="course-modal" id="courseMapModal" aria-labelledby="courseMapTitle">
       <div class="modal-head">
         <h2 class="modal-title" id="courseMapTitle">Course map</h2>
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
@@ -1675,15 +1667,14 @@
           <input id="importProgressInput" type="file" accept=".json,application/json" hidden />
           <button class="btn btn-sm" id="resetProgressBtn" type="button">Reset progress</button>
           <button class="btn btn-accent btn-sm" id="resumeLabBtn" type="button">Resume latest</button>
-          <button class="btn btn-sm" id="closeCourseMapBtn" type="button">Close</button>
+          <button class="btn btn-sm" id="closeCourseMapBtn" type="button" autofocus>Close</button>
         </div>
       </div>
       <p class="backup-message" id="backupMessage" role="status" hidden></p>
       <div class="course-toolbar" id="courseMapToolbar"></div>
       <div class="course-certificates" id="courseCertificates"></div>
       <div class="modal-body" id="courseMapBody"></div>
-    </div>
-  </div>
+  </dialog>
 
   <script src="./vendor/wokwi-elements.bundle.min.js"></script>
   <script src="./lessons-bundle.js"></script>
@@ -2368,7 +2359,7 @@
             previewLessons.set(preview, lesson);
             previewObserver.observe(preview);
             btn.addEventListener("click", () => {
-              el.courseMapModal.classList.remove("is-open");
+              el.courseMapModal.close();
               loadLesson(idx);
             });
             grid.appendChild(btn);
@@ -4600,11 +4591,10 @@
 
       // Listeners
       el.courseMapBtn.addEventListener("click", () => {
-        el.courseMapModal.classList.add("is-open");
-        el.courseMapModal.setAttribute("aria-hidden", "false");
+        el.courseMapModal.showModal();
         renderCourseMap();
       });
-      el.closeCourseMapBtn.addEventListener("click", () => { el.courseMapModal.classList.remove("is-open"); el.courseMapModal.setAttribute("aria-hidden", "true"); });
+      el.closeCourseMapBtn.addEventListener("click", () => el.courseMapModal.close());
       document.getElementById("resetProgressBtn")?.addEventListener("click", () => {
         if (!window.confirm("Reset all progress? This clears your completed lessons, wires, code and answers. Export a backup first if you may want them back.")) return;
         store = SimuEngine.normalizeProgress({ teacherMode: store.teacherMode });
@@ -4711,7 +4701,7 @@
       el.teacherModeToggle.addEventListener("change", (e) => { store.teacherMode = e.target.checked; SimuEngine.saveProgressStore(store); renderCourseMap(); });
       el.resumeLabBtn.addEventListener("click", () => {
         const idx = data.lessons.findIndex((l) => l.id === store.lastLessonId);
-        el.courseMapModal.classList.remove("is-open");
+        el.courseMapModal.close();
         loadLesson(idx >= 0 ? idx : 0);
       });
 
@@ -5248,6 +5238,8 @@
 
       window.addEventListener("resize", () => { if (state.tutorial.active) renderSpotlight(); });
       window.addEventListener("keydown", (e) => {
+        // The course map covers the lesson, so these keys aren't meant for it. Escape closes the map by itself.
+        if (el.courseMapModal.open) return;
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && document.activeElement !== el.codeEditor) {
           e.preventDefault();
           if (e.shiftKey) redoCanvas(); else undoCanvas();
@@ -5274,16 +5266,14 @@
           return;
         }
         if (e.key === "Escape") {
-          if (compact.matches && panelButton.getAttribute("aria-expanded") === "true" && !el.courseMapModal.classList.contains("is-open")) {
+          if (compact.matches && panelButton.getAttribute("aria-expanded") === "true") {
             showPanel(false);
             panelButton.focus();
             return;
           }
           state.inspectedPartId = null;
           renderPartInspector();
-          if (el.courseMapModal.classList.contains("is-open")) {
-            el.courseMapModal.classList.remove("is-open");
-          } else if (state.tutorial.active) stopTutorial(true);
+          if (state.tutorial.active) stopTutorial(true);
           else if (state.wireStartPin) { state.wireStartPin = null; state.wirePreview = null; drawWires(); drawPinsOverlay(); }
         }
       });

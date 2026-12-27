@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type React from 'react';
 import type { Point, Wire } from '../../project/types';
 
-/** Screen pixels the mouse moves before a press on a handle becomes a drag. */
-const DRAG_MIN_PX = 3;
+/** Screen pixels the mouse moves before a press on a handle or part becomes a drag. */
+export const DRAG_MIN_PX = 3;
 /** How close to line up with a neighbouring bend or pin, in canvas units. */
 const ALIGN_DIST = 6;
 

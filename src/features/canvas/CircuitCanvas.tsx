@@ -9,10 +9,10 @@ import { buildPath, nearestOnRoute, Rect, routeWire, routeWires, WireLines } fro
 import { BendHandles, WireHits, WireLayer, wirePath, type WirePath } from './WireLayer';
 import { WireBar } from './WireBar';
 import { findWireColor, WIRE_COLORS } from './wireColors';
-import { snapBend, useBendDrag } from './useBendDrag';
+import { DRAG_MIN_PX, snapBend, useBendDrag } from './useBendDrag';
 import { isBreadboard, wireEnd } from './projectRoute';
 import { partsInRect, rectBetween } from './arrange';
-import { CANVAS_ID, isDialogOpen, isPartControl, keepFocusOnCanvas, nudge, panToShow } from './keyboard';
+import { CANVAS_ID, freeSpot, isDialogOpen, isPartControl, keepFocusOnCanvas, nudge, onPlaceRequest, panToShow } from './keyboard';
 import { SelectionBar } from './SelectionBar';
 import { FaultOverlay, SimOverlay } from './SimOverlay';
 import { evaluateMultimeter, type ProbeTarget } from './multimeter';
@@ -49,7 +49,19 @@ const VIRTUAL_H = 1800;
 const VIRTUAL_MIN_X = -200;
 const VIRTUAL_MIN_Y = -200;
 
-interface DragState { ids: string[]; startX: number; startY: number; dx: number; dy: number; moved: boolean; /** The property drawer was already showing. */ inspecting: boolean; }
+interface DragState {
+  ids: string[];
+  startX: number;
+  startY: number;
+  /** Where the mouse went down on screen. */
+  clientX: number;
+  clientY: number;
+  dx: number;
+  dy: number;
+  moved: boolean;
+  /** The property drawer was already showing. */
+  inspecting: boolean;
+}
 
 /** A selection box being drawn, in canvas coordinates so zoom and pan don't disturb it. */
 interface Marquee {
@@ -312,6 +324,8 @@ export function CircuitCanvas({
       setHoveredPin(null);
     }
     if (drag) {
+      // A click with a shaky hand isn't a drag.
+      if (!drag.moved && Math.hypot(e.clientX - drag.clientX, e.clientY - drag.clientY) < DRAG_MIN_PX) return;
       const raw = toCanvas(e.clientX, e.clientY);
       const dx = Math.round((raw.x - drag.startX) / step) * step;
       const dy = Math.round((raw.y - drag.startY) / step) * step;
@@ -485,7 +499,7 @@ export function CircuitCanvas({
       if (!addsToSelection(e)) actions().select(ids);
     }
     const raw = toCanvas(e.clientX, e.clientY);
-    setDrag({ ids, startX: raw.x, startY: raw.y, dx: 0, dy: 0, moved: false, inspecting: inspectorOpen && sel.length === 1 });
+    setDrag({ ids, startX: raw.x, startY: raw.y, clientX: e.clientX, clientY: e.clientY, dx: 0, dy: 0, moved: false, inspecting: inspectorOpen && sel.length === 1 });
   }, [activeTool, actions, toCanvas, inspectorOpen]);
 
   /** Opens a part's properties with its value ready to edit, or its label if `orLabel` and it has none. */
@@ -502,8 +516,12 @@ export function CircuitCanvas({
   }, [actions, onInspectorOpenChange]);
 
   const handlePartContextMenu = useCallback((id: string) => {
-    if (activeTool === 'select' || activeTool === 'pan') editProperties(id, false);
-  }, [activeTool, editProperties]);
+    if (activeTool !== 'select' && activeTool !== 'pan') return;
+    const { selectedIds: ids } = actions();
+    // Properties are for one part. Several keep their selection, and the bar with what can be done with them.
+    if (ids.length > 1 && ids.includes(id)) onStatusChange(selectedMessage(ids.length));
+    else editProperties(id, false);
+  }, [activeTool, actions, editProperties, onStatusChange]);
 
   // ── Keyboard ──────────────────────────────────────────────────────────────
   /** Whether focus is moving because of a key. A click selects parts by its own rules. */
@@ -557,6 +575,16 @@ export function CircuitCanvas({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [actions, activeTool, drag, editProperties, onStatusChange, showPart, step]);
+
+  useEffect(() => onPlaceRequest((type) => {
+    const middle = { x: (containerSize.width / 2 - pan.x) / scale, y: (containerSize.height / 2 - pan.y) / scale };
+    const spot = freeSpot(type, actions().parts, middle, step);
+    const part = actions().addPart(type, spot.x, spot.y);
+    onPlaced(part);
+    onStatusChange(`Placed ${part.label} at (${part.x}, ${part.y}) · Arrow keys move it, Enter edits it`);
+    // Once it is on screen.
+    requestAnimationFrame(() => containerRef.current?.querySelector<SVGElement>(`[data-part-id="${CSS.escape(part.id)}"]`)?.focus());
+  }), [actions, containerSize, pan, scale, step, onPlaced, onStatusChange]);
 
   const handleWireClick = useCallback((wireId: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -837,10 +865,11 @@ export function CircuitCanvas({
               <circle cx={GRID * scale / 2} cy={GRID * scale / 2} r={scale < 0.6 ? 0.65 : 1} fill={darkMode ? '#3c424a' : '#d5d9d8'} />
             </pattern>
           </defs>
-          <rect width="100%" height="100%" fill={darkMode ? '#181b20' : '#fcfcfa'} />
+          <rect data-paper width="100%" height="100%" fill={darkMode ? '#181b20' : '#fcfcfa'} />
           {showGrid && <rect width="100%" height="100%" fill="url(#smallGrid)" />}
 
-          <g transform={`translate(${pan.x}, ${pan.y}) scale(${scale})`}>
+          {/* What is marked data-editing stays out of exported files (exportSvg.ts). */}
+          <g data-circuit transform={`translate(${pan.x}, ${pan.y}) scale(${scale})`}>
             {parts.filter(isBreadboard).map(partView)}
             {/* Under the parts, so that wires don't cover switches and knobs. */}
             {activeTool === 'select' && wireHits}
@@ -870,6 +899,7 @@ export function CircuitCanvas({
               const { points } = routeWire(wireEnd(start, wireStart), { pin: wirePreview, rect: null }, wireBends, obstacles, lines);
               return (
                 <path
+                  data-editing
                   d={buildPath(points)}
                   fill="none" stroke={wireColor ?? '#1b9e1b'} strokeWidth={2} strokeDasharray="6 3" strokeLinecap="round" opacity={0.7}
                 />
@@ -878,6 +908,7 @@ export function CircuitCanvas({
 
             {(activeTool === 'wire' || activeTool === 'probe') && allPins().map((pin) => (
               <circle
+                data-editing
                 key={`pin-${pin.partId}-${pin.pin}`}
                 cx={pin.x} cy={pin.y} r={isHovered(pin) ? 6 : 3.5}
                 fill={isHovered(pin) ? (activeTool === 'probe' ? '#dc2626' : '#ff4081') : (activeTool === 'probe' ? '#2563eb' : '#4caf50')}
@@ -887,7 +918,7 @@ export function CircuitCanvas({
             ))}
 
             {hoveredPin && (activeTool === 'wire' || activeTool === 'probe') && (
-              <g style={{ pointerEvents: 'none' }}>
+              <g data-editing style={{ pointerEvents: 'none' }}>
                 <rect x={hoveredPin.x + 10} y={hoveredPin.y - 22} width={Math.max(hoveredPin.pin.length * 7 + 12, 32)} height={18} rx="4" fill="rgba(0,0,0,0.85)" />
                 <text x={hoveredPin.x + 16} y={hoveredPin.y - 9} fontSize="10" fill="white" fontFamily="monospace">{hoveredPin.pin}</text>
               </g>
@@ -903,7 +934,7 @@ export function CircuitCanvas({
               const pos = pinPosition(owner, probe.pin, offsetOf(owner.id));
               if (!pos) return null;
               return (
-                <g key={tag} style={{ pointerEvents: 'none' }}>
+                <g data-editing key={tag} style={{ pointerEvents: 'none' }}>
                   <circle cx={pos.x} cy={pos.y} r={7} fill={color} stroke="#ffffff" strokeWidth={2} />
                   <text x={pos.x} y={pos.y - 10} textAnchor="middle" fontSize="9" fontWeight="700" fill={color} fontFamily="monospace">{tag}</text>
                 </g>
@@ -914,14 +945,14 @@ export function CircuitCanvas({
               const r = rectBetween(marquee.start, marquee.end);
               return (
                 <rect
-                  data-marquee x={r.x} y={r.y} width={r.w} height={r.h}
+                  data-editing data-marquee x={r.x} y={r.y} width={r.w} height={r.h}
                   fill="#0078d7" fillOpacity={0.1} stroke="#0078d7" strokeWidth={1} vectorEffect="non-scaling-stroke"
                   style={{ pointerEvents: 'none' }}
                 />
               );
             })()}
 
-            <g opacity="0.2">
+            <g data-editing opacity="0.2">
               <line x1="0" y1="-20" x2="0" y2="20" stroke="#888" strokeWidth="1" />
               <line x1="-20" y1="0" x2="20" y2="0" stroke="#888" strokeWidth="1" />
             </g>
@@ -943,6 +974,7 @@ export function CircuitCanvas({
         <div
           className={`absolute bottom-0 left-0 border-t ${darkMode ? 'bg-[#252526] border-[#3c3c3c]' : 'bg-transparent border-transparent'}`}
           style={{ height: SCROLLBAR_SIZE, width: trackW, zIndex: 10 }}
+          onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => {
             e.preventDefault(); e.stopPropagation();
             const click = e.clientX - e.currentTarget.getBoundingClientRect().left;
@@ -958,6 +990,7 @@ export function CircuitCanvas({
         <div
           className={`absolute top-0 right-0 border-l ${darkMode ? 'bg-[#252526] border-[#3c3c3c]' : 'bg-transparent border-transparent'}`}
           style={{ width: SCROLLBAR_SIZE, height: trackH, zIndex: 10 }}
+          onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => {
             e.preventDefault(); e.stopPropagation();
             const click = e.clientY - e.currentTarget.getBoundingClientRect().top;
@@ -973,6 +1006,7 @@ export function CircuitCanvas({
         <div
           className={`absolute bottom-0 right-0 border-t border-l ${darkMode ? 'bg-[#252526] border-[#3c3c3c]' : 'bg-transparent border-transparent'}`}
           style={{ width: SCROLLBAR_SIZE, height: SCROLLBAR_SIZE, zIndex: 10 }}
+          onClick={(e) => e.stopPropagation()}
         />
       </div>
     </div>

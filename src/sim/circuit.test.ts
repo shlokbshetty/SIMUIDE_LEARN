@@ -107,7 +107,7 @@ describe('live faults', () => {
     expect(view.faults.map((f) => [f.partId, f.pin])).toEqual([[uno.id, '5V'], [uno.id, 'GND.1']]);
     engine.setCircuit([uno], []);
     expect(engine.step(1).faults).toEqual([]);
-    expect(engine.diagnostics.map((d) => d.key)).toContain('short-5V');
+    expect(engine.diagnostics.map((d) => d.key)).not.toContain('short-5V');
   });
 
   it('finds the wired pins among those joined inside a part', () => {

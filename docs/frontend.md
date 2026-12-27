@@ -44,7 +44,9 @@ SimuIDE's browser application consists of two workspaces served from one Vite + 
 - **Wires (`WireLayer.tsx`, `wireRouting.ts`, `useBendDrag.ts`):** Click a wire to pick a color or drag bend handles. Double-click a wire to add a bend, or double-click a bend to remove it. Wires without manual bends route orthogonally around parts and beside each other, so that they can be told apart; in a crowded circuit some may still share a line.
 - **Replacing the circuit:** Opening another project, a template or a Wokwi circuit stops the simulation. Whatever swaps the circuit as a whole must raise `replaced` in `useProjectStore` (`loadProject` and `replaceCircuit` do); edits use the other actions and apply while it runs.
 - **Multi-select & Arrange (`arrange.ts`, `SelectionBar.tsx`):** Drag a marquee box to select multiple parts, then align or distribute them cleanly.
-- **Virtual Multimeter (`multimeter.ts`):** Place Red and Black (COM) probes on any two pins to measure voltage difference, floating state, and real circuit continuity.
+- **Virtual Multimeter (`multimeter.ts`):** Place Red and Black (COM) probes on any two pins to measure voltage difference, floating state, and real circuit continuity. Like a real meter it averages PWM and tones (`meterVoltage` in `engine.ts`); Pico's tools read the voltage of the moment with `probeNetVoltage`.
+- **Problems:** The list keeps what a check or a run found. Every edit checks the circuit again, so what was fixed disappears.
+- **Without a mouse:** *Skip to circuit* is the first Tab stop. Enter on a part in the list places it in a free spot in view (`freeSpot` in `keyboard.ts`) and focuses it. Wires can only be drawn with a mouse.
 - **Power Budget (`powerBudget.ts`):** Live status bar readout of board current (`mA / 500 mA`) and battery current, warning at 80% (`400 mA`) and alerting on shorts or pin overloads (`> 40 mA`).
 
 ---
@@ -65,6 +67,7 @@ SimuIDE's browser application consists of two workspaces served from one Vite + 
 - **Wokwi (`wokwi.ts`, `wokwiZip.ts`):** *File → Import from Wokwi* accepts `diagram.json` or project ZIPs. Export writes compatible `diagram.json` or complete ZIP archives. External attribute names are allowlisted through `elementAttrs` (`partVisuals.ts`) before reaching the DOM.
 - **Offline Share Links (`shareLink.ts`):** *File → Copy Share Link* compresses the full project into the `#circuit=...` URL fragment so no server receives it. Readers confirm before replacing their current workspace.
 - **Other Exports (`netlistExport.ts`, `useProjectFiles.ts`):** `.simuide.json`, SVG schematic, Bill of Materials (BOM), and SPICE netlist export.
+- **SVG (`exportSvg.ts`):** Parts are web components, so their drawings are copied into the file with their current styles. Anything on the canvas that is only for editing needs `data-editing`, which keeps it out of the file.
 
 ---
 

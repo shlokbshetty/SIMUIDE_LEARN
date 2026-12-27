@@ -117,6 +117,50 @@ describe('appendOutput', () => {
   });
 });
 
+describe('the problems list', () => {
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', (cb: (now: number) => void) => { callback = cb; return 1; });
+    vi.stubGlobal('cancelAnimationFrame', () => { callback = null; });
+  });
+  afterEach(() => { sim().stop(); useProjectStore.getState().newProject(); vi.unstubAllGlobals(); });
+
+  const uno = part('arduino-uno'), led = part('led'), r = part('resistor', { value: '220' });
+  const loop = [wire(uno, '13', led, 'A'), wire(led, 'C', uno, 'GND.1')];
+  const safe = [wire(uno, '13', r, '1'), wire(r, '2', led, 'A'), loop[1]];
+  const short = wire(uno, '5V', uno, 'GND.2');
+  const keys = () => sim().problems.map((p) => p.key).sort();
+  const edit = (...circuit: Parameters<ReturnType<typeof useProjectStore.getState>['applyCircuitSnapshot']>) => useProjectStore.getState().applyCircuitSnapshot(...circuit);
+
+  it('drops what an edit fixed and keeps the rest, while stopped', () => {
+    edit([uno, r], [short]);
+    sim().setProblems(checkCircuit([uno, r], [short]));
+    expect(keys()).toEqual(['short-5V', 'short-GND', `unconnected-${r.id}`].sort());
+    edit([uno, r], []);
+    expect(keys()).toEqual([`unconnected-${r.id}`]);
+    edit([uno], []);
+    expect(keys()).toEqual([]);
+  });
+
+  it('does the same while running', () => {
+    edit([uno, led], loop);
+    sim().start(blinkHex);
+    frames(30);
+    expect(keys()).toContain(`led-current-${led.id}`);
+    // Still wrong after an unrelated edit.
+    edit([uno, { ...led, x: 80 }], loop);
+    frames(30);
+    expect(keys()).toContain(`led-current-${led.id}`);
+    edit([uno, led, r], safe);
+    frames(30);
+    expect(keys()).toEqual([]);
+  });
+
+  it('says nothing about a circuit nobody has checked', () => {
+    edit([uno, r], [short]);
+    expect(keys()).toEqual([]);
+  });
+});
+
 describe('wiring faults before a run', () => {
   afterEach(() => { useProjectStore.getState().clearCircuit(); sim().setProblems([]); });
 

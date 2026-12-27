@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { EMPTY_VIEW, findWiringFaults, SimEngine, FRAME_CYCLES, type Diagnostic, type SimView } from '../sim/engine';
+import { checkCircuit, EMPTY_VIEW, findWiringFaults, SimEngine, FRAME_CYCLES, type Diagnostic, type SimView } from '../sim/engine';
 import { CPU_HZ } from '../sim/avr';
 import type { LogicCapture } from '../sim/logicCapture';
 import { nearestBaud } from '../sim/serial';
@@ -74,11 +74,16 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
     e.onSerial = (ch) => { pending.push(ch.charCodeAt(0)); };
 
     // Edits while running take effect straight away.
+    /** The engine's problems in the list, by key. */
+    let shown = '';
     unsubscribeCircuit = useProjectStore.subscribe((s, prev) => {
-      if (s.parts !== prev.parts || s.wires !== prev.wires) e.setCircuit(s.parts, s.wires);
+      if (s.parts === prev.parts && s.wires === prev.wires) return;
+      e.setCircuit(s.parts, s.wires);
+      // Start the list again; the next frame adds what the engine still finds.
+      set({ problems: checkCircuit(s.parts, s.wires) });
+      shown = '';
     });
 
-    let shown = 0;
     let last: number | null = null;
     // Advance by real elapsed time, not a fixed amount per frame: browsers
     // throttle animation frames in hidden or busy tabs.
@@ -97,8 +102,9 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       const sketchBaud = e.serialBaud === null ? null : nearestBaud(e.serialBaud);
       if (sketchBaud !== get().sketchBaud) update.sketchBaud = sketchBaud;
       const diags = e.diagnostics;
-      if (diags.length !== shown) {
-        shown = diags.length;
+      const keys = diags.map((d) => d.key).join();
+      if (keys !== shown) {
+        shown = keys;
         update.problems = mergeProblems(get().problems, diags);
       }
       set(update);
@@ -119,7 +125,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
 
   setInput: (partId, value, channel) => engine?.setInput(partId, value, channel),
 
-  probePin: (partId, pin) => engine?.probeNetVoltage(partId, pin) ?? null,
+  probePin: (partId, pin) => engine?.meterVoltage(partId, pin) ?? null,
 
   probeContinuity: (a, b) => engine?.hasContinuity(a, b) ?? false,
 
@@ -150,9 +156,9 @@ useProjectStore.subscribe((s, prev) => {
     useSimulationStore.setState({ problems: [], wiringFaults: [] });
     return;
   }
-  // Faults found before a run stay marked until the wiring is fixed.
+  // What a check or a run found stays listed and marked until it is fixed.
   if (s.parts === prev.parts && s.wires === prev.wires) return;
-  const { isRunning, wiringFaults } = useSimulationStore.getState();
-  if (isRunning || wiringFaults.length === 0) return;
-  useSimulationStore.setState({ wiringFaults: findWiringFaults(s.parts, s.wires) });
+  const { isRunning, problems, wiringFaults, setProblems } = useSimulationStore.getState();
+  if (isRunning || (problems.length === 0 && wiringFaults.length === 0)) return;
+  setProblems(checkCircuit(s.parts, s.wires));
 });
