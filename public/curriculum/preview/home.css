@@ -191,7 +191,7 @@ li p,dialog p,#reply{color:var(--text)}
 .prompt h3 { font-size:clamp(17px,4cqw,22px); line-height:1.22; letter-spacing:-.035em; text-wrap:balance; }
 .pin-quiz { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:16px 0 12px; }
 .pin-quiz button {
-  padding:9px 6px; min-height:44px; border:1px solid var(--border); border-radius:12px;
+  padding:9px 6px; min-height:44px; border:1px solid var(--border); border-radius:999px;
   font-weight:620; font-size:clamp(14px,3cqw,16px); line-height:1.3;
   transition:background .2s,border-color .2s,transform .18s var(--ease);
 }
@@ -257,7 +257,7 @@ dialog[open]{animation:rise .25s var(--ease)}
 }
 .meet-action { display:flex; flex-direction:row-reverse; align-items:center; gap:24px; padding:24px var(--gutter); }
 .meet-action .btn {
-  height:44px; padding:0 16px; gap:8px; border-radius:10px; box-shadow:none;
+  height:44px; padding:0 18px; gap:8px; border-radius:999px; box-shadow:none;
   font-size:15px; font-weight:600; letter-spacing:0;
 }
 .meet-action small { color:var(--text); font-size:13px; line-height:20px; text-wrap:balance; }

@@ -155,6 +155,7 @@
 .studio-arduino { display:flex; align-items:center; gap:10px; padding:0 8px; }
 .studio-arduino label { font:500 12px var(--body); text-transform:none; letter-spacing:0; }
 .studio-arduino :is(select,button) { min-height:32px; border-radius:8px; }
+.studio-arduino button { border-radius:999px; }
 .studio-arduino>span:first-child { display:none; }
 .studio-toolbar:has(.studio-arduino) .studio-board { display:none; }
 .studio-toolbar:has(.studio-arduino) .studio-run { margin-left:auto; }

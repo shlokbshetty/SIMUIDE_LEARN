@@ -85,7 +85,7 @@
 .tutor-input-row { padding:6px; gap:5px; align-items:center; border:1px solid var(--border-strong); border-radius:13px; }
 .tutor-input-row:focus-within { border-color:var(--accent); }
 .tutor-input-row .tutor-input { padding:0 6px; border:none; outline:none; min-width:0; font-size:13px; }
-.tutor-input-row .btn { display:grid; place-items:center; border-radius:8px; min-width:32px; height:32px; padding:0 7px; }
+.tutor-input-row .btn { display:grid; place-items:center; border-radius:999px; min-width:32px; height:32px; padding:0 7px; }
 .voice-btn:not(.is-listening) { border:0; background:none; color:var(--muted); }
 .right-pane { container:bench / inline-size; }
 .right-toolbar { min-height:56px; gap:8px; flex-wrap:nowrap; padding:8px 16px; justify-content:flex-start; }
@@ -237,7 +237,7 @@
 .course-modal .modal-head { padding:18px 22px; background:var(--bg); }
 .course-modal .course-toolbar { background:var(--bg); padding:10px 22px 14px; gap:12px; }
 .course-modal .course-filters { flex-wrap:nowrap; overflow:auto; scrollbar-width:thin; max-width:100%; }
-.course-modal .course-filter-btn { white-space:nowrap; border-radius:8px; }
+.course-modal .course-filter-btn { white-space:nowrap; border-radius:999px; }
 .course-modal .course-filter-btn.is-active { background:var(--ink); color:var(--bg); border-color:transparent; }
 .course-modal .modal-body { padding:0 22px 24px; gap:6px; background:var(--bg); }
 .course-modal .module-row { border:none; border-radius:0; background:var(--bg); }
@@ -277,7 +277,7 @@
 .companion .pico-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:5px; }
 .companion .pico-controls button { margin:0; min-height:25px; display:inline-flex; align-items:center; justify-content:center; gap:5px; font-size:11.5px; white-space:nowrap; pointer-events:auto; }
 .companion .pico-controls #picoSound { color:var(--muted); }
-.companion .pico-controls #picoRepeat { color:var(--muted); margin-left:auto; width:25px; border-radius:6px; }
+.companion .pico-controls #picoRepeat { color:var(--muted); margin-left:auto; width:25px; border-radius:999px; }
 .companion .pico-controls #picoSound:hover, .companion .pico-controls #picoRepeat:hover { color:var(--accent); }
 #picoSound[aria-pressed=true] .sound-off, #picoSound[aria-pressed=false] .sound-on,
 .following .pico-controls #petGuide { display:none; }
