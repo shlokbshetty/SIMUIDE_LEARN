@@ -1,4 +1,42 @@
-import { Layers, MapPin, ZoomIn } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Layers, MapPin, TriangleAlert, Zap, ZoomIn } from 'lucide-react';
+import { useSimulationStore } from '../../store/simulationStore';
+import { readPower } from './powerBudget';
+
+const POWER_REFRESH_MS = 250;
+const POWER_HELP = "Current your circuit draws from the board, out of the 500 mA a USB port supplies. The Uno's own draw, about 50 mA, is extra.";
+
+/** Live supply current while the simulation runs. */
+function PowerReadout({ darkMode: dm }: { darkMode: boolean }) {
+  const running = useSimulationStore((s) => s.isRunning);
+  // Changes only when a fault comes or goes, so alerts show without waiting for the next refresh.
+  const faultKeys = useSimulationStore((s) => s.view.faults.map((f) => f.key).join());
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => refresh((n) => n + 1), POWER_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [running, faultKeys]);
+  if (!running) return null;
+
+  const { power, faults } = useSimulationStore.getState().view;
+  const { board, battery, level, alert } = readPower(power, faults);
+  const color = level === 'error'
+    ? dm ? 'text-[#f87171]' : 'text-[#b91c1c]'
+    : level === 'warning'
+      ? dm ? 'text-[#fbbf24]' : 'text-[#b45309]'
+      : dm ? 'text-[#e2e8f0]' : 'text-[#191e25]';
+  const Icon = alert ? TriangleAlert : Zap;
+  return (
+    <div title={POWER_HELP} className={`flex items-center gap-1 px-2.5 border-r ${dm ? 'border-white/10' : 'border-[#e1e3e2]'} shrink-0`}>
+      <Icon size={11} className={alert ? color : 'text-[#64748b]'} />
+      <span>5V</span>
+      <span className={`font-mono ${color}`}>{board}</span>
+      {battery && <><span className="ml-1.5">Battery</span><span className={`font-mono ${color}`}>{battery}</span></>}
+      <span role="status" className={`font-medium ${color}`}>{alert}</span>
+    </div>
+  );
+}
 
 interface StatusBarProps {
   statusMessage: string;
@@ -24,6 +62,8 @@ export function StatusBar({ statusMessage, zoom, coordinates, componentCount, da
         <div className="w-2 h-2 rounded-full bg-[#15803d] shrink-0" />
         <span className={`text-[11px] truncate font-medium ${dm ? 'text-[#e2e8f0]' : 'text-[#191e25]'}`}>{statusMessage}</span>
       </div>
+
+      <PowerReadout darkMode={dm} />
 
       {/* Component count */}
       <div className={`flex items-center gap-1 px-2.5 border-r ${dm ? 'border-white/10' : 'border-[#e1e3e2]'} shrink-0`}>
