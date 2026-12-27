@@ -18,6 +18,8 @@ import ArduinoToolbar from './features/editor/ArduinoToolbar';
 import LoadDialog from './features/workspace/LoadDialog';
 import { AuthDialog } from './features/workspace/AuthDialog';
 import { fetchCurrentUser, type AuthUser } from './api/auth';
+import { subscribeFirebaseAuth, saveUserPreferencesToFirestore, type AuthUserSummary } from './lib/firebase';
+import { computeGuestStatus, formatRemaining, readGuestRecord, type GuestStatus } from './lib/guestSession';
 import { useArduinoStore } from './store/arduinoStore';
 import { useSimulationStore } from './store/simulationStore';
 import { useProjectStore } from './project/projectStore';
@@ -71,16 +73,28 @@ export default function App() {
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<AuthUserSummary | null>(null);
+  const [guestStatus, setGuestStatus] = useState<GuestStatus>(() => computeGuestStatus(readGuestRecord()));
   const [cloudSaveEnabled, setCloudSaveEnabled] = useState(false);
   useEffect(() => {
     let mounted = true;
+    let unsubFb = () => {};
     fetch('/api/health')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (mounted && typeof d?.cloudSave === 'boolean') setCloudSaveEnabled(d.cloudSave); })
       .catch(() => {});
     void fetchCurrentUser().then((u) => { if (mounted) setAuthUser(u); });
-    return () => { mounted = false; };
+    void subscribeFirebaseAuth((u) => { if (mounted) setFirebaseUser(u); }).then((fn) => { unsubFb = fn; });
+    const timer = setInterval(() => {
+      if (mounted) setGuestStatus(computeGuestStatus(readGuestRecord()));
+    }, 15_000);
+    return () => { mounted = false; unsubFb(); clearInterval(timer); };
   }, []);
+  useEffect(() => {
+    if (firebaseUser) {
+      void saveUserPreferencesToFirestore(firebaseUser.uid, { theme: darkMode ? 'dark' : 'light' });
+    }
+  }, [firebaseUser, darkMode]);
   const [bottomTab, setBottomTab] = useState<BottomTab>('output');
   const [simError, setSimError] = useState<string | null>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -308,8 +322,27 @@ export default function App() {
         </nav>
         <div className="studio-actions relative" ref={settingsRef}>
           <a className="studio-tool" href="/learn.html" title="SimuIDE Learn · 30 interactive labs"><BookOpen /><span>Learn</span></a>
-          <button className="studio-tool" onClick={() => setAuthDialogOpen(true)} title={authUser ? `Signed in as @${authUser.username}` : 'Sign in'}>
-            <User /><span>{authUser ? `@${authUser.username}` : 'Sign In'}</span>
+          <button
+            className="studio-tool"
+            onClick={() => setAuthDialogOpen(true)}
+            title={
+              firebaseUser
+                ? `Signed in as ${firebaseUser.displayName || firebaseUser.email}`
+                : authUser
+                  ? `Signed in as @${authUser.username}`
+                  : 'Sign in or 1h Guest pass'
+            }
+          >
+            <User />
+            <span>
+              {firebaseUser
+                ? (firebaseUser.displayName?.split(' ')[0] || 'Google')
+                : authUser
+                  ? `@${authUser.username}`
+                  : guestStatus.active
+                    ? `Guest · ${formatRemaining(guestStatus.remainingMs)}`
+                    : 'Sign In'}
+            </span>
           </button>
           <button className="studio-tool" onClick={toggleDarkMode} title={dm ? 'Switch to light mode' : 'Switch to dark mode'}>
             {dm ? <Sun /> : <Moon />}
@@ -444,9 +477,11 @@ export default function App() {
       <AuthDialog
         open={authDialogOpen}
         user={authUser}
+        firebaseUser={firebaseUser}
         darkMode={darkMode}
         onClose={() => setAuthDialogOpen(false)}
         onAuthChange={setAuthUser}
+        onGuestChange={setGuestStatus}
       />
 
       <StatusBar statusMessage={statusMessage} zoom={zoom} coordinates={coordinates} componentCount={partCount} darkMode={darkMode} />

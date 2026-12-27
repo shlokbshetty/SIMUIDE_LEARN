@@ -55,11 +55,6 @@ export const WOKWI_MAP: Record<string, WokwiVisual> = {
   microsd:         { tag: 'wokwi-microsd-card', width: 82,  height: 77 },
 };
 
-export const CUSTOM_PART_SIZES: Record<string, { width: number; height: number }> = {
-  capacitor: { width: 48, height: 64 },
-  battery: { width: 76, height: 112 },
-};
-
 export const BREADBOARD_SIZES: Record<string, { cols: number; width: number; height: number }> = {
   breadboard:        { cols: 63, width: 478, height: 160 },
   'breadboard-half': { cols: 30, width: 240, height: 160 },

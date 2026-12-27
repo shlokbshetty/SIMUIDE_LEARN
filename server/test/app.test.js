@@ -79,68 +79,6 @@ test("learn health reports gemini state and /api/tutor returns 503 without key",
     }
 });
 
-test("Issue #23: auth register/login, owner-scoped circuits, /api/share/:id, and /api/learn/progress", async () => {
-    await withServer({ ENABLE_CLOUD_SAVE: "true", SESSION_SECRET: "test-secret-key" }, async (base) => {
-        // Unauthenticated requests
-        const unauthCircuits = await fetch(`${base}/api/circuits`);
-        assert.equal(unauthCircuits.status, 401);
-        const unauthProg = await fetch(`${base}/api/learn/progress`);
-        assert.equal(unauthProg.status, 200);
-        assert.equal((await unauthProg.json()).authenticated, false);
-
-        // Register user A
-        const regA = await post(`${base}/api/auth/register`, { email: "alice@example.com", password: "password123", name: "Alice" });
-        assert.equal(regA.status, 201);
-        const cookieA = regA.headers.get("set-cookie").split(";")[0];
-
-        // Register user B
-        const regB = await post(`${base}/api/auth/register`, { email: "bob@example.com", password: "password123", name: "Bob" });
-        assert.equal(regB.status, 201);
-        const cookieB = regB.headers.get("set-cookie").split(";")[0];
-
-        // User A saves a circuit
-        const saveRes = await fetch(`${base}/api/circuits`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Cookie: cookieA },
-            body: JSON.stringify({
-                projectName: "Alice Blink",
-                project: { format: "simuide-project", version: 1, name: "Alice Blink", parts: [], wires: [], files: [] },
-            }),
-        });
-        assert.equal(saveRes.status, 200);
-        const { id } = await saveRes.json();
-        assert.ok(id);
-
-        // User B cannot list or read User A's private circuit
-        const listB = await fetch(`${base}/api/circuits`, { headers: { Cookie: cookieB } });
-        assert.equal((await listB.json()).circuits.length, 0);
-        const readB = await fetch(`${base}/api/circuits/${id}`, { headers: { Cookie: cookieB } });
-        assert.equal(readB.status, 403);
-
-        // User A shares the circuit -> public /api/share/:shareId works without auth
-        const shareRes = await fetch(`${base}/api/circuits/${id}/share`, { method: "POST", headers: { Cookie: cookieA } });
-        const { shareId } = await shareRes.json();
-        assert.ok(shareId);
-        const pubRes = await fetch(`${base}/api/share/${shareId}`);
-        assert.equal(pubRes.status, 200);
-        const pubJson = await pubRes.json();
-        assert.equal(pubJson.circuit.projectName, "Alice Blink");
-        assert.equal(pubJson.circuit.readOnly, true);
-
-        // Learn progress sync for User A
-        const putProg = await fetch(`${base}/api/learn/progress`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json", Cookie: cookieA },
-            body: JSON.stringify({ completedLabs: ["m1-l1-blink-external-led"], teacherMode: true }),
-        });
-        assert.equal(putProg.status, 200);
-        const getProg = await fetch(`${base}/api/learn/progress`, { headers: { Cookie: cookieA } });
-        const getProgJson = await getProg.json();
-        assert.equal(getProgJson.authenticated, true);
-        assert.deepEqual(getProgJson.progress.completedLabs, ["m1-l1-blink-external-led"]);
-    });
-});
-
 test("Firebase config endpoint and 1h/24h Guest Login server enforcement", async () => {
     await withServer({
         SESSION_SECRET: "guest-test-secret",

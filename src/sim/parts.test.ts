@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Part, Wire } from '../project/types';
 import { SimEngine } from './engine';
-import { BAR_SEGMENTS } from './parts';
+import { BAR_SEGMENTS, isSupportedPart } from './parts';
+import { isDrawable } from '../features/canvas/partVisuals';
 import { part, wire } from './testCircuits';
 
 /** The circuit with no sketch: the Uno only supplies 5V and GND. */
@@ -136,5 +137,31 @@ describe('battery, capacitor, and relay', () => {
     const onView = onEngine.step(1);
     expect([onView.leds[noLoad.d.id] > 0, onView.leds[ncLoad.d.id] > 0]).toEqual([true, false]);
     expect(onView.modules[relay.id]).toEqual({ power: true, active: true });
+  });
+});
+
+describe('Issue #13: remaining 8 Sandbox components', () => {
+  const EXTRA_PARTS = ['arduino-nano', 'arduino-mega', 'esp32', 'ir-recv', 'ir-remote', 'stepper-motor', 'hx711', 'microsd'];
+
+  it('registers all 8 extra parts as supported and drawable', () => {
+    for (const type of EXTRA_PARTS) {
+      expect(isSupportedPart(type), `${type} should be supported`).toBe(true);
+      expect(isDrawable(type), `${type} should be drawable`).toBe(true);
+    }
+  });
+
+  it('models ESP32 3V3 supply and ir-recv DAT pullup/active-low', () => {
+    const esp = part('esp32'), r = part('resistor', { value: '220' }), d = part('led');
+    const espRes = engineFor([esp, r, d], [wire(esp, '3V3', r, '1'), wire(r, '2', d, 'A'), wire(d, 'C', esp, 'GND.1')]).step(1);
+    expect(espRes.leds[d.id]).toBeGreaterThan(0.2);
+
+    const uno = part('arduino-uno'), ir = part('ir-recv'), r2 = part('resistor'), d2 = part('led');
+    const irEng = engineFor([uno, ir, r2, d2], [
+      wire(uno, '5V', ir, 'VCC'), wire(uno, 'GND.1', ir, 'GND'),
+      wire(ir, 'DAT', r2, '1'), wire(r2, '2', d2, 'A'), wire(d2, 'C', uno, 'GND.1'),
+    ]);
+    expect(irEng.step(1).leds[d2.id]).toBeGreaterThan(0);
+    irEng.setInput(ir.id, 1);
+    expect(irEng.step(1).leds[d2.id]).toBe(0);
   });
 });

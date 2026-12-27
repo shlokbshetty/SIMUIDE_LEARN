@@ -5,7 +5,7 @@ import { checkCircuit } from '../../sim/engine';
 describe('aiCircuit', () => {
   it('describes all supported parts with pins', () => {
     const summary = describeSupportedParts();
-    expect(summary.length).toBe(38);
+    expect(summary.length).toBe(46);
     expect(summary.find((p) => p.type === 'battery')?.pins).toEqual(['+', '-']);
     expect(summary.find((p) => p.type === 'capacitor')?.pins).toEqual(['1', '2']);
     expect(summary.find((p) => p.type === 'relay')?.pins).toEqual(['VCC', 'GND', 'IN', 'COM', 'NO', 'NC']);

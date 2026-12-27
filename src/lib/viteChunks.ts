@@ -13,6 +13,7 @@ export function classifyVendorChunk(id: string): string | undefined {
     return 'vendor-wokwi';
   }
   if (normalized.includes('/avr8js/')) return 'vendor-avr';
+  if (normalized.includes('/firebase/') || normalized.includes('/@firebase/')) return 'vendor-firebase';
   if (normalized.includes('/jszip/')) return 'vendor-jszip';
   if (normalized.includes('/lucide-react/')) return 'vendor-icons';
   if (

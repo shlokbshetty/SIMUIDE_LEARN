@@ -27,7 +27,7 @@ function createApp({ env = process.env, store = createStorageStore() } = {}) {
     app.get("/api/health", health);
     app.get("/health", health); // Docker HEALTHCHECK
 
-    app.use("/api/auth", authRoutes({ store, secret: authSecret, requireAuth }));
+    app.use("/api/auth", authRoutes({ store, secret: authSecret, requireAuth, env }));
     app.use("/api/learn/progress", progressRoutes({ store, requireAuth }));
     app.use("/api", learnRoutes());
     app.use("/api/arduino", arduinoRoutes({ allowHardware: !isProduction }));

@@ -1,6 +1,7 @@
 import { checkCircuitNetlist, computeLedCurrentMa, normalizeRenderedPin } from "../../src/sim/wiring-checker.mjs";
 import { solveCircuitState, probeVoltageDifference } from "../../src/sim/circuit-solver.mjs";
 import { evaluateStaticDcBehaviour, evaluateEsp32StaticLab } from "../../src/sim/behaviour-grader.mjs";
+import { Esp32PreviewRunner } from "../../src/sim/esp32-preview-runner.mjs";
 import { PushbuttonModel, PotentiometerModel, LdrSensorModel, PirModel, GasSensorModel } from "../../src/sim/part-models.mjs";
 import { createHttpCompiler, createWorkerSimulator, createLocalTutor } from "../../src/sim/interfaces.mjs";
 
@@ -336,6 +337,7 @@ export const SimuEngine = {
   probeVoltageDifference,
   evaluateStaticDcBehaviour,
   evaluateEsp32StaticLab,
+  Esp32PreviewRunner,
   computeLedCurrentMa,
   describePin,
   highlightCpp,
