@@ -84,3 +84,13 @@ test('the course map keeps focus and gives it back', async ({ page }) => {
   await expect(map).toBeHidden();
   await expect(open).toBeFocused();
 });
+
+test('the course map can be read in dark mode', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('simuide-theme', 'dark'));
+  await page.goto('/curriculum/preview/index.html?lesson=m1-l1-blink-external-led');
+  await page.locator('#courseMapBtn').click();
+  for (const title of ['.module-title', '.lab-card-title']) {
+    const lightness = await page.locator(`#courseMapModal ${title}`).first().evaluate((el) => Math.min(...getComputedStyle(el).color.match(/\d+/g)!.slice(0, 3).map(Number)));
+    expect(lightness, title).toBeGreaterThan(150);
+  }
+});

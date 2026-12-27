@@ -39,6 +39,23 @@ test('every part in the list can be placed', async ({ page }) => {
   }
 });
 
+test('a part can be placed on top of another, as on a breadboard', async ({ page }) => {
+  await page.goto('/sandbox');
+  const search = page.getByRole('searchbox', { name: 'Search components' });
+  const place = async (name: string, position: { x: number; y: number }) => {
+    await search.fill(name);
+    await page.locator('.part-choice > button:first-child').first().click();
+    await page.locator('#circuit-canvas-container').click({ position });
+  };
+  await place('breadboard', { x: 30, y: 30 });
+  await expect(page.locator('[data-part-id]')).toHaveCount(4);
+  const board = (await part(page, 'BB1').boundingBox())!;
+  const canvas = (await page.locator('#circuit-canvas-container').boundingBox())!;
+  await place('resistor', { x: board.x - canvas.x + 60, y: board.y - canvas.y + 60 });
+  await expect(page.locator('[data-part-id]')).toHaveCount(5);
+  await expect(page.getByLabel('R2 properties')).toBeVisible();
+});
+
 test('the scrollbars leave the circuit alone', async ({ page }) => {
   await page.goto('/sandbox');
   await part(page, 'R1').click();

@@ -14,7 +14,7 @@ interface PartViewProps {
   selected: boolean;
   dx: number;
   dy: number;
-  /** While wiring, clicks go to the canvas for pin snapping. */
+  /** While wiring or probing, clicks go to the canvas for pin snapping; while placing, a part can go on top of this one. */
   passThrough: boolean;
   onFocus: (id: string) => void;
   onClick: (id: string, e: React.MouseEvent) => void;
